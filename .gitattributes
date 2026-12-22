@@ -1,0 +1,5 @@
+# Normalise line endings in the index and check every text file out with LF,
+# on Windows too. The test suite runs on windows-latest, and a CRLF checkout
+# would rewrite fixtures, shell scripts and Go sources under the runner's
+# default core.autocrlf=true.
+* text=auto eol=lf
