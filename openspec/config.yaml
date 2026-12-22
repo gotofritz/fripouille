@@ -1,0 +1,9 @@
+schema: spec-driven
+skillsScope: project
+
+context: |
+  The app's architecture and rules are in AGENTS.md; designs must respect them
+  or change them explicitly.
+  Single local user, who runs frip on their own machine.
+  Deterministic CLI commands come first. A change must not add a model call,
+  an agent or a daemon unless its proposal is about adding one.

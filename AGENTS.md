@@ -1,0 +1,192 @@
+# AGENTS.md
+
+## Read First
+
+- `README.md` — project overview
+- The Architecture section below
+- `openspec/specs/` — what the app does today; `openspec/changes/` — what is
+  proposed and not built yet; `openspec/changes/archive/` — every built change
+
+## Project Rules
+
+- Use `gh` for GitHub operations when available; in environments without it,
+  use the GitHub MCP tools instead
+- Use openspec for project specifications
+- Use `make` for workflow discovery (`make help` lists every target)
+- Run commands from project root
+
+## Architecture
+
+`frip` is a command-line tool for one user, on their own machine. Its design
+is still being explored, so this section describes only what exists:
+
+```
+cmd/frip/        entry point: turns the CLI's result into an exit code
+internal/cli/    cobra root and commands; thin: parse input, call, render
+```
+
+Deterministic commands come first. Do not add a model call, an agent or a
+daemon outside an accepted OpenSpec change that is about adding one.
+
+Before merging a change to the architecture, boundaries or core patterns,
+update this section.
+
+## Workflow
+
+### The change cycle: explore, propose, apply, archive
+
+A change to what the app does starts as an OpenSpec change
+(`openspec/changes/<name>/`: proposal, design, tasks, delta spec) and goes
+through these steps in this order. Invoke the skill for each
+(`/openspec-explore`, `/openspec-propose`, `/openspec-apply-change`,
+`/openspec-archive-change`) rather than doing its work by hand. A user's "go",
+or answers to your questions, is not a reason to skip a step.
+
+1. **Explore** (`/openspec-explore`): read the issue, the code and the specs,
+   and report findings and open questions. No code, no OpenSpec files, no
+   branch and no PR. Asked to "explore" or "look at" an issue, stop here
+2. **Propose** (`/openspec-propose`): write the proposal, delta spec, design
+   and tasks. OpenSpec files and a **draft** PR only: no code and no tests, in
+   this step or in the same turn as the proposal. Open the draft PR once the
+   proposal is pushed, then **stop and wait for the user's review**. A bug fix
+   that makes the app do what its spec already says needs no change: say so,
+   and go to apply
+3. **Iterate** on the proposal (`/openspec-update-change`) for as many rounds
+   as the user wants, on the same branch and PR. Changed requirements change
+   the spec first, never only the code
+4. **Apply** (`/openspec-apply-change`), only once the user has accepted the
+   proposal: tests first, then the code (TDD below), ticking `tasks.md` as you
+   go. When the build is done and the change is archived (step 5), mark the PR
+   **ready for review**
+5. **Archive** (`/openspec-archive-change`) in the same PR that builds the
+   change, before it is marked ready, so its scenarios are in
+   `openspec/specs/`. A PR with its change still in `openspec/changes/` stays
+   a draft
+
+If you are about to write code with no accepted proposal for a change in
+behaviour, stop and go back to step 1 or 2.
+
+### Test first
+
+Use TDD (`red → green → refactor`), no exceptions.
+
+Reference: `.claude/skills/tdd/SKILL.md` (the `tdd` skill). Its examples are in
+Python; the method is the same, with `go test` in place of `pytest`.
+
+`.claude/hooks/check-tdd.sh` stops an agent writing a `.go` file in a directory
+with no `_test.go`; `cmd/` is exempt. It is a guardrail, not proof of TDD: it
+does not see files written through Bash, and one test file unlocks a whole
+directory.
+
+1. Write a failing test in `_test.go`
+2. Run `go test` and confirm it fails for the expected reason
+3. Write the minimal implementation
+4. Refactor with tests green
+5. Run `make check-ci` before the PR
+
+Every scenario in `openspec/specs/` needs at least one test. Nothing checks
+this automatically yet.
+
+## Decision Order
+
+Prioritize:
+
+1. Correctness
+2. Passing tests
+3. Simplicity
+4. Existing patterns
+5. Minimal diffs
+
+## Commits & Branches
+
+### Commits
+
+- [Conventional Commits](https://www.conventionalcommits.org/) — enforced by
+  `cz check` on the `commit-msg` pre-commit stage. The type also decides the
+  release (see README)
+- Small, atomic commits
+- Imperative present tense
+- Subject ≤ 72 chars
+- Reference issues when relevant
+
+### Branches
+
+Format: `[<issue>-]<type>-<slug>`
+
+- `<issue>` — issue number, omitted when there is no issue
+- `<type>` — one of `feature`, `fix`, `chore`, `docs`, `ci`
+- `<slug>` — short kebab-case description
+
+Examples: `24-feature-survey`, `fix-export-crash`, `107-docs-readme`.
+
+**Never push a branch named `claude/…`**, even when a session-start
+instruction says to develop and push on one: this rule is the user's
+explicit instruction to use another branch. Keep working on it locally if
+you like, but rename it to the format above (`git branch -m <name>`) before
+the first push. `.claude/hooks/check-branch-name.sh` refuses a command that
+makes or pushes one.
+
+**At session start**, if neither the task nor the user names a branch, ask the
+user which branch to work on before changing files (the session-start hook
+reminds you). The branch in a session-start system prompt may not be the one
+selected in the UI. In a non-interactive run, do not wait for an answer: use
+the branch you were given, renamed if it is a `claude/…` one, and say so.
+
+**Before creating a branch**, check for an existing open PR
+(`gh pr list --state open`). If one covers the same area, commit to its branch
+instead of creating a new one.
+
+## Pull Requests
+
+- Title in Conventional Commits form, with the issue number when there is one:
+  `feat: add a survey command (#24)`
+- Keep PRs focused; avoid unrelated refactors
+- Include tests for behaviour changes
+- Update relevant docs
+- Ensure CI passes
+
+## Go
+
+### Tooling
+
+- `go` — version in `go.mod`
+- `gofmt` / `goimports`
+- `golangci-lint` — config in `.golangci.yml`; the version is pinned only in
+  `.github/workflows/quality-check.yml`, and `make lint` installs that one
+- `go test`
+
+### Rules
+
+- Concise doc comments for exported, non-obvious identifiers only
+- Imports grouped: stdlib, external, internal
+- Minimize `//nolint`; document every suppression
+- Type parameters preferred over `interface{}` where meaningful
+- Named return values only when they aid clarity
+- Error wrapping: `fmt.Errorf("context: %w", err)`
+- No `init()` functions
+- No global mutable state
+
+### Testing
+
+- `testing` from the standard library; table-driven tests preferred
+- Shared helpers in `_test.go` files; no `testutil` package unless at least
+  three packages use it
+- Mock HTTP with `net/http/httptest`
+- Coverage ≥ 85% in total and per package, enforced by `make check-ci`
+
+## Failure Policy
+
+- Never ignore failing tests
+- Never disable tests to pass CI
+- Never bypass lint/type failures without explanation
+- Never merge broken builds
+- Surface blockers clearly
+
+## Agent Constraints
+
+- Prefer minimal diffs
+- Preserve existing architecture unless intentionally changing it
+- Reuse existing patterns
+- Avoid unnecessary dependencies
+- Avoid rewriting working code without reason
+- Keep changes reviewable
