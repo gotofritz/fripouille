@@ -3,7 +3,6 @@
   "permissions": {
     "allow": [
       "Bash(make help)",
-      "Bash(make qa)",
       "Bash(make check-ci)",
       "Bash(make lint)",
       "Bash(make vet)",

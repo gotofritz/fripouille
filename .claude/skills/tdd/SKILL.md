@@ -73,27 +73,33 @@ digraph tdd_cycle {
 Write one minimal test showing what should happen.
 
 <Good>
-```python
-def test_slug_from_title_basic():
-    assert slug_from_title("Hello, World!") == "hello-world"
+```go
+func TestSlugFromTitle_basic(t *testing.T) {
+	got := SlugFromTitle("Hello, World!")
+	if want := "hello-world"; got != want {
+		t.Errorf("SlugFromTitle() = %q, want %q", got, want)
+	}
+}
 ```
 Clear name, tests real behavior, one thing.
 </Good>
 
 <Bad>
-```python
-def test_slug(mocker):
-    mock_slugger = mocker.Mock()
-    mock_slugger.slug.return_value = "hello-world"
-    result = mock_slugger.slug("Hello, World!")
-    mock_slugger.slug.assert_called_once()
+```go
+func TestSlug(t *testing.T) {
+	m := &mockSlugger{result: "hello-world"}
+	m.Slug("Hello, World!")
+	if m.calls != 1 {
+		t.Errorf("calls = %d, want 1", m.calls)
+	}
+}
 ```
 Vague name, tests mock not code.
 </Bad>
 
 **Requirements:**
 - One behavior per test
-- Clear name describing expected behavior: `test_<unit>_<scenario>_<expected>`
+- Clear name describing expected behavior: `Test<Unit>_<scenario>`, or a `name` per case in a table-driven test
 - Real code (no mocks unless unavoidable — e.g., external HTTP calls)
 
 ### Verify RED - Watch It Fail
@@ -101,34 +107,36 @@ Vague name, tests mock not code.
 **MANDATORY. Never skip.**
 
 ```bash
-make test ARGS="tests/recipes/test_models.py::test_slug_from_title_basic -v"
+make test ARGS="./internal/recipes -run TestSlugFromTitle_basic -v"
 ```
 
 Confirm:
-- Test fails (not import errors)
+- Test fails (not a build error)
 - Failure message is what you expect
 - Fails because the feature is missing, not due to typos
 
 **Test passes?** You're testing existing behavior. Fix the test.
 
-**Test errors/won't import?** Fix the error, re-run until it fails correctly.
+**Test doesn't compile?** Add the smallest stub that builds (a function returning the zero value), re-run until it fails on the assertion.
 
 ### GREEN - Minimal Code
 
 Write the simplest code that makes the test pass.
 
 <Good>
-```python
-def slug_from_title(title: str) -> str:
-    return title.lower().replace(", ", "-").replace("!", "")
+```go
+func SlugFromTitle(title string) string {
+	return strings.NewReplacer(", ", "-", "!", "").Replace(strings.ToLower(title))
+}
 ```
 Just enough to pass.
 </Good>
 
 <Bad>
-```python
-def slug_from_title(title: str, *, max_length: int = 50, separator: str = "-") -> str:
-    # normalize unicode, handle RTL, truncate, strip special chars...
+```go
+func SlugFromTitle(title string, opts ...SlugOption) string {
+	// normalize unicode, handle RTL, truncate, strip special chars...
+}
 ```
 Over-engineered before there are tests for those cases.
 </Bad>
@@ -140,7 +148,7 @@ Don't add features, refactor other code, or "improve" beyond what the failing te
 **MANDATORY.**
 
 ```bash
-make test ARGS="-v"
+make test
 ```
 
 Confirm:
@@ -169,8 +177,8 @@ Next failing test for the next behavior.
 
 | Quality | Good | Bad |
 |---------|------|-----|
-| **Minimal** | One behavior. "and" in name? Split it. | `test_parse_article_and_strip_markdown_and_capitalize` |
-| **Clear** | Name describes expected behavior | `test_foo`, `test_1` |
+| **Minimal** | One behavior. "and" in name? Split it. | `TestParseArticleAndStripMarkdownAndCapitalize` |
+| **Clear** | Name describes expected behavior | `TestFoo`, `Test1` |
 | **Real** | Tests production code paths | Tests mock return values |
 
 ## Why Order Matters
@@ -219,34 +227,40 @@ The "waste" is keeping code you can't trust.
 
 ## Example: Bug Fix
 
-**Bug:** Empty title produces non-empty slug.
+**Bug:** Blank title produces non-empty slug.
 
 **RED**
-```python
-def test_slug_from_title_empty_input():
-    assert slug_from_title("") == ""
+```go
+func TestSlugFromTitle_blankInput(t *testing.T) {
+	if got := SlugFromTitle("  "); got != "" {
+		t.Errorf("SlugFromTitle() = %q, want empty", got)
+	}
+}
 ```
 
 **Verify RED**
 ```bash
-$ make test ARGS="tests/recipes/test_utils.py::test_slug_from_title_empty_input -v"
-FAILED tests/recipes/test_utils.py::test_slug_from_title_empty_input
-AssertionError: assert "-" == ""
+$ make test ARGS="./internal/recipes -run TestSlugFromTitle_blankInput"
+--- FAIL: TestSlugFromTitle_blankInput (0.00s)
+    slug_test.go:17: SlugFromTitle() = "  ", want empty
+FAIL
 ```
 
 **GREEN**
-```python
-def slug_from_title(title: str) -> str:
-    title = title.strip()
-    if not title:
-        return ""
-    # existing logic...
+```go
+func SlugFromTitle(title string) string {
+	title = strings.TrimSpace(title)
+	if title == "" {
+		return ""
+	}
+	// existing logic...
+}
 ```
 
 **Verify GREEN**
 ```bash
-$ make test ARGS="-v"
-PASSED tests/recipes/test_utils.py::test_slug_from_title_empty_input
+$ make test
+ok  	github.com/gotofritz/fripouille/internal/recipes	0.004s
 ```
 
 **REFACTOR** — extract strip to a shared helper if needed.
@@ -257,10 +271,10 @@ Before marking work complete:
 
 - [ ] Every new function/method has a test
 - [ ] Watched each test fail before implementing
-- [ ] Each test failed for the expected reason (feature missing, not import error)
+- [ ] Each test failed for the expected reason (feature missing, not a build error)
 - [ ] Wrote minimal code to pass each test
-- [ ] All tests pass: `make test ARGS="-v"`
-- [ ] Full QA passes: `make qa`
+- [ ] All tests pass: `make test`
+- [ ] Full QA passes: `make check-ci`
 
 Can't check all boxes? You skipped TDD. Start over.
 
@@ -271,7 +285,7 @@ Can't check all boxes? You skipped TDD. Start over.
 | Don't know how to test | Write the wished-for function call first. Write the assertion. Ask your human partner. |
 | Test too complicated | Design too complicated. Simplify the interface. |
 | Must mock everything | Code too coupled. Use dependency injection or extract an interface. |
-| Test setup is huge | Extract fixtures to `conftest.py`. Still complex? Simplify the design. |
+| Test setup is huge | Extract helpers into the `_test.go` file, marked `t.Helper()`. Still complex? Simplify the design. |
 
 ## Final Rule
 

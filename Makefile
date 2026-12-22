@@ -1,5 +1,5 @@
 .PHONY: help build install test test-verbose test-race test-hooks coverage coverage-html lint lint-install vet fmt tidy clean \
-	 check check-ci qa release release-snapshot release-patch release-minor release-major _bump
+	 check check-ci release release-snapshot release-patch release-minor release-major _bump
 
 .DEFAULT_GOAL := help
 
@@ -82,8 +82,6 @@ check: fmt vet lint test ## Format, vet, lint, and test (run before committing)
 check-ci: lint ## Full CI gate: lint + build + coverage >= 85%
 	go build ./...
 	@./scripts/check-coverage.sh
-
-qa: check-ci ## Alias for check-ci (the name the tdd skill uses)
 
 # Cut a release from an already-pushed tag (CI does this automatically on tag
 # push; run manually only for a local/off-CI release). Requires goreleaser and
