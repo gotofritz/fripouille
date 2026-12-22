@@ -70,8 +70,7 @@ behaviour, stop and go back to step 1 or 2.
 
 Use TDD (`red → green → refactor`), no exceptions.
 
-Reference: `.claude/skills/tdd/SKILL.md` (the `tdd` skill). Its examples are in
-Python; the method is the same, with `go test` in place of `pytest`.
+Reference: `.claude/skills/tdd/SKILL.md` (the `tdd` skill)
 
 `.claude/hooks/check-tdd.sh` stops an agent writing a `.go` file in a directory
 with no `_test.go`; `cmd/` is exempt. It is a guardrail, not proof of TDD: it
