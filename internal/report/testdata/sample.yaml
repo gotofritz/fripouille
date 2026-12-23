@@ -1,0 +1,18 @@
+surveyed_at: "2026-12-23T10:00:00Z"
+root: /home/me/work
+skipped:
+  - path: notes
+    reason: no "main" folder within 2 levels
+by_project:
+  clientA/p2:
+    path: /home/me/work/clientA/p2/main
+    github: ""
+    branch: ""
+    head: ""
+    strands: {}
+  fripouille:
+    path: /home/me/work/fripouille/main
+    github: gotofritz/fripouille
+    branch: main
+    head: a939817
+    strands: {}
