@@ -32,7 +32,7 @@ request that changes `infra/` gets a plan in its run summary, and the merge to
    | --- | --- | --- |
    | `TF_CLOUD_ORGANIZATION` | variable | the HCP Terraform organization |
    | `TF_WORKSPACE` | variable | this repository's workspace |
-   | `TF_API_TOKEN` | secret | an HCP Terraform user or team token |
+   | `TF_API_TOKEN` | secret | an HCP Terraform user or team token; an organization token cannot save state, so the apply would fail |
    | `TF_GITHUB_TOKEN` | secret | a fine-grained GitHub token for this repository only, with *Administration: read and write* |
 
    The built-in `GITHUB_TOKEN` cannot change settings or rulesets. The GitHub
