@@ -1,0 +1,32 @@
+# Tasks
+
+Every task is test first (`red -> green -> refactor`, see the `tdd`
+skill). Apply after `add-stack-detection` is archived.
+
+## 1. Rename
+
+- [ ] 1.1 Rename the `survey` command to `discover`, `internal/survey` to `internal/scan` and `surveyed_at` to `discovered_at`; verify every existing test passes under the new names and `frip survey` is an unknown command
+- [ ] 1.2 Remove `--config`; verify the config tests for location, defaults and invalid files pass and `--config` is an unknown flag
+
+## 2. Hub (`internal/hub`)
+
+- [ ] 2.1 Load `hub.yml` next to the config (missing means empty, strict decoding, corrupt fails naming the file); verify tests for each Hub location and Hub written only by frip scenario
+- [ ] 2.2 Save atomically with sorted instances and ignored paths; verify the stable-file test and that a failed write leaves the old file
+
+## 3. Known, new and registration
+
+- [ ] 3.1 Mark projects `known` or `new` and drop hub-ignored ones from the report; verify the Known and new repositories scenarios
+- [ ] 3.2 Write `.fripouille.yml` from detected components in `internal/instance` (with `unknown` meaning undeclared on read); verify a round-trip test
+- [ ] 3.3 Add the prompter interface, terminal detection and the flag-driven non-interactive mode, rejecting `--create` with `--ignore`; verify the Registering new repositories and Discover without a terminal scenarios with a scripted prompter
+- [ ] 3.4 Record known and created projects in the hub and warn about missing instance paths; verify the Hub registration scenarios
+- [ ] 3.5 Print the one-line summary per known project; verify the Summary line scenario
+
+## 4. Docs and integration
+
+- [ ] 4.1 Verify the read-only snapshot test passes for a no-terminal, no-flag run
+- [ ] 4.2 Update `README.md` (discover, hub, `.fripouille.yml`, no `--config`) and `AGENTS.md` Architecture (`scan`, `hub`, discover's limited writes); verify both match the code
+- [ ] 4.3 Run `make check-ci` and verify it passes
+
+## Workflow follow-up
+
+- Archive the change (`/openspec-archive-change`) in the same PR, then mark the PR ready for review.
