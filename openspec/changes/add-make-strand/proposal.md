@@ -2,60 +2,59 @@
 
 ## Why
 
-`add-survey-command` finds the user's projects, but doesn't yet look
-inside them. This change adds **strands**, standalone parts of `frip`
-that each know one kind of configuration, starting with Makefiles. It
-also adds what every strand shares: file fingerprints, last commit
-dates, and a `by_strand` view that shows which projects share a file
-and which have drifted.
-
-Makefiles go first because they were the original motivation, and they
-are the simplest strand to test the framework with.
+`frip discover` finds repositories and their components, but nothing yet
+looks inside them to compare configuration. The v4 design
+(`fripouille_spec_v4.md`, §6) gives that job to a new read-only command,
+`frip status`, over the repositories frip knows. This change adds it with
+the strand framework and the first strand, Makefiles, which were the
+original motivation and are the simplest to test the framework with.
 
 ## What Changes
 
-- New strand framework. Each strand classifies files by path, and survey
-  walks each project once for all selected strands.
-- `frip survey` reports, for each project and strand, the strand's files
-  with each file's last commit date and content fingerprint, plus the
-  strand's latest commit date.
-- New `by_strand` section. For each strand it shows file count and latest
-  date per project, projects without the strand, and each file path
-  grouped into variants by fingerprint.
-- Strand flags: each strand adds a flag. With no strand flag, every strand
-  runs. This change adds `--make`.
-- The make strand: `Makefile`, `makefile`, `GNUmakefile` and `*.mk`, read
-  as bytes and never run.
+- New read-only command **`frip status`**. It looks only at instances
+  (repos with `.fripouille.yml`), or at the current one when run inside it.
+- New **strand framework**: each strand classifies files by path; status
+  walks each instance once for all selected strands. Each strand adds a
+  flag (`--make`); no flag means every strand.
+- For each instance, strand and **component**, the report lists the
+  strand's files (path relative to the component), each with its last
+  commit date and a content fingerprint.
+- **`by_strand`** compares like with like: per strand and per component
+  function, each path's variants grouped by fingerprint, with the
+  `instance/component` names in each.
+- The **make strand**: `Makefile`, `makefile`, `GNUmakefile` and `*.mk`,
+  read as bytes and never run.
 
 ### Decisions
 
-Recommended defaults, still open to review:
-
-1. **Versioning** here means a file fingerprint plus last commit date.
-   Units inside files (targets), declared versions and variant numbers
-   from history are later changes.
-2. **Survey states facts, not judgments.** "This file assumes Python
-   but the repo is Go" is a later change.
+1. Files belong to the nearest component above them (`.` when none) and
+   are keyed relative to it, so `extension/wxt.mk` in nutrisho and
+   `wxt.mk` in anklipper compare as the same path.
+2. Variants are grouped per component function: a browser-extension's
+   Makefile is not "drift" from a CLI's.
+3. Versioning here is still fingerprint plus last commit date. Canonical
+   unit versions are `add-unit-versions`.
 
 ## Capabilities
 
 ### New Capabilities
 
+- `status`: the `frip status` command: scope, strand selection, strand
+  files by component, fingerprints, the `by_strand` report and its
+  read-only and no-content guarantees.
 - `strand-make`: which files belong to the make strand, its flag, and the
   guarantee that Makefiles are only read.
 
 ### Modified Capabilities
 
-- `survey`: adds strand selection, strand files with dates and
-  fingerprints, the files survey skips inside projects, the `by_strand`
-  report, and a no-file-content guarantee. (The `survey` spec is created by
-  `add-survey-command`, which must be archived first.)
+(none)
 
 ## Impact
 
 - New packages `internal/strand` (interface, registry),
-  `internal/strand/make`, and `internal/fingerprint`. `internal/gitx`
-  gains a read-only `log` query, and `internal/report` and
-  `internal/survey` gain strand data. `AGENTS.md` Architecture is updated.
+  `internal/strand/make` and `internal/fingerprint`; `internal/gitx` gains
+  a read-only `log` query; a new `status` orchestrator and report model;
+  a `status` command in `internal/cli`. `AGENTS.md` and `README.md`
+  updated.
 - No new dependencies.
-- Depends on `add-survey-command`.
+- Applied after `add-stack-detection` and `rename-survey-to-discover`.

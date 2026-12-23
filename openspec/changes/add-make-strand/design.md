@@ -2,9 +2,11 @@
 
 ## Context
 
-Builds on `add-survey-command`, which provides config, discovery, the
-read-only git runner, the report model (with an empty `strands` map per
-project) and the CLI. See `proposal.md` for why, and `specs/` for the
+Builds on `add-survey-command`, `add-stack-detection` and
+`rename-survey-to-discover`, which provide config, project discovery,
+components with functions, `.fripouille.yml`, the read-only git runner,
+the report model and the CLI. `frip status` reuses discovery and component
+search, then keeps only instances. See `proposal.md` for why, and `specs/` for the
 behaviour. `AGENTS.md` rules apply: no global mutable state, no `init()`,
 85% coverage per package.
 
@@ -51,15 +53,17 @@ strand needs no CLI edit. An empty selection means `All()`.
 *Alternative:* each strand walks the tree itself. That is simpler per
 strand, but costs N walks per project and duplicates the skip rules.
 
-### One walk per project
+### One walk per instance
 
-`internal/survey` walks each project with `filepath.WalkDir`. It skips
+The status orchestrator walks each instance with `filepath.WalkDir`. It skips
 symlinks (`d.Type()&fs.ModeSymlink`), `.git`, any directory containing
 `.git` other than the project root (nested repos), `ignore`
-matches (relative to the survey root, so patterns mean the same in
+matches (relative to the root, so patterns mean the same in
 discovery and here), and the fixed dependency/cache list from the spec.
 Every regular file is offered to each selected strand's `Includes`.
 A file can belong to more than one strand. Each strand's rules decide.
+Each kept file is then assigned to the deepest component whose folder
+contains it (`.` when none) and re-keyed relative to that folder.
 
 ### Fingerprint (`internal/fingerprint`)
 
@@ -86,37 +90,40 @@ Committer date (`%cs`) is used because it is when the change landed.
 never trigger. On timeout, that project's dates are left empty with a
 warning.
 
-### Report additions
+### Status report
 
 ```yaml
+root: /home/me/work
+status_at: 2026-12-24T09:00:00Z
 strands: [make]
-by_project:
-  api:
-    path: …
-    github: acme/api
+by_instance:
+  nutrisho:
+    path: /home/me/work/nutrisho
+    github: gotofritz/nutrisho
     strands:
       make:
         last_commit: 2026-11-28
-        files:
-          Makefile: { last_commit: 2026-11-28, fingerprint: "sha256:3f9a0c1e7b22d410" }
+        components:
+          .:
+            Makefile: { last_commit: 2026-11-28, fingerprint: "sha256:3f9a0c1e7b22d410" }
+          extension:
+            wxt.mk: { last_commit: 2026-10-02, fingerprint: "sha256:77de..." }
 by_strand:
   make:
-    projects:
-      api:    { files: 1, last_commit: 2026-11-28 }
-      worker: { files: 1, last_commit: 2026-10-02 }
-      web:    { files: 2, last_commit: 2026-12-01 }
     without: [docs]
-    paths:
+    browser-extension:
+      wxt.mk:
+        - { fingerprint: "sha256:77de...", last_commit: 2026-10-02, in: [anklipper/., nutrisho/extension] }
+    unknown:
       Makefile:
-        - { fingerprint: "sha256:3f9a…", last_commit: 2026-12-01, projects: [web] }
-        - { fingerprint: "sha256:c210…", last_commit: 2026-11-28, projects: [api, worker] }
-      mk/go.mk:
-        - { fingerprint: "sha256:77de…", last_commit: 2026-12-01, projects: [web] }
+        - { fingerprint: "sha256:3f9a...", last_commit: 2026-11-28, in: [nutrisho/.] }
 ```
 
-An absent strand is `null` under `strands`. Variants of a path are
-ordered by latest commit date (newest first), then by fingerprint.
-Project lists are sorted by name.
+A component's function is its effective function (declared wins).
+Files under `.` when the root is not a component group under `unknown`.
+Variants of a path are ordered by latest commit date (newest first), then
+by fingerprint; `in` lists are sorted. An absent strand is `null` under
+`strands`.
 
 ### Testing
 
@@ -127,10 +134,11 @@ Project lists are sorted by name.
 - `internal/fingerprint`: identical, different and CRLF-only inputs.
 - `internal/gitx`: temp repos with fixed `GIT_COMMITTER_DATE`, an
   untracked file, and more than 200 paths to cover chunking.
-- `internal/survey`: fixtures for diverging Makefiles across three
-  projects, a dependency folder, a nested repo, no git, and the
+- status orchestrator: fixtures for diverging Makefiles across three
+  instances, the browser-extension / spa split, a dependency folder, a
+  nested repo, a new (non-instance) repo left out, no git, and the
   no-content check (a secret in a Makefile does not appear in output).
-- The golden files from the core change are extended with strand data.
+- New YAML and JSON golden files for the status report.
 
 ## Risks / Trade-offs
 
