@@ -36,7 +36,9 @@ make test-hooks  # tests for the Claude Code hooks
 `.github/workflows/quality-check.yml` with this module's Go toolchain, because
 a linter built with an older Go refuses to lint a newer module.
 
-CI runs the tests on Linux, macOS and Windows, so keep them platform-neutral:
+CI runs the tests on Linux and Windows for every pull request, and on macOS
+after merge to `main` (free macOS runners can queue for a day), so keep them
+platform-neutral:
 build paths with `filepath.Join`, and do not hardcode one system's error text.
 
 ## Releasing
