@@ -21,9 +21,20 @@
 is still being explored, so this section describes only what exists:
 
 ```
-cmd/frip/        entry point: turns the CLI's result into an exit code
-internal/cli/    cobra root and commands; thin: parse input, call, render
+cmd/frip/           entry point: turns the CLI's result into an exit code
+internal/cli/       cobra root and commands; thin: parse input, call, render
+internal/config/    locate, load and validate fripouille.yml
+internal/ignore/    gitignore-style pattern matcher
+internal/discover/  find project roots under a survey root
+internal/gitx/      read-only git runner: no shell, timeouts, fsmonitor and pager off
+internal/report/    survey report model, YAML / JSON rendering
+internal/survey/    orchestration: config + discover + git -> report
 ```
+
+`survey` depends on the leaf packages; the leaf packages do not depend on each
+other. Survey is read-only: it never writes under the root, never runs
+anything from a project, and calls git only through `gitx` for read-only
+queries.
 
 Deterministic commands come first. Do not add a model call, an agent or a
 daemon outside an accepted OpenSpec change that is about adding one.
