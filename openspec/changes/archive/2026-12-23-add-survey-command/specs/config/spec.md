@@ -40,31 +40,31 @@ When `--config FILE` is given, frip SHALL read settings from FILE only, and SHAL
 frip SHALL fail with a non-zero exit status, before surveying anything, when the config file is not valid YAML, has an unknown key, or has a value of the wrong type or range. The error SHALL name the file and the offending key.
 
 #### Scenario: Unknown key
-- **WHEN** the config contains `survey: { max_deph: 3 }`
+- **WHEN** the config contains `max_deph: 3`
 - **THEN** frip exits with a non-zero status and the error names `max_deph`
 
 #### Scenario: Negative depth
-- **WHEN** the config contains `survey: { max_depth: -1 }`
+- **WHEN** the config contains `max_depth: -1`
 - **THEN** frip exits with a non-zero status and the error names `max_depth`
 
-### Requirement: Survey settings
-The config SHALL accept, under `survey`, an optional `root` folder, an optional `ignore` list of gitignore-style patterns, an optional `root_subpath` folder name, and an optional `max_depth` integer of 0 or more that defaults to 2.
+### Requirement: Shared settings
+The config SHALL accept, at the top level so that every command can use them, an optional `root` folder, an optional `ignore` list of gitignore-style patterns, an optional `root_subpath` folder name, and an optional `max_depth` integer of 0 or more that defaults to 2.
 
 #### Scenario: Defaults
-- **WHEN** the config file is absent or has no `survey` section
+- **WHEN** the config file is absent or empty
 - **THEN** `root` is unset, `ignore` is empty, `root_subpath` is unset and `max_depth` is 2
 
 #### Scenario: All settings given
-- **WHEN** the config contains `survey: { root: /home/me/work, ignore: [archive/], root_subpath: main, max_depth: 3 }`
+- **WHEN** the config contains `{ root: /home/me/work, ignore: [archive/], root_subpath: main, max_depth: 3 }`
 - **THEN** the survey uses those four values
 
 ### Requirement: Config root path forms
-A `survey.root` starting with `~/` SHALL be read relative to the user's home directory, and a relative `survey.root` SHALL be read relative to the folder holding the config file.
+A `root` starting with `~/` SHALL be read relative to the user's home directory, and a relative `root` SHALL be read relative to the folder holding the config file.
 
 #### Scenario: Home-relative root
-- **WHEN** the config contains `survey: { root: ~/work }` and the home directory is `/home/me`
-- **THEN** the survey root from config is `/home/me/work`
+- **WHEN** the config contains `root: ~/work` and the home directory is `/home/me`
+- **THEN** the root from config is `/home/me/work`
 
 #### Scenario: Relative root
-- **WHEN** the config file `/etc/frip/frip.yml` contains `survey: { root: work }`
-- **THEN** the survey root from config is `/etc/frip/work`
+- **WHEN** the config file `/etc/frip/frip.yml` contains `root: work`
+- **THEN** the root from config is `/etc/frip/work`

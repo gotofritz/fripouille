@@ -13,7 +13,8 @@ skill). A task is done when its tests pass with `make test ARGS=<pkg>`.
 - [x] 2.2 Load the file: a missing default gives defaults, and a missing explicit file errors naming it; verify tests for both pass
 - [x] 2.3 Decode strictly and validate (`max_depth` ≥ 0, unknown keys rejected, defaults applied); verify tests for each `config` spec scenario pass
 
-- [x] 2.4 Add optional `survey.root` (`~/` from home, relative from the config file's folder) and use it when `--root` is not given; verify tests for the new `config` and `survey` root scenarios pass
+- [x] 2.4 Add optional `root` (`~/` from home, relative from the config file's folder) and use it when `--root` is not given; verify tests for the new `config` and `survey` root scenarios pass
+- [x] 2.5 Move the settings from a `survey` section to the top level, shared by all commands; verify the config tests use top-level keys and pass
 
 ## 3. Ignore patterns (`internal/ignore`)
 

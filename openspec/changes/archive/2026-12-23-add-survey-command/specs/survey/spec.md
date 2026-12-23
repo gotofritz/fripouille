@@ -9,18 +9,18 @@ between repositories can be seen and later acted on.
 ## ADDED Requirements
 
 ### Requirement: Survey root
-`frip survey` SHALL survey the directory given by `--root`; without `--root`, the config's `survey.root`; without either, the current directory. It SHALL fail with a non-zero exit status when the root does not exist or is not a directory.
+`frip survey` SHALL survey the directory given by `--root`; without `--root`, the config's `root`; without either, the current directory. It SHALL fail with a non-zero exit status when the root does not exist or is not a directory.
 
 #### Scenario: Default root
-- **WHEN** the user runs `frip survey` in `~/work` and the config has no `survey.root`
+- **WHEN** the user runs `frip survey` in `~/work` and the config has no `root`
 - **THEN** the report's `root` is `~/work` and projects are looked for below it
 
 #### Scenario: Root from config
-- **WHEN** the config has `survey.root: ~/work` and the user runs `frip survey` in another folder
+- **WHEN** the config has `root: ~/work` and the user runs `frip survey` in another folder
 - **THEN** the report's `root` is `~/work`
 
 #### Scenario: Flag overrides config
-- **WHEN** the config has `survey.root: ~/work` and the user runs `frip survey --root ~/other`
+- **WHEN** the config has `root: ~/work` and the user runs `frip survey --root ~/other`
 - **THEN** the report's `root` is `~/other`
 
 #### Scenario: Root does not exist
@@ -78,7 +78,7 @@ A direct child of the survey root with no project root inside it within the sear
 - **THEN** `skipped` contains `notes` with a reason naming `main` and the depth, and frip exits with status 0
 
 ### Requirement: Ignored and hidden directories
-frip SHALL NOT enter directories matched by a `survey.ignore` pattern (relative to the survey root), hidden directories (name starting with `.`) while looking for project roots, or symbolic links to directories.
+frip SHALL NOT enter directories matched by a `ignore` pattern (relative to the survey root), hidden directories (name starting with `.`) while looking for project roots, or symbolic links to directories.
 
 #### Scenario: Ignored folder
 - **WHEN** `ignore` is `[archive/]` and the root contains `archive/old/.git`

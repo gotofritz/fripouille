@@ -21,9 +21,9 @@ themselves come in the strand changes that follow.
   `owner/repo`, branch and head commit. It also lists folders it skipped,
   with the reason.
 - New optional config file, `~/.config/fripouille/fripouille.yml` by
-  default. For now it only holds survey settings (`root`, `ignore`,
-  `root_subpath`, `max_depth`). `survey.root` saves passing `--root` every
-  time; `--root` still wins, and the current directory is the fallback. An explicit `--config` replaces the
+  default. Its settings sit at the top level, to be shared by later
+  commands: `root`, `ignore`, `root_subpath`, `max_depth`. `root` saves
+  passing `--root` every time; `--root` still wins, and the current directory is the fallback. An explicit `--config` replaces the
   default file. It is not merged with it.
 - Survey is read-only: it never writes to a repository, never runs
   anything from one, and makes no network calls.
@@ -70,7 +70,7 @@ Later, not proposed yet:
   per-project git facts, the report and its formats, and the read-only
   guarantees. Strand changes add to it.
 - `config`: where `frip` finds its config file, what happens when it is
-  missing or invalid, and the survey settings it holds.
+  missing or invalid, and the shared settings it holds.
 
 ### Modified Capabilities
 
