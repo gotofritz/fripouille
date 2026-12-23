@@ -5,6 +5,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # Lets the macOS job below be run by hand, e.g. before a release.
+  workflow_dispatch:
 
 jobs:
   build-and-test:
@@ -13,10 +15,11 @@ jobs:
     # Run the full suite on every platform a release binary is published for,
     # not just cross-compile it. Windows matters most: path separators, drive
     # letters and the USERPROFILE-based home directory are only ever wrong there.
+    # macOS has its own job below, because free macOS runners can queue for a day.
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
 
     steps:
       - uses: actions/checkout@v7
@@ -42,6 +45,34 @@ jobs:
       # `./...` matches several packages, so go build checks that they compile
       # and discards the objects. Naming an output path would need /dev/null on
       # Unix and NUL on Windows; this needs neither, and mirrors `make check-ci`.
+      - name: Build
+        run: go build ./...
+
+  # Same suite on macOS, but only after merge to main or when run by hand.
+  # Free macOS runners are scarce and can leave a pull request queued for a
+  # day, and macOS behaves like Linux for everything frip touches (paths, home
+  # directory); cross-compile already checks that darwin builds. On a pull
+  # request the job is skipped, and a skipped job counts as passed, so it
+  # never blocks a merge even while a ruleset still lists it.
+  build-and-test-macos:
+    name: Build & Test (macos-latest)
+    if: github.event_name != 'pull_request'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test -race ./... -count=1
+
       - name: Build
         run: go build ./...
 
