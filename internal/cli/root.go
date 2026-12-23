@@ -22,6 +22,7 @@ func New() *cobra.Command {
 		},
 	}
 	root.AddCommand(newVersionCmd())
+	root.AddCommand(newSurveyCmd())
 	return root
 }
 
