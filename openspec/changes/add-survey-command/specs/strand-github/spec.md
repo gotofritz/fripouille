@@ -9,7 +9,7 @@ repositories.
 ## ADDED Requirements
 
 ### Requirement: GitHub files
-The github strand SHALL include `.github/workflows/*.yml` and `*.yaml`, `action.yml` and `action.yaml` anywhere under `.github/actions/`, and `.github/dependabot.yml` or `.yaml`.
+The github strand SHALL include `.github/workflows/*.yml` and `*.yaml`, `action.yml` and `action.yaml` anywhere under `.github/actions/`, `.github/dependabot.yml` or `.yaml`, and pull request templates: `.github/pull_request_template.md` (any letter case) and `*.md` files under `.github/PULL_REQUEST_TEMPLATE/` (any letter case).
 
 #### Scenario: Workflows and Dependabot
 - **WHEN** a project has `.github/workflows/ci.yml`, `.github/workflows/release.yaml` and `.github/dependabot.yml`
@@ -19,8 +19,12 @@ The github strand SHALL include `.github/workflows/*.yml` and `*.yaml`, `action.
 - **WHEN** a project has `.github/actions/setup/action.yml`
 - **THEN** its `github` strand lists that file
 
+#### Scenario: Pull request templates
+- **WHEN** a project has `.github/PULL_REQUEST_TEMPLATE.md` and `.github/pull_request_template/feature.md`
+- **THEN** its `github` strand lists both files
+
 #### Scenario: Other files under .github
-- **WHEN** a project has `.github/PULL_REQUEST_TEMPLATE.md` and `.github/workflows/README.md`
+- **WHEN** a project has `.github/workflows/README.md` and `.github/FUNDING.yml`
 - **THEN** neither file is listed under the `github` strand
 
 ### Requirement: Only the project's own .github folder

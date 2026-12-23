@@ -81,7 +81,7 @@ Recommended defaults, still open to review:
 - `strand-terraform`: which files belong to the Terraform strand, wherever
   they live in the repository.
 - `strand-github`: which files belong to the GitHub strand (workflows,
-  local actions, Dependabot).
+  local actions, Dependabot, pull request templates).
 - `strand-agents`: which files belong to the agents strand across coding
   agents, and which are never read (personal settings, chat history).
 

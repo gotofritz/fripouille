@@ -79,7 +79,7 @@ code: one table of root folders, root files, anywhere-file names and
 Copilot globs in `internal/strand/agents`. Supporting a new agent means
 adding a row and a test case. The Copilot files live under `.github/`
 but belong to the agents strand. The github strand's rules match only
-workflows, actions and Dependabot, so the two never claim the same file.
+workflows, actions, Dependabot and pull request templates, so the two never claim the same file.
 
 The registry is a function returning a fresh, name-sorted slice
 (`strand.All()`), not a package variable. That keeps the "no global mutable state" rule.
