@@ -86,11 +86,15 @@ Each component SHALL list, as paths relative to the project root, the files and 
 - **THEN** its evidence includes `App/Luthor.xcodeproj`
 
 ### Requirement: Declared function
-A project MAY have a `.fripouille.yml` at its root with a `components` map from component path to `{ function: <name> }`. A declared function SHALL be the component's function in place of the detected one; the detected function SHALL still be reported. A declared component with no manifest SHALL be reported as a component that does not exist yet.
+A project MAY have a `.fripouille.yml` at its root with a `components` map from component path to `{ function: <name> }`. A declared function SHALL be the component's function in place of the detected one; the detected function SHALL still be reported. A declared component with no manifest SHALL be reported as a component that does not exist yet. A declared function of `unknown` SHALL mean "not decided" and SHALL NOT replace the detected one.
 
 #### Scenario: Declaration wins
 - **WHEN** component `tools` is detected as `unknown` and `.fripouille.yml` declares `tools: { function: cli }`
 - **THEN** its function is `cli`, its declared function is `cli` and its detected function is `unknown`
+
+#### Scenario: Undecided declaration
+- **WHEN** component `ui` is detected as `spa` and `.fripouille.yml` declares `ui: { function: unknown }`
+- **THEN** its function is `spa`
 
 #### Scenario: Intended component
 - **WHEN** `.fripouille.yml` declares `server: { function: rest-server }` and the project has no `server` folder with a manifest
