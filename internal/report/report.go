@@ -1,0 +1,93 @@
+// Package report holds the survey report model and renders it as YAML or
+// JSON. Map keys are sorted by both encoders, so the output is stable.
+package report
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+
+	"go.yaml.in/yaml/v3"
+)
+
+// formats lists the output formats Write accepts.
+var formats = []string{"yaml", "json"}
+
+// Report is the result of a survey.
+type Report struct {
+	SurveyedAt string             `yaml:"surveyed_at" json:"surveyed_at"`
+	Root       string             `yaml:"root" json:"root"`
+	Skipped    []Skipped          `yaml:"skipped" json:"skipped"`
+	ByProject  map[string]Project `yaml:"by_project" json:"by_project"`
+}
+
+// Skipped is a folder under the root with no project in it.
+type Skipped struct {
+	Path   string `yaml:"path" json:"path"`
+	Reason string `yaml:"reason" json:"reason"`
+}
+
+// Project is one project's entry. Empty git facts render as "".
+type Project struct {
+	Path    string             `yaml:"path" json:"path"`
+	GitHub  string             `yaml:"github" json:"github"`
+	Branch  string             `yaml:"branch" json:"branch"`
+	Head    string             `yaml:"head" json:"head"`
+	Strands map[string]*Strand `yaml:"strands" json:"strands"`
+}
+
+// Strand is one strand's data for a project. Strand changes fill it in.
+type Strand struct{}
+
+// ValidateFormat returns an error naming the allowed formats when format
+// is not one of them.
+func ValidateFormat(format string) error {
+	for _, f := range formats {
+		if f == format {
+			return nil
+		}
+	}
+	return fmt.Errorf("unknown format %q: use yaml or json", format)
+}
+
+// Write renders rep to w in format ("yaml" or "json").
+func Write(w io.Writer, rep Report, format string) error {
+	if err := ValidateFormat(format); err != nil {
+		return err
+	}
+	rep = normalise(rep)
+	if format == "json" {
+		enc := json.NewEncoder(w)
+		enc.SetIndent("", "  ")
+		if err := enc.Encode(rep); err != nil {
+			return fmt.Errorf("write report: %w", err)
+		}
+		return nil
+	}
+	enc := yaml.NewEncoder(w)
+	enc.SetIndent(2)
+	if err := enc.Encode(rep); err != nil {
+		return fmt.Errorf("write report: %w", err)
+	}
+	if err := enc.Close(); err != nil {
+		return fmt.Errorf("write report: %w", err)
+	}
+	return nil
+}
+
+// normalise replaces nil lists and maps with empty ones, so they render as
+// [] and {} rather than null.
+func normalise(rep Report) Report {
+	if rep.Skipped == nil {
+		rep.Skipped = []Skipped{}
+	}
+	projects := make(map[string]Project, len(rep.ByProject))
+	for name, p := range rep.ByProject {
+		if p.Strands == nil {
+			p.Strands = map[string]*Strand{}
+		}
+		projects[name] = p
+	}
+	rep.ByProject = projects
+	return rep
+}

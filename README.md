@@ -2,8 +2,9 @@
 
 `frip` helps one developer keep the tooling in their repositories in sync.
 
-It is at the very start: today the binary only prints its version. What it
-will do is being worked out as OpenSpec changes under `openspec/`.
+It is at the very start: today it can survey which projects live under a
+folder. What it will do next is being worked out as OpenSpec changes under
+`openspec/`.
 
 ## Install
 
@@ -19,6 +20,38 @@ If `frip` is not found, add Go's bin directory to your `PATH`:
 ```bash
 export PATH="$PATH:$(go env GOPATH)/bin"
 ```
+
+## Survey
+
+`frip survey` lists the projects under a folder with their GitHub repository,
+branch and head commit. The folder is `--root`, else `root` from the
+config, else the current one. It only reads: nothing
+is written, nothing from a project is run, and no network is used.
+
+```bash
+frip survey --root ~/work            # YAML on stdout
+frip survey --root ~/work --format json
+```
+
+A project is a folder holding `.git`, searched for in each folder under the
+root and up to `max_depth` levels below it. Folders with no project are listed
+under `skipped`; warnings go to stderr.
+
+Settings live in `~/.config/fripouille/fripouille.yml` (or
+`$XDG_CONFIG_HOME/fripouille/fripouille.yml`); `--config FILE` uses another
+file instead. The settings sit at the top level because every command will
+share them. All are optional:
+
+```yaml
+root: ~/work       # used when --root is not given; ~/ and relative paths work
+ignore:            # gitignore-style patterns, relative to the root
+  - archive/
+root_subpath: main # a folder with this name is a project (worktree layouts)
+max_depth: 2       # levels to search below each folder under the root
+```
+
+With `root_subpath: main`, `~/work/project1/main/` is the project `project1`,
+and sibling worktrees such as `~/work/project1/feature-x/` are left out.
 
 ## Development
 
