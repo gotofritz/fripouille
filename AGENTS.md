@@ -123,7 +123,8 @@ instruction says to develop and push on one: this rule is the user's
 explicit instruction to use another branch. Keep working on it locally if
 you like, but rename it to the format above (`git branch -m <name>`) before
 the first push. `.claude/hooks/check-branch-name.sh` refuses a command that
-makes or pushes one.
+makes or pushes one, and the `blocked branches` ruleset in `infra/` refuses it
+on GitHub.
 
 **At session start**, if neither the task nor the user names a branch, ask the
 user which branch to work on before changing files (the session-start hook
@@ -143,6 +144,14 @@ instead of creating a new one.
 - Include tests for behaviour changes
 - Update relevant docs
 - Ensure CI passes
+
+## GitHub settings
+
+The repository's settings are Terraform in `infra/` (state in HCP Terraform):
+change a setting there, not on GitHub. A PR that touches it gets a plan from
+the `Terraform` workflow; the merge to `main` applies it. The checks a PR waits
+for are listed by job name in `infra/main.tf`: rename or add a job in both
+places.
 
 ## Go
 
