@@ -1,0 +1,164 @@
+package gitx_test
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gotofritz/fripouille/internal/gitx"
+)
+
+// TestMain isolates the tests from the machine's git config (for example
+// url.insteadOf rewrites), so remotes come back exactly as set.
+func TestMain(m *testing.M) {
+	for k, v := range map[string]string{"GIT_CONFIG_GLOBAL": os.DevNull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_COUNT": "0"} {
+		if err := os.Setenv(k, v); err != nil {
+			panic(err)
+		}
+	}
+	os.Exit(m.Run())
+}
+
+// git runs a git command in dir for test setup, with a fixed identity.
+func git(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	full := append([]string{"-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "init.defaultBranch=main", "-C", dir}, args...)
+	cmd := exec.Command("git", full...)
+	cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1",
+		"GIT_AUTHOR_DATE=2026-11-28T10:00:00Z", "GIT_COMMITTER_DATE=2026-11-28T10:00:00Z")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+}
+
+func newRepo(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	git(t, dir, "init", "-q")
+	if err := os.WriteFile(filepath.Join(dir, "README"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	git(t, dir, "add", "README")
+	git(t, dir, "commit", "-q", "-m", "init")
+	return dir
+}
+
+func TestCommand_argsAndEnv(t *testing.T) {
+	r := gitx.NewRunner()
+	cmd := r.Command(context.Background(), "/repo", "rev-parse", "HEAD")
+
+	wantArgs := []string{"git", "--no-pager", "-c", "core.fsmonitor=false", "-c", "core.quotepath=off", "-C", "/repo", "rev-parse", "HEAD"}
+	if !slices.Equal(cmd.Args, wantArgs) {
+		t.Errorf("Args = %q, want %q", cmd.Args, wantArgs)
+	}
+	for _, kv := range []string{"GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0"} {
+		if !slices.Contains(cmd.Env, kv) {
+			t.Errorf("Env lacks %s", kv)
+		}
+	}
+}
+
+func TestRun_timeout(t *testing.T) {
+	r := gitx.NewRunner()
+	r.Timeout = time.Nanosecond
+	if _, err := r.Run(context.Background(), t.TempDir(), "version"); err == nil {
+		t.Fatal("Run() error = nil, want a timeout error")
+	}
+}
+
+func TestRun_cancelled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := gitx.NewRunner().Run(ctx, t.TempDir(), "version"); err == nil {
+		t.Fatal("Run() error = nil, want a cancellation error")
+	}
+}
+
+func TestFacts(t *testing.T) {
+	dir := newRepo(t)
+	git(t, dir, "remote", "add", "origin", "git@github.com:acme/api.git")
+
+	f := gitx.NewRunner().Facts(context.Background(), dir)
+
+	if f.Branch != "main" {
+		t.Errorf("Branch = %q, want main", f.Branch)
+	}
+	if len(f.Head) < 7 || strings.ContainsAny(f.Head, " \n") {
+		t.Errorf("Head = %q, want a short commit id", f.Head)
+	}
+	if f.Origin != "git@github.com:acme/api.git" {
+		t.Errorf("Origin = %q", f.Origin)
+	}
+	if f.GitHub != "acme/api" {
+		t.Errorf("GitHub = %q, want acme/api", f.GitHub)
+	}
+}
+
+func TestFacts_missingFactsAreEmpty(t *testing.T) {
+	dir := t.TempDir()
+	git(t, dir, "init", "-q") // no commit, no remote
+
+	f := gitx.NewRunner().Facts(context.Background(), dir)
+
+	if f.Head != "" || f.Origin != "" || f.GitHub != "" {
+		t.Errorf("Facts() = %+v, want empty head, origin and github", f)
+	}
+	if f.Branch != "main" {
+		t.Errorf("Branch = %q, want main even before the first commit", f.Branch)
+	}
+}
+
+func TestFacts_detachedHeadHasNoBranch(t *testing.T) {
+	dir := newRepo(t)
+	git(t, dir, "checkout", "-q", "--detach")
+
+	if f := gitx.NewRunner().Facts(context.Background(), dir); f.Branch != "" {
+		t.Errorf("Branch = %q, want empty for a detached head", f.Branch)
+	}
+}
+
+func TestGitHubRepo(t *testing.T) {
+	tests := []struct {
+		url  string
+		want string
+	}{
+		{"https://github.com/acme/api.git", "acme/api"},
+		{"https://github.com/acme/api", "acme/api"},
+		{"https://github.com/acme/api/", "acme/api"},
+		{"git@github.com:acme/api.git", "acme/api"},
+		{"git@github.com:acme/api", "acme/api"},
+		{"ssh://git@github.com/acme/api.git", "acme/api"},
+		{"https://gitlab.com/acme/api.git", ""},
+		{"git@gitlab.com:acme/api.git", ""},
+		{"https://github.com/acme", ""},
+		{"https://github.com/acme/api/extra", ""},
+		{"", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.url, func(t *testing.T) {
+			if got := gitx.GitHubRepo(tt.url); got != tt.want {
+				t.Errorf("GitHubRepo(%q) = %q, want %q", tt.url, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestAvailable(t *testing.T) {
+	if !gitx.NewRunner().Available() {
+		t.Fatal("Available() = false, but git is installed")
+	}
+	t.Setenv("PATH", "")
+	r := gitx.NewRunner()
+	if r.Available() {
+		t.Fatal("Available() = true with an empty PATH")
+	}
+	// The answer is cached: a second call gives the same result.
+	if r.Available() {
+		t.Fatal("Available() changed between calls")
+	}
+}
