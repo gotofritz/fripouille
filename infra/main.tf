@@ -19,10 +19,10 @@ module "fripouille" {
   # .github/workflows/ci.yml and quality-check.yml, with the matrix filled in.
   # Rename a job there and here together, or a pull request waits for a check
   # that never reports. Terraform's own plan is not here: it runs only when
-  # infra/ changes.
+  # infra/ changes. Nor is "Build & Test (macos-latest)": it runs only after
+  # merge to main, because free macOS runners can queue for a day.
   required_checks = [
     "Build & Test (ubuntu-latest)",
-    "Build & Test (macos-latest)",
     "Build & Test (windows-latest)",
     "Vulnerability scan",
     "Cross-compile linux/amd64",
