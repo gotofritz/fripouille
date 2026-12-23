@@ -19,7 +19,7 @@ type Options struct {
 	// Root is the survey root; a relative path is resolved against the
 	// working directory.
 	Root   string
-	Config config.Survey
+	Config config.Config
 	Git    *gitx.Runner
 	// Now gives the survey time; time.Now when nil.
 	Now func() time.Time

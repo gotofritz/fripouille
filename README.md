@@ -24,7 +24,7 @@ export PATH="$PATH:$(go env GOPATH)/bin"
 ## Survey
 
 `frip survey` lists the projects under a folder with their GitHub repository,
-branch and head commit. The folder is `--root`, else `survey.root` from the
+branch and head commit. The folder is `--root`, else `root` from the
 config, else the current one. It only reads: nothing
 is written, nothing from a project is run, and no network is used.
 
@@ -39,15 +39,15 @@ under `skipped`; warnings go to stderr.
 
 Settings live in `~/.config/fripouille/fripouille.yml` (or
 `$XDG_CONFIG_HOME/fripouille/fripouille.yml`); `--config FILE` uses another
-file instead. All settings are optional:
+file instead. The settings sit at the top level because every command will
+share them. All are optional:
 
 ```yaml
-survey:
-  root: ~/work       # used when --root is not given; ~/ and relative paths work
-  ignore:            # gitignore-style patterns, relative to the root
-    - archive/
-  root_subpath: main # a folder with this name is a project (worktree layouts)
-  max_depth: 2       # levels to search below each folder under the root
+root: ~/work       # used when --root is not given; ~/ and relative paths work
+ignore:            # gitignore-style patterns, relative to the root
+  - archive/
+root_subpath: main # a folder with this name is a project (worktree layouts)
+max_depth: 2       # levels to search below each folder under the root
 ```
 
 With `root_subpath: main`, `~/work/project1/main/` is the project `project1`,

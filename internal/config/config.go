@@ -14,31 +14,22 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// DefaultMaxDepth is how many levels below each child of the survey root
-// discovery searches when the config does not say.
+// DefaultMaxDepth is how many levels below each child of the root discovery
+// searches when the config does not say.
 const DefaultMaxDepth = 2
 
-// Config is the validated content of fripouille.yml.
+// Config is the validated content of fripouille.yml. Its settings sit at the
+// top level of the file because every command shares them.
 type Config struct {
-	Survey Survey
-}
-
-// Survey holds the settings of `frip survey`.
-type Survey struct {
-	// Root is the survey root from config, as an absolute path; empty when
-	// unset.
+	// Root is the root from config, as an absolute path; empty when unset.
 	Root        string
 	Ignore      []string
 	RootSubpath string
 	MaxDepth    int
 }
 
+// rawConfig keeps each value as a node, so a type error can name its key.
 type rawConfig struct {
-	Survey rawSurvey `yaml:"survey"`
-}
-
-// rawSurvey keeps each value as a node, so a type error can name its key.
-type rawSurvey struct {
 	Root        yaml.Node `yaml:"root"`
 	Ignore      yaml.Node `yaml:"ignore"`
 	RootSubpath yaml.Node `yaml:"root_subpath"`
@@ -81,10 +72,10 @@ func Load(path string, explicit bool) (Config, error) {
 		node yaml.Node
 		dst  any
 	}{
-		{"survey.root", raw.Survey.Root, &cfg.Survey.Root},
-		{"survey.ignore", raw.Survey.Ignore, &cfg.Survey.Ignore},
-		{"survey.root_subpath", raw.Survey.RootSubpath, &cfg.Survey.RootSubpath},
-		{"survey.max_depth", raw.Survey.MaxDepth, &cfg.Survey.MaxDepth},
+		{"root", raw.Root, &cfg.Root},
+		{"ignore", raw.Ignore, &cfg.Ignore},
+		{"root_subpath", raw.RootSubpath, &cfg.RootSubpath},
+		{"max_depth", raw.MaxDepth, &cfg.MaxDepth},
 	}
 	for _, f := range fields {
 		if f.node.Kind == 0 { // key absent
@@ -97,11 +88,11 @@ func Load(path string, explicit bool) (Config, error) {
 	if err := cfg.validate(); err != nil {
 		return Config{}, fmt.Errorf("config %s: %w", path, err)
 	}
-	root, err := resolveRoot(cfg.Survey.Root, filepath.Dir(path))
+	root, err := resolveRoot(cfg.Root, filepath.Dir(path))
 	if err != nil {
-		return Config{}, fmt.Errorf("config %s: survey.root: %w", path, err)
+		return Config{}, fmt.Errorf("config %s: root: %w", path, err)
 	}
-	cfg.Survey.Root = root
+	cfg.Root = root
 	return cfg, nil
 }
 
@@ -125,16 +116,16 @@ func resolveRoot(root, configDir string) (string, error) {
 }
 
 func defaults() Config {
-	return Config{Survey: Survey{MaxDepth: DefaultMaxDepth}}
+	return Config{MaxDepth: DefaultMaxDepth}
 }
 
 func (c Config) validate() error {
-	if c.Survey.MaxDepth < 0 {
-		return fmt.Errorf("survey.max_depth must be 0 or more, got %d", c.Survey.MaxDepth)
+	if c.MaxDepth < 0 {
+		return fmt.Errorf("max_depth must be 0 or more, got %d", c.MaxDepth)
 	}
-	sub := c.Survey.RootSubpath
+	sub := c.RootSubpath
 	if sub == "." || sub == ".." || strings.ContainsAny(sub, `/\`) {
-		return fmt.Errorf("survey.root_subpath must be a single folder name, got %q", sub)
+		return fmt.Errorf("root_subpath must be a single folder name, got %q", sub)
 	}
 	return nil
 }

@@ -83,7 +83,7 @@ func TestRun_plainAndWorktreeLayouts(t *testing.T) {
 	write(t, filepath.Join(root, "notes", "main", "todo.txt"), "x")
 	write(t, filepath.Join(root, "drafts", "x.txt"), "x")
 
-	res := run(t, survey.Options{Root: root, Config: config.Survey{RootSubpath: "main", MaxDepth: 2}})
+	res := run(t, survey.Options{Root: root, Config: config.Config{RootSubpath: "main", MaxDepth: 2}})
 	rep := res.Report
 
 	if rep.SurveyedAt != "2026-12-23T10:00:00Z" || rep.Root != root {
@@ -120,7 +120,7 @@ func TestRun_ignoreFromConfig(t *testing.T) {
 	root := t.TempDir()
 	repo(t, filepath.Join(root, "a"), "")
 	repo(t, filepath.Join(root, "archive", "old"), "")
-	res := run(t, survey.Options{Root: root, Config: config.Survey{MaxDepth: 2, Ignore: []string{"archive/"}}})
+	res := run(t, survey.Options{Root: root, Config: config.Config{MaxDepth: 2, Ignore: []string{"archive/"}}})
 	if _, ok := res.Report.ByProject["archive/old"]; ok || len(res.Report.ByProject) != 1 {
 		t.Errorf("projects = %v, want only a", res.Report.ByProject)
 	}
@@ -130,7 +130,7 @@ func TestRun_relativeRootIsMadeAbsolute(t *testing.T) {
 	root := t.TempDir()
 	repo(t, filepath.Join(root, "a"), "")
 	t.Chdir(root)
-	res := run(t, survey.Options{Root: ".", Config: config.Survey{MaxDepth: 2}})
+	res := run(t, survey.Options{Root: ".", Config: config.Config{MaxDepth: 2}})
 	if !filepath.IsAbs(res.Report.Root) {
 		t.Errorf("root = %q, want an absolute path", res.Report.Root)
 	}
@@ -149,7 +149,7 @@ func TestRun_cancelled(t *testing.T) {
 	repo(t, filepath.Join(root, "a"), "")
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := survey.Run(ctx, survey.Options{Root: root, Config: config.Survey{MaxDepth: 2}, Git: gitx.NewRunner(), Now: fixedNow}); err == nil {
+	if _, err := survey.Run(ctx, survey.Options{Root: root, Config: config.Config{MaxDepth: 2}, Git: gitx.NewRunner(), Now: fixedNow}); err == nil {
 		t.Error("Run() error = nil for a cancelled context")
 	}
 }
@@ -160,7 +160,7 @@ func TestRun_withoutGit(t *testing.T) {
 	repo(t, filepath.Join(root, "b"), "")
 	t.Setenv("PATH", "")
 
-	res := run(t, survey.Options{Root: root, Config: config.Survey{MaxDepth: 2}, Git: gitx.NewRunner()})
+	res := run(t, survey.Options{Root: root, Config: config.Config{MaxDepth: 2}, Git: gitx.NewRunner()})
 
 	if len(res.Report.ByProject) != 2 {
 		t.Fatalf("projects = %v, want a and b", res.Report.ByProject)
@@ -215,7 +215,7 @@ func TestRun_readOnly(t *testing.T) {
 	write(t, filepath.Join(root, "notes", "main", "x.txt"), "x")
 	before := snapshot(t, root)
 
-	run(t, survey.Options{Root: root, Config: config.Survey{RootSubpath: "main", MaxDepth: 2}})
+	run(t, survey.Options{Root: root, Config: config.Config{RootSubpath: "main", MaxDepth: 2}})
 
 	after := snapshot(t, root)
 	if !reflect.DeepEqual(before, after) {
@@ -240,7 +240,7 @@ func TestRun_reportRendersStably(t *testing.T) {
 	repo(t, filepath.Join(root, "a"), "git@github.com:acme/a.git")
 	render := func() string {
 		var b strings.Builder
-		if err := report.Write(&b, run(t, survey.Options{Root: root, Config: config.Survey{MaxDepth: 2}}).Report, "yaml"); err != nil {
+		if err := report.Write(&b, run(t, survey.Options{Root: root, Config: config.Config{MaxDepth: 2}}).Report, "yaml"); err != nil {
 			t.Fatal(err)
 		}
 		return b.String()

@@ -83,7 +83,7 @@ func TestSurvey_defaultRootIsWorkingDirectory(t *testing.T) {
 func TestSurvey_warningsGoToStderr(t *testing.T) {
 	root := surveyTree(t)
 	cfg := filepath.Join(t.TempDir(), "frip.yml")
-	if err := os.WriteFile(cfg, []byte("survey:\n  root_subpath: main\n"), 0o600); err != nil {
+	if err := os.WriteFile(cfg, []byte("root_subpath: main\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(filepath.Join(root, "notes", "main"), 0o755); err != nil {
@@ -107,7 +107,7 @@ func TestSurvey_defaultConfigIsRead(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(xdg, "fripouille"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(xdg, "fripouille", "fripouille.yml"), []byte("survey:\n  ignore: [a]\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(xdg, "fripouille", "fripouille.yml"), []byte("ignore: [a]\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
@@ -172,7 +172,7 @@ func writeConfig(t *testing.T, content string) string {
 
 func TestSurvey_rootFromConfig(t *testing.T) {
 	root := surveyTree(t)
-	cfg := writeConfig(t, "survey:\n  root: "+filepath.ToSlash(root)+"\n")
+	cfg := writeConfig(t, "root: "+filepath.ToSlash(root)+"\n")
 	t.Chdir(t.TempDir()) // somewhere else
 	stdout, _, err := runCLI(t, "survey", "--config", cfg)
 	if err != nil {
@@ -186,7 +186,7 @@ func TestSurvey_rootFromConfig(t *testing.T) {
 func TestSurvey_flagOverridesConfigRoot(t *testing.T) {
 	configRoot := surveyTree(t)
 	flagRoot := t.TempDir()
-	cfg := writeConfig(t, "survey:\n  root: "+filepath.ToSlash(configRoot)+"\n")
+	cfg := writeConfig(t, "root: "+filepath.ToSlash(configRoot)+"\n")
 	stdout, _, err := runCLI(t, "survey", "--config", cfg, "--root", flagRoot)
 	if err != nil {
 		t.Fatalf("survey error = %v", err)
