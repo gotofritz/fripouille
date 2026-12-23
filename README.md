@@ -23,8 +23,9 @@ export PATH="$PATH:$(go env GOPATH)/bin"
 
 ## Survey
 
-`frip survey` lists the projects under a folder (the current one by default)
-with their GitHub repository, branch and head commit. It only reads: nothing
+`frip survey` lists the projects under a folder with their GitHub repository,
+branch and head commit. The folder is `--root`, else `survey.root` from the
+config, else the current one. It only reads: nothing
 is written, nothing from a project is run, and no network is used.
 
 ```bash
@@ -42,6 +43,7 @@ file instead. All settings are optional:
 
 ```yaml
 survey:
+  root: ~/work       # used when --root is not given; ~/ and relative paths work
   ignore:            # gitignore-style patterns, relative to the root
     - archive/
   root_subpath: main # a folder with this name is a project (worktree layouts)

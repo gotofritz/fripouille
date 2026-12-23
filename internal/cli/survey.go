@@ -27,7 +27,7 @@ func newSurveyCmd() *cobra.Command {
 				return err
 			}
 			res, err := survey.Run(cmd.Context(), survey.Options{
-				Root:   root,
+				Root:   pickRoot(root, cfg.Survey.Root),
 				Config: cfg.Survey,
 				Git:    gitx.NewRunner(),
 			})
@@ -42,10 +42,23 @@ func newSurveyCmd() *cobra.Command {
 			return report.Write(cmd.OutOrStdout(), res.Report, format)
 		},
 	}
-	cmd.Flags().StringVar(&root, "root", ".", "folder to survey")
+	cmd.Flags().StringVar(&root, "root", "", "folder to survey (default: survey.root from config, else the current folder)")
 	cmd.Flags().StringVar(&configPath, "config", "", "config file (default $XDG_CONFIG_HOME/fripouille/fripouille.yml)")
 	cmd.Flags().StringVar(&format, "format", "yaml", "output format: yaml or json")
 	return cmd
+}
+
+// pickRoot chooses the survey root: --root when given, else the config's
+// survey.root, else the current folder.
+func pickRoot(flagRoot, configRoot string) string {
+	switch {
+	case flagRoot != "":
+		return flagRoot
+	case configRoot != "":
+		return configRoot
+	default:
+		return "."
+	}
 }
 
 // loadConfig reads the --config file, or the default one when path is empty.

@@ -160,3 +160,38 @@ func TestExecute_surveyFailureExitCode(t *testing.T) {
 		t.Errorf("Execute() = %d, want 1", got)
 	}
 }
+
+func writeConfig(t *testing.T, content string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "frip.yml")
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestSurvey_rootFromConfig(t *testing.T) {
+	root := surveyTree(t)
+	cfg := writeConfig(t, "survey:\n  root: "+filepath.ToSlash(root)+"\n")
+	t.Chdir(t.TempDir()) // somewhere else
+	stdout, _, err := runCLI(t, "survey", "--config", cfg)
+	if err != nil {
+		t.Fatalf("survey error = %v", err)
+	}
+	if !strings.Contains(stdout, "root: "+root) || !strings.Contains(stdout, "  a:") {
+		t.Errorf("survey did not use the config root %s:\n%s", root, stdout)
+	}
+}
+
+func TestSurvey_flagOverridesConfigRoot(t *testing.T) {
+	configRoot := surveyTree(t)
+	flagRoot := t.TempDir()
+	cfg := writeConfig(t, "survey:\n  root: "+filepath.ToSlash(configRoot)+"\n")
+	stdout, _, err := runCLI(t, "survey", "--config", cfg, "--root", flagRoot)
+	if err != nil {
+		t.Fatalf("survey error = %v", err)
+	}
+	if !strings.Contains(stdout, "root: "+flagRoot) {
+		t.Errorf("--root did not override the config root:\n%s", stdout)
+	}
+}
