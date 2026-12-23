@@ -48,12 +48,23 @@ frip SHALL fail with a non-zero exit status, before surveying anything, when the
 - **THEN** frip exits with a non-zero status and the error names `max_depth`
 
 ### Requirement: Survey settings
-The config SHALL accept, under `survey`, an optional `ignore` list of gitignore-style patterns, an optional `root_subpath` folder name, and an optional `max_depth` integer of 0 or more that defaults to 2.
+The config SHALL accept, under `survey`, an optional `root` folder, an optional `ignore` list of gitignore-style patterns, an optional `root_subpath` folder name, and an optional `max_depth` integer of 0 or more that defaults to 2.
 
 #### Scenario: Defaults
 - **WHEN** the config file is absent or has no `survey` section
-- **THEN** `ignore` is empty, `root_subpath` is unset and `max_depth` is 2
+- **THEN** `root` is unset, `ignore` is empty, `root_subpath` is unset and `max_depth` is 2
 
 #### Scenario: All settings given
-- **WHEN** the config contains `survey: { ignore: [archive/], root_subpath: main, max_depth: 3 }`
-- **THEN** the survey uses those three values
+- **WHEN** the config contains `survey: { root: /home/me/work, ignore: [archive/], root_subpath: main, max_depth: 3 }`
+- **THEN** the survey uses those four values
+
+### Requirement: Config root path forms
+A `survey.root` starting with `~/` SHALL be read relative to the user's home directory, and a relative `survey.root` SHALL be read relative to the folder holding the config file.
+
+#### Scenario: Home-relative root
+- **WHEN** the config contains `survey: { root: ~/work }` and the home directory is `/home/me`
+- **THEN** the survey root from config is `/home/me/work`
+
+#### Scenario: Relative root
+- **WHEN** the config file `/etc/frip/frip.yml` contains `survey: { root: work }`
+- **THEN** the survey root from config is `/etc/frip/work`

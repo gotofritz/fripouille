@@ -21,8 +21,9 @@ themselves come in the strand changes that follow.
   `owner/repo`, branch and head commit. It also lists folders it skipped,
   with the reason.
 - New optional config file, `~/.config/fripouille/fripouille.yml` by
-  default. For now it only holds survey settings (`ignore`,
-  `root_subpath`, `max_depth`). An explicit `--config` replaces the
+  default. For now it only holds survey settings (`root`, `ignore`,
+  `root_subpath`, `max_depth`). `survey.root` saves passing `--root` every
+  time; `--root` still wins, and the current directory is the fallback. An explicit `--config` replaces the
   default file. It is not merged with it.
 - Survey is read-only: it never writes to a repository, never runs
   anything from one, and makes no network calls.

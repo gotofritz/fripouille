@@ -142,7 +142,10 @@ by_project:
 
 `config.Load(path string, explicit bool)` takes the resolved path and
 whether it came from `--config`. It decodes with `KnownFields(true)` to
-reject unknown keys, then validates ranges. The XDG lookup is a pure
+reject unknown keys, then validates ranges. `survey.root` is made absolute
+at load time: `~/` from the home directory, a relative path from the config
+file's folder (so it means the same wherever `frip` runs). The CLI picks the
+root in this order: `--root`, `survey.root`, the current folder. The XDG lookup is a pure
 function of an env-lookup func and the home directory, so tests can
 cover it without touching the real environment.
 
