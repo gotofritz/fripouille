@@ -55,7 +55,7 @@ strand, but costs N walks per project and duplicates the skip rules.
 
 `internal/survey` walks each project with `filepath.WalkDir`. It skips
 symlinks (`d.Type()&fs.ModeSymlink`), `.git`, any directory containing
-`.git` other than the project root (nested repos), `survey.ignore`
+`.git` other than the project root (nested repos), `ignore`
 matches (relative to the survey root, so patterns mean the same in
 discovery and here), and the fixed dependency/cache list from the spec.
 Every regular file is offered to each selected strand's `Includes`.

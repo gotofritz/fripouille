@@ -33,7 +33,7 @@ For each project and surveyed strand, the report SHALL list the strand's files b
 - **THEN** `Makefile` is listed with its fingerprint and an empty `last_commit`
 
 ### Requirement: Files outside strand scope
-While collecting strand files inside a project, frip SHALL skip `.git`, nested project roots, directories matched by `survey.ignore`, symbolic links, and dependency or cache directories (`node_modules`, `vendor`, `.venv`, `.terraform`, `dist`, `build`, `target`).
+While collecting strand files inside a project, frip SHALL skip `.git`, nested project roots, directories matched by `ignore`, symbolic links, and dependency or cache directories (`node_modules`, `vendor`, `.venv`, `.terraform`, `dist`, `build`, `target`).
 
 #### Scenario: Dependency folder
 - **WHEN** a project contains `node_modules/pkg/Makefile`
