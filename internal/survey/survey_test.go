@@ -175,8 +175,11 @@ func TestRun_withoutGit(t *testing.T) {
 	}
 }
 
-// snapshot records every file and directory under root: content hash, mode
-// and modification time. .git is included, so refs are covered too.
+// snapshot records every file and directory under root: for files the
+// content hash, mode and modification time, for directories the mode only.
+// A created or deleted entry shows up as a changed key set, so directory
+// times add nothing, and NTFS updates them lazily, after the fixture is
+// built. .git is included, so refs are covered too.
 func snapshot(t *testing.T, root string) map[string]string {
 	t.Helper()
 	out := map[string]string{}
@@ -188,8 +191,9 @@ func snapshot(t *testing.T, root string) map[string]string {
 		if err != nil {
 			return err
 		}
-		entry := fmt.Sprintf("%v %d", info.Mode(), info.ModTime().UnixNano())
+		entry := info.Mode().String()
 		if d.Type().IsRegular() {
+			entry += fmt.Sprintf(" %d", info.ModTime().UnixNano())
 			data, err := os.ReadFile(path)
 			if err != nil {
 				return err
