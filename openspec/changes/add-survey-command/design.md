@@ -91,7 +91,8 @@ git --no-pager -c core.fsmonitor=false -c core.quotepath=off -C <project> <subco
 
 with `GIT_TERMINAL_PROMPT=0` and `GIT_OPTIONAL_LOCKS=0` in the
 environment. In this change the only subcommands are
-`rev-parse --abbrev-ref HEAD` (branch), `rev-parse --short HEAD`
+`symbolic-ref -q --short HEAD` (branch; it works before the first
+commit and is empty on a detached head), `rev-parse --short HEAD`
 (head) and `remote get-url origin`. The runner lets later changes add
 read-only queries (`add-make-strand` adds `log`).
 
