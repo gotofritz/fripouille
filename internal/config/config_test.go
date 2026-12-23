@@ -123,3 +123,63 @@ func TestLoad_unreadablePathIsAnErrorEvenWhenImplicit(t *testing.T) {
 		t.Fatal("Load() error = nil, want an error for a directory")
 	}
 }
+
+func TestLoad_root(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // Windows
+
+	dir := t.TempDir()
+	abs := filepath.Join(t.TempDir(), "work")
+	tests := []struct {
+		name string
+		root string
+		want string
+	}{
+		{name: "absolute", root: abs, want: abs},
+		{name: "home-relative", root: "~/work", want: filepath.Join(home, "work")},
+		{name: "relative to the config file", root: "work", want: filepath.Join(dir, "work")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(dir, "frip.yml")
+			if err := os.WriteFile(path, []byte("survey:\n  root: "+filepath.ToSlash(tt.root)+"\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			cfg, err := config.Load(path, true)
+			if err != nil {
+				t.Fatalf("Load() error = %v", err)
+			}
+			if cfg.Survey.Root != tt.want {
+				t.Errorf("Root = %q, want %q", cfg.Survey.Root, tt.want)
+			}
+		})
+	}
+}
+
+func TestLoad_rootUnsetByDefault(t *testing.T) {
+	cfg, err := config.Load(writeFile(t, "survey:\n  max_depth: 1\n"), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Survey.Root != "" {
+		t.Errorf("Root = %q, want empty", cfg.Survey.Root)
+	}
+}
+
+func TestLoad_rootWrongType(t *testing.T) {
+	_, err := config.Load(writeFile(t, "survey:\n  root: [a, b]\n"), true)
+	if err == nil || !strings.Contains(err.Error(), "survey.root") {
+		t.Errorf("Load() error = %v, want one naming survey.root", err)
+	}
+}
+
+func TestLoad_rootHomeUnknown(t *testing.T) {
+	t.Setenv("HOME", "")
+	t.Setenv("USERPROFILE", "")
+	t.Setenv("home", "") // Plan 9
+	_, err := config.Load(writeFile(t, "survey:\n  root: ~/work\n"), true)
+	if err == nil || !strings.Contains(err.Error(), "survey.root") {
+		t.Errorf("Load() error = %v, want one naming survey.root", err)
+	}
+}

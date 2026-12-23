@@ -25,6 +25,9 @@ type Config struct {
 
 // Survey holds the settings of `frip survey`.
 type Survey struct {
+	// Root is the survey root from config, as an absolute path; empty when
+	// unset.
+	Root        string
 	Ignore      []string
 	RootSubpath string
 	MaxDepth    int
@@ -36,6 +39,7 @@ type rawConfig struct {
 
 // rawSurvey keeps each value as a node, so a type error can name its key.
 type rawSurvey struct {
+	Root        yaml.Node `yaml:"root"`
 	Ignore      yaml.Node `yaml:"ignore"`
 	RootSubpath yaml.Node `yaml:"root_subpath"`
 	MaxDepth    yaml.Node `yaml:"max_depth"`
@@ -77,6 +81,7 @@ func Load(path string, explicit bool) (Config, error) {
 		node yaml.Node
 		dst  any
 	}{
+		{"survey.root", raw.Survey.Root, &cfg.Survey.Root},
 		{"survey.ignore", raw.Survey.Ignore, &cfg.Survey.Ignore},
 		{"survey.root_subpath", raw.Survey.RootSubpath, &cfg.Survey.RootSubpath},
 		{"survey.max_depth", raw.Survey.MaxDepth, &cfg.Survey.MaxDepth},
@@ -92,7 +97,31 @@ func Load(path string, explicit bool) (Config, error) {
 	if err := cfg.validate(); err != nil {
 		return Config{}, fmt.Errorf("config %s: %w", path, err)
 	}
+	root, err := resolveRoot(cfg.Survey.Root, filepath.Dir(path))
+	if err != nil {
+		return Config{}, fmt.Errorf("config %s: survey.root: %w", path, err)
+	}
+	cfg.Survey.Root = root
 	return cfg, nil
+}
+
+// resolveRoot makes a config root absolute: "~/" is the home directory and a
+// relative path is relative to the config file's folder.
+func resolveRoot(root, configDir string) (string, error) {
+	switch {
+	case root == "":
+		return "", nil
+	case root == "~" || strings.HasPrefix(root, "~/"):
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		return filepath.Join(home, strings.TrimPrefix(root, "~")), nil
+	case filepath.IsAbs(root):
+		return filepath.Clean(root), nil
+	default:
+		return filepath.Abs(filepath.Join(configDir, root))
+	}
 }
 
 func defaults() Config {
