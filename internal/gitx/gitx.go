@@ -144,6 +144,37 @@ func (r *Runner) Dirty(ctx context.Context, dir string) (bool, error) {
 	return strings.TrimSpace(out) != "", nil
 }
 
+// lastCommitChunk bounds the paths passed to one git log call.
+const lastCommitChunk = 200
+
+// LastCommits returns the committer date (YYYY-MM-DD) of the last commit
+// that changed each path, by slash-separated path relative to dir. Paths
+// never committed are left out.
+func (r *Runner) LastCommits(ctx context.Context, dir string, paths []string) (map[string]string, error) {
+	dates := map[string]string{}
+	for start := 0; start < len(paths); start += lastCommitChunk {
+		chunk := paths[start:min(start+lastCommitChunk, len(paths))]
+		args := append([]string{"log", "--no-renames", "--format=%x01%cs", "--name-only", "-z", "--"}, chunk...)
+		out, err := r.Run(ctx, dir, args...)
+		if err != nil {
+			return nil, err
+		}
+		for _, commit := range strings.Split(out, "\x01") {
+			fields := strings.Split(commit, "\x00")
+			if len(fields) < 2 {
+				continue
+			}
+			for _, name := range fields[1:] {
+				name = strings.TrimPrefix(name, "\n")
+				if _, seen := dates[name]; name != "" && !seen {
+					dates[name] = fields[0] // newest first: the first date seen wins
+				}
+			}
+		}
+	}
+	return dates, nil
+}
+
 // GitHubRepo returns "owner/repo" for a github.com remote URL in HTTPS,
 // SCP-style SSH or ssh:// form, and "" for anything else.
 func GitHubRepo(url string) string {

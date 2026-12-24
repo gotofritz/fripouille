@@ -41,9 +41,13 @@ page only fixes the vocabulary.
 
 | Term | Meaning |
 |---|---|
-| **strand** | one kind of engineering config frip understands: make, terraform, github, agents [`add-make-strand` and later] |
-| **fingerprint** | a hash of a file's normalised content, so equal files compare equal across repositories [`add-make-strand`] |
-| **variant** | one distinct fingerprint of the same file across repositories [`add-make-strand`] |
+| **strand** | one kind of engineering config frip understands. Today: make; later terraform, github, agents |
+| **fingerprint** | a hash of a file's or target's content, with line endings normalised, so equal content compares equal across repositories |
+| **variant** | one distinct fingerprint of the same file path or target across the components of a group |
+| **group** | the components that share languages and function, keyed `<languages>/<function>` (`go/cli`, `typescript/browser-extension`); only components in the same group are compared |
+| **target** | a named rule in a Makefile or `.mk` file, with its recipe, the comments above it and its `##` help |
+| **required target** | a target every component of some languages and functions should have: `help`, `qa`, `lint`, `test` everywhere; `install` for go, rust, swift |
+| **local target** | any other target: listed, never compared |
 | **unit** | one syncable file, keyed `<strand>/<function>/<path>`, path relative to its component [`add-unit-versions`] |
 | **version** | a unit's canonical content, numbered 1, 2, 3, ... per unit, kept in the store. Linear: no branches [`add-unit-versions`] |
 | **synced** | in the instance file, the version of each unit the repository last received or adopted [`add-unit-versions`] |

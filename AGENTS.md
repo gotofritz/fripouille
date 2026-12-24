@@ -36,10 +36,13 @@ internal/instance/  read and create a repository's own .fripouille.yml
 internal/hub/       load / save hub.yml, frip's record of known and ignored repositories
 internal/report/    discover report model, YAML / JSON rendering
 internal/scan/      orchestration: config + discover + git + stack + instance -> report
+internal/strand/    strands (kinds of config frip compares), the make strand and its targets
+internal/fingerprint/ content hash with line endings normalised
+internal/status/    orchestration: scan + strand + fingerprint + git dates -> status report
 ```
 
-`scan` depends on the leaf packages; the leaf packages do not depend on each
-other. Scan is read-only: it never writes under the root, never runs
+`scan` and `status` depend on the leaf packages (and `status` on `scan`);
+the leaf packages do not depend on each other. Scan is read-only: it never writes under the root, never runs
 anything from a project, and calls git only through `gitx` for read-only
 queries. Writing is a separate step in `cli` (the `discover` command): it
 creates a new repository's `.fripouille.yml` only with the user's consent or
@@ -50,6 +53,16 @@ filesystem: `scan` gives it the files
 git lists (`ls-files`, so each repository's ignore rules apply), or a
 bounded walk when there is no git. Detection rules are tables in `stack`:
 a new language, tool or function is one row plus a test.
+
+`status` is read-only like scan. It takes each instance's file list from
+`scan`, offers every file to each strand's `Includes`, and gives each kept
+file to its nearest component. A strand is a type in `internal/strand`
+listed in `All()`; the CLI makes one flag per strand, so a new strand
+needs no CLI edit. Strands made of parts implement `Itemizer` (make:
+targets), and those with parts every component needs implement
+`Requirer`: a new required make target is one row in `requiredTargets`
+plus a test. Components are compared within `<languages>/<function>`
+groups.
 
 Deterministic commands come first. Do not add a model call, an agent or a
 daemon outside an accepted OpenSpec change that is about adding one.
@@ -98,6 +111,12 @@ main specs together; do not archive intermediate versions
 
 If you are about to write code with no accepted proposal for a change in
 behaviour, stop and go back to step 1 or 2.
+
+**Deferred work becomes an issue.** When a proposal, design, review or
+conversation leaves something for later ("a later change", "out of scope
+for now", "future"), open a GitHub issue for it in the same turn, label it
+`enhancement` (or `bug`), and link the issue number where it was deferred.
+A todo that lives only in a proposal or a chat gets lost.
 
 ### Test first
 
@@ -185,6 +204,14 @@ change a setting there, not on GitHub. A PR that touches it gets a plan from
 the `Terraform` workflow; the merge to `main` applies it. The checks a PR waits
 for are listed by job name in `infra/main.tf`: rename or add a job in both
 places.
+
+## Files frip writes into repositories
+
+Anything frip writes for a repository to run, such as Makefile content or
+shell snippets, must work with the versions that ship with macOS: GNU make
+3.81 and bash 3.2. For example, no `.ONESHELL`, `undefine`, `$(file ...)`,
+`::=` or `!=` in make, and no associative arrays, `${var,,}`, `mapfile`,
+`|&` or `globstar` in bash.
 
 ## Go
 

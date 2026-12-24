@@ -2,9 +2,11 @@ package gitx_test
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -223,5 +225,66 @@ func TestDirty(t *testing.T) {
 	}
 	if _, err := r.Dirty(ctx, t.TempDir()); err == nil {
 		t.Error("Dirty() outside a repository: want an error")
+	}
+}
+
+func TestLastCommits(t *testing.T) {
+	dir := newRepo(t) // README committed 2026-11-28
+	write(t, filepath.Join(dir, "Makefile"))
+	write(t, filepath.Join(dir, "mk", "go.mk"))
+	gitDated(t, dir, "2026-12-01T10:00:00Z", "add", ".")
+	gitDated(t, dir, "2026-12-01T10:00:00Z", "commit", "-q", "-m", "make")
+	if err := os.WriteFile(filepath.Join(dir, "Makefile"), []byte("changed"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gitDated(t, dir, "2026-12-20T10:00:00Z", "commit", "-q", "-am", "change")
+	write(t, filepath.Join(dir, "new.mk")) // untracked
+
+	got, err := gitx.NewRunner().LastCommits(context.Background(), dir, []string{"Makefile", "mk/go.mk", "new.mk", "README"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"Makefile": "2026-12-20", "mk/go.mk": "2026-12-01", "README": "2026-11-28"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("LastCommits() = %v, want %v", got, want)
+	}
+}
+
+func TestLastCommits_manyPaths(t *testing.T) {
+	dir := newRepo(t)
+	var paths []string
+	for i := range 250 {
+		p := fmt.Sprintf("d/f%03d.mk", i)
+		write(t, filepath.Join(dir, filepath.FromSlash(p)))
+		paths = append(paths, p)
+	}
+	git(t, dir, "add", ".")
+	git(t, dir, "commit", "-q", "-m", "many")
+	got, err := gitx.NewRunner().LastCommits(context.Background(), dir, paths)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 250 || got["d/f249.mk"] != "2026-11-28" {
+		t.Errorf("LastCommits() gave %d dates, f249 = %q", len(got), got["d/f249.mk"])
+	}
+}
+
+func TestLastCommits_errors(t *testing.T) {
+	if _, err := gitx.NewRunner().LastCommits(context.Background(), t.TempDir(), []string{"x"}); err == nil {
+		t.Error("outside a repository: want an error")
+	}
+	got, err := gitx.NewRunner().LastCommits(context.Background(), t.TempDir(), nil)
+	if err != nil || len(got) != 0 {
+		t.Errorf("no paths: %v, %v", got, err)
+	}
+}
+
+func gitDated(t *testing.T, dir, date string, args ...string) {
+	t.Helper()
+	full := append([]string{"-c", "user.name=t", "-c", "user.email=t@example.com", "-C", dir}, args...)
+	cmd := exec.Command("git", full...)
+	cmd.Env = append(os.Environ(), "GIT_AUTHOR_DATE="+date, "GIT_COMMITTER_DATE="+date)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
 	}
 }

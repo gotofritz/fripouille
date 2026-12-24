@@ -276,3 +276,27 @@ func TestRun_reportRendersStably(t *testing.T) {
 		t.Errorf("two surveys of the same tree differ:\n%s\n---\n%s", first, second)
 	}
 }
+
+func TestRun_filesAndGit(t *testing.T) {
+	root := t.TempDir()
+	repo(t, filepath.Join(root, "a"), "")
+	write(t, filepath.Join(root, "a", "Makefile"), "x")
+	write(t, filepath.Join(root, "a", ".hidden", "x.mk"), "x")
+	res := run(t, scan.Options{Root: root, Config: config.Config{MaxDepth: 2}})
+	files := res.Files["a"]
+	if !slicesContains(files, "Makefile") || slicesContains(files, ".hidden/x.mk") {
+		t.Errorf("Files[a] = %v, want Makefile and no hidden files", files)
+	}
+	if !res.HasGit["a"] {
+		t.Error("HasGit[a] = false")
+	}
+}
+
+func slicesContains(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
