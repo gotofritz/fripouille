@@ -48,24 +48,28 @@ that the user writes by hand.
 - **`hub.yml` moves into the store**, so frip's state is versioned along
   with the units. `frip init` brings in a `hub.yml` left in the config
   folder by `rename-survey-to-discover`.
-- A **unit** is one syncable file, keyed `<strand>/<function>/<path>`. The
-  path is relative to the file's component, so units compare like with
-  like.
+- A **unit** is one required item of a strand, keyed
+  `<strand>/<languages>/<function>/<name>` with the same groups as
+  `frip status`. For make, the units are the required targets
+  (`make/go/cli/test`). A whole Makefile is never a unit: it always mixes
+  shared targets with local ones, so syncing it as one file would
+  overwrite the local ones. Local targets are never units.
 - The hub gains **`units`**: numbered versions per unit. Each version
   records where it came from (instance, commit, path) and its fingerprint.
   Its **content** is saved in the store at `units/<unit key>/<N>`, so every
   version can be read and diffed even if the repository it came from is
   gone.
-- `.fripouille.yml` gains **`synced`**: for each unit, the version the
-  repository last received or adopted, the file's path and its mode
-  (`managed`, `seeded` or `local`).
-- New command **`frip adopt <file>`**, run inside an instance:
-  - The file's committed content becomes the unit's next version, saved and
-    committed in the store.
+- `.fripouille.yml` gains **`synced`**: for each component and unit, the
+  version the repository last received or adopted, the path of the file
+  holding it and its mode (`managed`, `seeded` or `local`).
+- New command **`frip adopt <target>`**, run inside an instance:
+  - The target's committed text, in the component holding the current
+    folder (or `--component`), becomes the unit's next version, saved and
+    committed in the store. Local targets are refused.
   - Versions stay **linear**: adopt is refused unless the repository is
     synced to the latest version, as git refuses a non-fast-forward push.
-- `frip status` reports each strand file's unit key and version state:
-  `current`, `behind`, `modified`, `unsynced` or `untracked`.
+- `frip status` reports each required target's unit key and version
+  state: `current`, `behind`, `modified`, `unsynced` or `untracked`.
 
 ### Decisions
 

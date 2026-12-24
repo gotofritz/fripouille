@@ -48,9 +48,9 @@ page only fixes the vocabulary.
 | **target** | a named rule in a Makefile or `.mk` file, with its recipe, the comments above it and its `##` help |
 | **required target** | a target every component of some languages and functions should have: `help`, `qa`, `lint`, `test` everywhere; `install` for go, rust, swift |
 | **local target** | any other target: listed, never compared |
-| **unit** | one syncable file, keyed `<strand>/<function>/<path>`, path relative to its component [`add-unit-versions`] |
+| **unit** | one syncable required item, keyed `<strand>/<languages>/<function>/<name>`; for make, a required target (`make/go/cli/test`). A whole Makefile and local targets are never units [`add-unit-versions`] |
 | **version** | a unit's canonical content, numbered 1, 2, 3, ... per unit, kept in the store. Linear: no branches [`add-unit-versions`] |
 | **synced** | in the instance file, the version of each unit the repository last received or adopted [`add-unit-versions`] |
 | **mode** | how a unit is kept in a repository: `managed` (updated), `seeded` (written once) or `local` (never touched) [`add-unit-versions`] |
-| **adopt** | make a repository's committed file the next version of its unit [`add-unit-versions`] |
+| **adopt** | make a repository's committed target the next version of its unit [`add-unit-versions`] |
 | **update** | bring a repository's managed units to the latest versions with a 3-way merge, on a new branch [`add-update`] |

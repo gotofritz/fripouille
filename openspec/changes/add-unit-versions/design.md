@@ -37,8 +37,8 @@ components and fingerprints. See `proposal.md` for why.
   .git/
   hub.yml                      root, instances, ignored, units (versions + provenance)
   units/
-    make/cli/mk/go.mk/
-      1                        content of version 1, byte for byte
+    make/go/cli/test/
+      1                        text of version 1 of the target, byte for byte
       2
 ```
 
@@ -133,9 +133,9 @@ root: ~/work
 instances: { ... }
 ignored: [ ... ]
 units:
-  make/cli/mk/go.mk:
+  make/go/cli/test:
     versions:
-      "1": { from: timbuktu,   commit: 1c0ffee, path: mk/go.mk, fingerprint: "sha256:c210..." }
+      "1": { from: timbuktu,   commit: 1c0ffee, path: Makefile, fingerprint: "sha256:c210..." }
       "2": { from: fripouille, commit: a939817, path: mk/go.mk, fingerprint: "sha256:77de..." }
 ```
 
@@ -144,13 +144,28 @@ version is the highest key. `from`, `commit` and `path` are provenance:
 they say where a version came from, and nothing reads content through
 them.
 
+### Units are required items, not files
+
+A Makefile always holds shared targets next to local ones, so a whole-file
+unit could never be synced without overwriting the local ones. Units are
+therefore the items a `Requirer` strand says every component of a group
+needs: for make, the rows of `requiredTargets`. The key uses the same
+`<languages>/<function>` group as `frip status`, so a version is only ever
+compared with, and later merged into, components of the same group.
+`synced` is keyed by component, because one instance can have several
+components of the same group (each with its own `test`). A later strand
+made of whole files would key its units by path instead of item name.
+
 ### Adopt sequence
 
 ```text
 find instance (walk up from cwd to a folder with .fripouille.yml under root)
-resolve file -> strand (strand.All) -> component (stack) -> unit key
-git: file tracked and clean?            no  -> refuse
-fingerprint committed content (git show HEAD:path, not the working file)
+component = --component | nearest component above cwd | "."
+targets of the component from its committed Makefiles (git show HEAD:path)
+target missing -> refuse; not in Required(languages, function) -> refuse (local)
+unit key = make/<languages>/<function>/<target>
+git: holding file tracked and clean?    no  -> refuse
+fingerprint the committed target text
 hub latest == none                      -> version 1
 synced == latest                        -> latest+1   (same fp -> no new version)
 synced != latest, or no synced entry    -> same fp as latest? record synced : refuse
@@ -169,16 +184,17 @@ files. Not worth it for one user on one machine.
 
 ### Status version states
 
-From the hub's latest version, the instance's `synced` entry and the
-file's fingerprint (already computed): no versions -> `untracked`; no
+Per required target, from the hub's latest version, the component's
+`synced` entry and the target's fingerprint (already computed): no versions -> `untracked`; no
 synced entry -> `unsynced`; fingerprint != synced version's -> `modified`;
 synced < latest -> `behind`; else `current`.
 
 ## Risks / Trade-offs
 
-- [Function changes reshuffle unit keys] (a component re-declared from
-  `unknown` to `cli`) → the old key's versions remain; status shows the
-  file as `untracked` under the new key. Moving them is issue #18, likely
+- [Language or function changes reshuffle unit keys] (a component
+  re-declared from `unknown` to `cli`, or gaining a language) → the old
+  key's versions remain; status shows the target as `untracked` under the
+  new key. Moving them is issue #18, likely
   part of `frip doctor` (issue #14). Documented, not automated.
 - [The root and ignored paths are per machine, yet sit in a store that
   may be shared] → both use `~/` paths, so machines with the same layout
