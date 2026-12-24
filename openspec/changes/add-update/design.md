@@ -21,8 +21,8 @@ computes version states. `internal/gitx` is read-only by design and
 
 - Adding units an instance does not have yet; templates; seeded/local
   behaviour beyond "skip".
-- Pushing branches or opening PRs (the v2 PR mode is a later change).
-- `frip doctor`.
+- Pushing branches or opening PRs (the v2 PR mode is issue #15).
+- `frip doctor` (issue #14).
 
 ## Decisions
 
@@ -83,7 +83,7 @@ hub's fingerprint. No user repository is read for them, so a moved,
 rewritten or deleted source repository does not matter. That is why the
 lookup-and-repair step of the first draft is gone. A missing or mismatched
 store file skips the unit with a warning. Repairing it is left to a later
-`frip doctor`.
+`frip doctor` (issue #14).
 
 ## Risks / Trade-offs
 

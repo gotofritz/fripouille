@@ -35,7 +35,7 @@ spec.
 ### Decisions
 
 1. Units not yet in an instance's `synced` are not added by update in this
-   change (copier's "new files" behaviour is a later change).
+   change (copier's "new files" behaviour is issue #16).
 2. Conflicts skip the unit rather than writing conflict markers: the
    branch always holds files that are valid as committed.
 3. `git` does the merging and committing (`git merge-file`, plumbing
