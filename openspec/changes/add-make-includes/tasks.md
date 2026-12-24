@@ -23,7 +23,7 @@ Every task is test first (`red -> green -> refactor`, see the `tdd` skill).
 ## 4. Status (`internal/status`)
 
 - [ ] 4.1 Report includes with unit, fingerprint and version state, and drop units from targets; verify the Unit versions in status scenarios and the YAML and JSON golden files
-- [ ] 4.2 Report the `shared` kind and overrides; verify the Targets of a component and Required targets scenarios
+- [ ] 4.2 Report the `shared` kind and overrides; verify the Targets of a component, Targets from a shared include and Required targets scenarios
 - [ ] 4.3 Report renames and missing includes; verify the Retired target names and Missing shared includes scenarios
 - [ ] 4.4 Update the status section of `README.md`, `docs/glossary.md` (unit, shared include, override, retired name, adopt) and `AGENTS.md` Architecture; verify none of them still calls a target a unit
 

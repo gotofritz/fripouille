@@ -13,6 +13,13 @@ A shared include SHALL be a file `mk/<name>.mk` directly under a component's fol
 - **WHEN** a component has `mk/go/notes.sh` and no `mk/go.mk`
 - **THEN** it has no shared include `go`
 
+### Requirement: Targets from a shared include
+A target reported from a shared include SHALL have the kind `shared`, whether or not a required-targets row names it, and SHALL count as present when frip looks for missing required targets.
+
+#### Scenario: Required target from a shared include
+- **WHEN** go cli component `api` defines no `qa` in its `Makefile` and has `mk/go.mk`, which defines `qa`
+- **THEN** `qa` is listed with kind `shared` and is not missing
+
 ### Requirement: Retired target names
 frip SHALL hold, in its code, a table of retired target names, each with the name that replaces it. The first table SHALL replace `check-ci` with `qa`. A component that defines a retired name outside a shared include SHALL be reported with the rename to make, whether or not it also defines the new name. While the retired name is there, the new name SHALL NOT be reported missing.
 
@@ -42,15 +49,11 @@ The targets of a component SHALL be gathered from all its Makefiles, including `
 - **THEN** a warning names both files, and `release` is reported from `Makefile`
 
 ### Requirement: Required targets
-frip SHALL hold, in its code, a table of required targets. Each row SHALL name a target and the languages and functions it applies to, each list possibly `any`. A component SHALL require every target whose row matches one of its languages and its function. The first table SHALL require `help`, `qa`, `lint` and `test` for any language and function, and `install` for go, rust and swift components of any function. A target reported from a shared include SHALL have the kind `shared` and count as present. Any other target SHALL have the kind `required` when a row matches it and `local` when none does.
+frip SHALL hold, in its code, a table of required targets. Each row SHALL name a target and the languages and functions it applies to, each list possibly `any`. A component SHALL require every target whose row matches one of its languages and its function. The first table SHALL require `help`, `qa`, `lint` and `test` for any language and function, and `install` for go, rust and swift components of any function. Targets with no matching row SHALL be `local`, unless they come from a shared include.
 
 #### Scenario: Missing required target
 - **WHEN** go cli component `api` has `help`, `lint` and `test` but no `qa`, no `check-ci` and no `install`
 - **THEN** `frip status` reports `qa` and `install` as missing for `api/.`
-
-#### Scenario: Required target from a shared include
-- **WHEN** go cli component `api` defines no `qa` in its `Makefile` and has `mk/go.mk`, which defines `qa`
-- **THEN** `qa` is listed with kind `shared` and is not missing
 
 #### Scenario: Language-specific target
 - **WHEN** typescript spa component `yarkie/ui` has no `install` target
