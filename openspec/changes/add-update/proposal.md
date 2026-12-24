@@ -26,9 +26,10 @@ spec.
   for the branch is added next to the instance's folder.
 - **Review first**: on a terminal, a diff per instance and a prompt;
   without a terminal, the plan only, unless `--yes`.
-- **Self-repair**: a version whose repository or commit is gone is read
-  from another clone, or re-pointed to the newest copy with the same
-  fingerprint, with a message.
+- Base and latest content come from the **store**
+  (`add-unit-versions`). Source repositories that have moved or been
+  deleted do not matter, and a damaged store entry skips that unit with a
+  warning.
 - Never pushes; no network.
 
 ### Decisions
@@ -46,7 +47,7 @@ spec.
 ### New Capabilities
 
 - `update`: the `frip update` command: scope, which units, 3-way merge,
-  branch and worktree output, review, and finding a version's content.
+  branch and worktree output, review, and reading versions from the store.
 
 ### Modified Capabilities
 

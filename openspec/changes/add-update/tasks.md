@@ -11,7 +11,7 @@ skill). Apply after `add-unit-versions` is archived.
 
 ## 2. Content lookup
 
-- [ ] 2.1 Read a version's content from its instance, else a clone with the same GitHub repo, else re-point to the newest same-fingerprint commit (atomic hub write) or skip with a warning; verify the Moved repository and Lost commit scenarios and the skip case
+- [ ] 2.1 Read base and latest content from the store, checking fingerprints, and skip a unit with a warning when its file is missing or does not match; verify the Source repository gone and Damaged store scenarios
 
 ## 3. Update
 

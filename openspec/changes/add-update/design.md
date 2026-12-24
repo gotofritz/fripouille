@@ -2,8 +2,9 @@
 
 ## Context
 
-After `add-unit-versions`: the hub has numbered unit versions pointing at
-(instance, commit, path); `.fripouille.yml` has `synced`; `frip status`
+After `add-unit-versions`: the store (a git repository frip owns) holds the
+hub and one file per unit version (`units/<key>/<N>`); `.fripouille.yml`
+has `synced`; `frip status`
 computes version states. `internal/gitx` is read-only by design and
 `AGENTS.md` says so. See `proposal.md` for why.
 
@@ -21,7 +22,7 @@ computes version states. `internal/gitx` is read-only by design and
 - Adding units an instance does not have yet; templates; seeded/local
   behaviour beyond "skip".
 - Pushing branches or opening PRs (the v2 PR mode is a later change).
-- `frip doctor` (only the repair update needs is in scope).
+- `frip doctor`.
 
 ## Decisions
 
@@ -63,8 +64,8 @@ report and then discarded.
 ```text
 for instance in scope:
     for unit in synced (managed, behind):
-        base   = content(version synced)   # git show, with repair
-        theirs = content(latest)
+        base   = store.Version(key, synced)   # plain file read
+        theirs = store.Version(key, latest)
         ours   = git show HEAD:<path>      # head, not the working file
         merge -> clean | conflict
     plan = clean merges + new .fripouille.yml
@@ -75,14 +76,14 @@ apply: CommitFiles -> CreateBranch -> AddWorktree (root_subpath only)
 Using `HEAD:<path>` as ours means uncommitted edits are not included; the
 plan says so when the working file differs from head.
 
-### Content lookup and repair
+### Content from the store
 
-`content(version)`: try `from`'s path in the hub; else any instance or
-discovered project under the root with the same `github`; else scan
-instances' history for a commit whose file at the version's path has the
-version's fingerprint (`git log --format=%H -- <path>` then
-`git show`, newest first); re-point the hub entry (atomic hub write) and
-report it. Bounded by the existing per-call timeout.
+Base and theirs are plain file reads from the store, checked against the
+hub's fingerprint. No user repository is read for them, so a moved,
+rewritten or deleted source repository does not matter. That is why the
+lookup-and-repair step of the first draft is gone. A missing or mismatched
+store file skips the unit with a warning. Repairing it is left to a later
+`frip doctor`.
 
 ## Risks / Trade-offs
 
@@ -91,11 +92,10 @@ report it. Bounded by the existing per-call timeout.
   that HEAD, index and working tree are byte-identical afterwards.
 - [Worktree folder name collides] → the same `<n>` suffix as the branch;
   an existing folder is never reused.
-- [Repair re-points to the wrong commit] → only on an exact fingerprint
-  match, which identifies the content; the commit chosen is reported.
 
 ## Migration Plan
 
-`AGENTS.md` Architecture is updated in the same PR: `gitx` holds a
+`AGENTS.md` Architecture is updated in the same PR. `gitx` holds a
 read-only runner and a write-limited writer, and only `update` uses the
-writer.
+writer, in users' repositories. `store`'s commits, from
+`add-unit-versions`, stay the other, separate exception.

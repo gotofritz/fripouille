@@ -2,7 +2,7 @@
 
 ## Purpose
 
-`frip update` brings the repositories frip knows to the hub's latest unit
+`frip update` brings the repositories frip knows to the store's latest unit
 versions with a 3-way merge, on a new branch, so local edits survive and
 nothing the user has checked out changes.
 
@@ -20,7 +20,7 @@ Run inside an instance, `frip update` SHALL update that instance only; run anywh
 - **THEN** every instance under the root is considered
 
 ### Requirement: Units updated
-For each instance in scope, `frip update` SHALL update every `managed` unit in its `synced` map whose version is older than the hub's latest. `seeded` and `local` units, and units not in `synced`, SHALL NOT be changed.
+For each instance in scope, `frip update` SHALL update every `managed` unit in its `synced` map whose version is older than the latest in the store. `seeded` and `local` units, and units not in `synced`, SHALL NOT be changed.
 
 #### Scenario: Behind unit
 - **WHEN** instance `a` is synced to version 3 of `make/cli/mk/go.mk` in `managed` mode and the latest is 4
@@ -63,13 +63,13 @@ On a terminal, `frip update` SHALL show each instance's planned changes as a dif
 - **WHEN** the user runs `frip update | less` without `--yes`
 - **THEN** the plan is printed and no branch or file is created
 
-### Requirement: Finding a version's content
-frip SHALL read a version's content with `git show <commit>:<path>` from the instance it came from. When that instance's folder is missing, frip SHALL look for a clone of the same GitHub repository under the root. When no copy has the commit, frip SHALL re-point the version in the hub to the newest commit, in any instance, whose file has the same fingerprint, report the repair, and continue; when none exists, it SHALL skip that unit with a warning.
+### Requirement: Version content from the store
+frip SHALL read the base and latest versions' content from the store, never from the repositories the versions came from. When a version's content is missing from the store, or its fingerprint does not match the hub's entry, frip SHALL skip that unit with a warning naming the unit and version, and continue with the others.
 
-#### Scenario: Moved repository
-- **WHEN** version 2 points at instance `old`, whose folder is gone, and a clone of the same repository exists under the root
-- **THEN** frip reads version 2 from that clone
+#### Scenario: Source repository gone
+- **WHEN** version 3 of `make/cli/mk/go.mk` came from instance `old`, whose folder no longer exists, and instance `a` is synced to version 3
+- **THEN** `a` is updated using version 3's content from the store
 
-#### Scenario: Lost commit
-- **WHEN** version 2's commit exists nowhere, but instance `b` has a commit whose file has version 2's fingerprint
-- **THEN** the hub's version 2 is re-pointed to `b` and that commit, and a message reports the repair
+#### Scenario: Damaged store
+- **WHEN** the store's `units/make/cli/mk/go.mk/3` is missing
+- **THEN** that unit is skipped for every instance with a warning naming it and version 3, and other units are updated
