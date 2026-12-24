@@ -4,8 +4,12 @@
 
 - `README.md` — project overview
 - The Architecture section below
+- `docs/glossary.md` — the project's vocabulary; use these terms, with these
+  meanings, in specs, code and replies
 - `openspec/specs/` — what the app does today; `openspec/changes/` — what is
-  proposed and not built yet; `openspec/changes/archive/` — every built change
+  proposed and not built yet
+- Not by default: `openspec/changes/archive/` holds every built change, with
+  its reasoning. Read it only when asked why something is the way it is
 
 ## Project Rules
 
@@ -25,16 +29,27 @@ cmd/frip/           entry point: turns the CLI's result into an exit code
 internal/cli/       cobra root and commands; thin: parse input, call, render
 internal/config/    locate, load and validate fripouille.yml
 internal/ignore/    gitignore-style pattern matcher
-internal/discover/  find project roots under a survey root
+internal/discover/  find project roots under a root
 internal/gitx/      read-only git runner: no shell, timeouts, fsmonitor and pager off
-internal/report/    survey report model, YAML / JSON rendering
-internal/survey/    orchestration: config + discover + git -> report
+internal/stack/     components and their languages, tools, function, from a path list
+internal/instance/  read and create a repository's own .fripouille.yml
+internal/hub/       load / save hub.yml, frip's record of known and ignored repositories
+internal/report/    discover report model, YAML / JSON rendering
+internal/scan/      orchestration: config + discover + git + stack + instance -> report
 ```
 
-`survey` depends on the leaf packages; the leaf packages do not depend on each
-other. Survey is read-only: it never writes under the root, never runs
+`scan` depends on the leaf packages; the leaf packages do not depend on each
+other. Scan is read-only: it never writes under the root, never runs
 anything from a project, and calls git only through `gitx` for read-only
-queries.
+queries. Writing is a separate step in `cli` (the `discover` command): it
+creates a new repository's `.fripouille.yml` only with the user's consent or
+`--create`, never in a repository with uncommitted changes and never commits
+it, and saves the hub atomically. Without a terminal and without flags,
+discover writes nothing under the root. `stack` never touches the
+filesystem: `scan` gives it the files
+git lists (`ls-files`, so each repository's ignore rules apply), or a
+bounded walk when there is no git. Detection rules are tables in `stack`:
+a new language, tool or function is one row plus a test.
 
 Deterministic commands come first. Do not add a model call, an agent or a
 daemon outside an accepted OpenSpec change that is about adding one.
@@ -73,6 +88,13 @@ or answers to your questions, is not a reason to skip a step.
    change, before it is marked ready, so its scenarios are in
    `openspec/specs/`. A PR with its change still in `openspec/changes/` stays
    a draft
+
+**One change per PR.** All spec changes in one PR roll into a single
+OpenSpec change, describing the final result. When the user changes their
+mind while the PR is open, update that change (and its delta specs, design
+and tasks) instead of adding a second one, even after it has been built.
+If it is already archived in this PR, edit the archived change and the
+main specs together; do not archive intermediate versions
 
 If you are about to write code with no accepted proposal for a change in
 behaviour, stop and go back to step 1 or 2.

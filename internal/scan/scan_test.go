@@ -1,4 +1,4 @@
-package survey_test
+package scan_test
 
 import (
 	"context"
@@ -17,7 +17,7 @@ import (
 	"github.com/gotofritz/fripouille/internal/config"
 	"github.com/gotofritz/fripouille/internal/gitx"
 	"github.com/gotofritz/fripouille/internal/report"
-	"github.com/gotofritz/fripouille/internal/survey"
+	"github.com/gotofritz/fripouille/internal/scan"
 )
 
 func TestMain(m *testing.M) {
@@ -63,13 +63,13 @@ func repo(t *testing.T, dir, origin string) {
 
 func fixedNow() time.Time { return time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC) }
 
-func run(t *testing.T, opts survey.Options) survey.Result {
+func run(t *testing.T, opts scan.Options) scan.Result {
 	t.Helper()
 	if opts.Git == nil {
 		opts.Git = gitx.NewRunner()
 	}
 	opts.Now = fixedNow
-	res, err := survey.Run(context.Background(), opts)
+	res, err := scan.Run(context.Background(), opts)
 	if err != nil {
 		t.Fatalf("Run() error = %v", err)
 	}
@@ -83,11 +83,11 @@ func TestRun_plainAndWorktreeLayouts(t *testing.T) {
 	write(t, filepath.Join(root, "notes", "main", "todo.txt"), "x")
 	write(t, filepath.Join(root, "drafts", "x.txt"), "x")
 
-	res := run(t, survey.Options{Root: root, Config: config.Config{RootSubpath: "main", MaxDepth: 2}})
+	res := run(t, scan.Options{Root: root, Config: config.Config{RootSubpath: "main", MaxDepth: 2}})
 	rep := res.Report
 
-	if rep.SurveyedAt != "2026-12-23T10:00:00Z" || rep.Root != root {
-		t.Errorf("surveyed_at/root = %q %q", rep.SurveyedAt, rep.Root)
+	if rep.DiscoveredAt != "2026-12-23T10:00:00Z" || rep.Root != root {
+		t.Errorf("discovered_at/root = %q %q", rep.DiscoveredAt, rep.Root)
 	}
 	var names []string
 	for n := range rep.ByProject {
@@ -116,21 +116,48 @@ func TestRun_plainAndWorktreeLayouts(t *testing.T) {
 	}
 }
 
-func TestRun_ignoreFromConfig(t *testing.T) {
-	root := t.TempDir()
-	repo(t, filepath.Join(root, "a"), "")
-	repo(t, filepath.Join(root, "archive", "old"), "")
-	res := run(t, survey.Options{Root: root, Config: config.Config{MaxDepth: 2, Ignore: []string{"archive/"}}})
-	if _, ok := res.Report.ByProject["archive/old"]; ok || len(res.Report.ByProject) != 1 {
-		t.Errorf("projects = %v, want only a", res.Report.ByProject)
+func TestRun_ignoredList(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	work := filepath.Join(home, "work")
+	for _, p := range []string{"a", "archive/old", "clientA/p2/old", "clientA/p2/new", "scratch"} {
+		repo(t, filepath.Join(work, filepath.FromSlash(p)), "")
 	}
+	ignored := []string{"~/work/archive", "~/work/clientA/*/old", filepath.Join(work, "scratch")}
+	for _, root := range []string{work, home} {
+		res := run(t, scan.Options{Root: root, Config: config.Config{MaxDepth: 3}, Ignored: ignored})
+		names := strings.Join(sortedKeys(res.Report.ByProject), ",")
+		for _, gone := range []string{"archive", "old", "scratch"} {
+			if strings.Contains(names, gone) {
+				t.Errorf("root %s: projects %s include ignored %s", root, names, gone)
+			}
+		}
+		if !strings.Contains(names, "new") {
+			t.Errorf("root %s: projects %s lack clientA/p2/new", root, names)
+		}
+		for _, s := range res.Report.Skipped {
+			if strings.Contains(s.Path, "archive") || strings.Contains(s.Path, "scratch") {
+				t.Errorf("root %s: ignored folder %s listed as skipped", root, s.Path)
+			}
+		}
+	}
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
 }
 
 func TestRun_relativeRootIsMadeAbsolute(t *testing.T) {
 	root := t.TempDir()
 	repo(t, filepath.Join(root, "a"), "")
 	t.Chdir(root)
-	res := run(t, survey.Options{Root: ".", Config: config.Config{MaxDepth: 2}})
+	res := run(t, scan.Options{Root: ".", Config: config.Config{MaxDepth: 2}})
 	if !filepath.IsAbs(res.Report.Root) {
 		t.Errorf("root = %q, want an absolute path", res.Report.Root)
 	}
@@ -138,7 +165,7 @@ func TestRun_relativeRootIsMadeAbsolute(t *testing.T) {
 
 func TestRun_rootErrors(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "nope")
-	_, err := survey.Run(context.Background(), survey.Options{Root: missing, Git: gitx.NewRunner(), Now: fixedNow})
+	_, err := scan.Run(context.Background(), scan.Options{Root: missing, Git: gitx.NewRunner(), Now: fixedNow})
 	if err == nil || !strings.Contains(err.Error(), missing) {
 		t.Errorf("Run() error = %v, want one naming %s", err, missing)
 	}
@@ -149,7 +176,7 @@ func TestRun_cancelled(t *testing.T) {
 	repo(t, filepath.Join(root, "a"), "")
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := survey.Run(ctx, survey.Options{Root: root, Config: config.Config{MaxDepth: 2}, Git: gitx.NewRunner(), Now: fixedNow}); err == nil {
+	if _, err := scan.Run(ctx, scan.Options{Root: root, Config: config.Config{MaxDepth: 2}, Git: gitx.NewRunner(), Now: fixedNow}); err == nil {
 		t.Error("Run() error = nil for a cancelled context")
 	}
 }
@@ -160,7 +187,7 @@ func TestRun_withoutGit(t *testing.T) {
 	repo(t, filepath.Join(root, "b"), "")
 	t.Setenv("PATH", "")
 
-	res := run(t, survey.Options{Root: root, Config: config.Config{MaxDepth: 2}, Git: gitx.NewRunner()})
+	res := run(t, scan.Options{Root: root, Config: config.Config{MaxDepth: 2}, Git: gitx.NewRunner()})
 
 	if len(res.Report.ByProject) != 2 {
 		t.Fatalf("projects = %v, want a and b", res.Report.ByProject)
@@ -215,7 +242,7 @@ func TestRun_readOnly(t *testing.T) {
 	write(t, filepath.Join(root, "notes", "main", "x.txt"), "x")
 	before := snapshot(t, root)
 
-	run(t, survey.Options{Root: root, Config: config.Config{RootSubpath: "main", MaxDepth: 2}})
+	run(t, scan.Options{Root: root, Config: config.Config{RootSubpath: "main", MaxDepth: 2}})
 
 	after := snapshot(t, root)
 	if !reflect.DeepEqual(before, after) {
@@ -240,7 +267,7 @@ func TestRun_reportRendersStably(t *testing.T) {
 	repo(t, filepath.Join(root, "a"), "git@github.com:acme/a.git")
 	render := func() string {
 		var b strings.Builder
-		if err := report.Write(&b, run(t, survey.Options{Root: root, Config: config.Config{MaxDepth: 2}}).Report, "yaml"); err != nil {
+		if err := report.Write(&b, run(t, scan.Options{Root: root, Config: config.Config{MaxDepth: 2}}).Report, "yaml"); err != nil {
 			t.Fatal(err)
 		}
 		return b.String()
