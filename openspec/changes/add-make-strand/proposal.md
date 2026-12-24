@@ -73,10 +73,11 @@ original motivation and are the simplest to test the framework with.
 
 ## Impact
 
-- New packages `internal/strand` (interface, registry),
-  `internal/strand/make` (file rules, target parser, required-targets
-  table) and `internal/fingerprint`; `internal/gitx` gains
-  a read-only `log` query; a new `status` orchestrator and report model;
+- New packages `internal/strand` (interface, the list of strands, and
+  the make strand: file rules, target parser, required-targets table) and
+  `internal/fingerprint`; `internal/gitx` gains a read-only `log` query;
+  `scan` exposes each project's file list; a new `internal/status`
+  orchestrator and report model;
   a `status` command in `internal/cli`. `AGENTS.md` and `README.md`
   updated.
 - No new dependencies.

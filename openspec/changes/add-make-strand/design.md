@@ -42,17 +42,23 @@ type Strand interface {
 
 // Optional, for strands whose files are made of independent parts.
 type Itemizer interface {
-    Items(rel string, content []byte) ([]Item, []string /*warnings*/)
+    Items(content string) []Item
 }
 type Item struct{ Name string; Text []byte }
 
-// Optional, for strands that report more than files (terraform: directories).
-type DirReporter interface {
-    ReportDirs() bool
+// Optional, for item strands with items every component must have.
+type Requirer interface {
+    Required(languages []string, function string) []string
 }
 
 func All() []Strand               // fresh, name-sorted slice on every call
 ```
+
+Strands live in package `strand` itself (the make strand is
+`internal/strand/make.go`): a subpackage named `make` would shadow the
+builtin, and `All()` importing strand subpackages that import `strand`
+would be a cycle. A strand that reports directories (terraform) adds its
+own optional interface when it is built.
 
 `All()` builds its slice on each call, so there is no package-level
 registry variable (`AGENTS.md`: no global mutable state). The CLI
@@ -186,11 +192,11 @@ check.
 
 ### Fingerprint (`internal/fingerprint`)
 
-`sha256` over the file content streamed through a CRLF→LF filter, shown
+`sha256` over the file content with CRLF turned into LF, shown
 as `sha256:` plus the first 16 hex characters (64 bits). At the scale of
 one person's repositories, collisions are not a practical concern, and
-the short form stays readable. The full digest is kept in memory, so a
-later change can expose it. Only strand files are hashed.
+the short form stays readable. Only strand files are hashed, and they are
+small, so content is read whole rather than streamed.
 
 ### Last commit dates (`internal/gitx`)
 
@@ -234,27 +240,31 @@ by_instance:
 by_strand:
   make:
     without: [docs]
-    typescript/browser-extension:
-      files:
-        Makefile:
-          - { fingerprint: "sha256:77de...", last_commit: 2026-10-02, in: [nutrisho/extension] }
-      targets:
-        test:
-          - { fingerprint: "sha256:9c0d...", in: [anklipper/., nutrisho/extension] }
-      missing:
-        qa: [nutrisho/extension]
+    groups:
+      typescript/browser-extension:
+        files:
+          Makefile:
+            - { fingerprint: "sha256:77de...", last_commit: 2026-10-02, in: [nutrisho/extension] }
+        targets:
+          test:
+            - { fingerprint: "sha256:9c0d...", last_commit: 2026-10-02, in: [anklipper/., nutrisho/extension] }
+        missing:
+          qa: [nutrisho/extension]
 ```
 
 A component's function is its effective function (declared wins).
 Files under `.` when the root is not a component group under
 `none/unknown`.
-Variants of a path are ordered by latest commit date (newest first), then
-by fingerprint; `in` lists are sorted. An absent strand is `null` under
+Groups sit under `groups`, so a group key can never clash with
+`without`. Variants of a path or target are ordered by how many
+components share them (most first, so the common version leads), then by
+latest commit date (newest first), then by fingerprint; a target
+variant's date is that of the file holding it; `in` lists are sorted. An absent strand is `null` under
 `strands`.
 
 ### Testing
 
-- `internal/strand/make`: table test over paths, covering every spec
+- `internal/strand` (make strand): table test over paths, covering every spec
   scenario; parser table tests (single and multiple names, recipes,
   comments, `##` help, `.PHONY`, pattern rules, assignments, `define`
   blocks, conditionals, CRLF); required-targets matching.

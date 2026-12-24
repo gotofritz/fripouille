@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gotofritz/fripouille/internal/config"
 	"github.com/gotofritz/fripouille/internal/gitx"
 	"github.com/gotofritz/fripouille/internal/status"
 	"github.com/gotofritz/fripouille/internal/strand"
@@ -202,6 +201,18 @@ func TestRun_strandAbsent(t *testing.T) {
 	}
 }
 
+func TestRun_includeOfMissingFile(t *testing.T) {
+	root := t.TempDir()
+	goCLI(t, filepath.Join(root, "api"), "include does-not-exist.mk\n"+goMakefile)
+	res := run(t, status.Options{Root: root})
+	if _, ok := res.Report.ByInstance["api"].Strands["make"].Components["."].Files["Makefile"]; !ok {
+		t.Error("Makefile is not listed")
+	}
+	if len(res.Warnings) != 0 {
+		t.Errorf("warnings = %q, want none", res.Warnings)
+	}
+}
+
 func TestRun_targets(t *testing.T) {
 	root := t.TempDir()
 	dir := filepath.Join(root, "api")
@@ -249,7 +260,7 @@ func TestRun_byStrand(t *testing.T) {
 	if !ok {
 		t.Fatalf("groups = %v, want go/cli", keys(groups))
 	}
-	if files := goCli.Files["Makefile"]; len(files) != 2 {
+	if files := goCli.Files["Makefile"]; len(files) != 2 || !reflect.DeepEqual(files[0].In, []string{"api/.", "worker/."}) || !reflect.DeepEqual(files[1].In, []string{"web/."}) {
 		t.Errorf("go/cli Makefile variants = %+v, want 2", files)
 	}
 	tests := goCli.Targets["test"]
@@ -368,5 +379,3 @@ func sortStrings(s []string) {
 		}
 	}
 }
-
-var _ = config.Config{}

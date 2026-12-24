@@ -36,10 +36,13 @@ internal/instance/  read and create a repository's own .fripouille.yml
 internal/hub/       load / save hub.yml, frip's record of known and ignored repositories
 internal/report/    discover report model, YAML / JSON rendering
 internal/scan/      orchestration: config + discover + git + stack + instance -> report
+internal/strand/    strands (kinds of config frip compares), the make strand and its targets
+internal/fingerprint/ content hash with line endings normalised
+internal/status/    orchestration: scan + strand + fingerprint + git dates -> status report
 ```
 
-`scan` depends on the leaf packages; the leaf packages do not depend on each
-other. Scan is read-only: it never writes under the root, never runs
+`scan` and `status` depend on the leaf packages (and `status` on `scan`);
+the leaf packages do not depend on each other. Scan is read-only: it never writes under the root, never runs
 anything from a project, and calls git only through `gitx` for read-only
 queries. Writing is a separate step in `cli` (the `discover` command): it
 creates a new repository's `.fripouille.yml` only with the user's consent or
@@ -50,6 +53,16 @@ filesystem: `scan` gives it the files
 git lists (`ls-files`, so each repository's ignore rules apply), or a
 bounded walk when there is no git. Detection rules are tables in `stack`:
 a new language, tool or function is one row plus a test.
+
+`status` is read-only like scan. It takes each instance's file list from
+`scan`, offers every file to each strand's `Includes`, and gives each kept
+file to its nearest component. A strand is a type in `internal/strand`
+listed in `All()`; the CLI makes one flag per strand, so a new strand
+needs no CLI edit. Strands made of parts implement `Itemizer` (make:
+targets), and those with parts every component needs implement
+`Requirer`: a new required make target is one row in `requiredTargets`
+plus a test. Components are compared within `<languages>/<function>`
+groups.
 
 Deterministic commands come first. Do not add a model call, an agent or a
 daemon outside an accepted OpenSpec change that is about adding one.

@@ -3,7 +3,7 @@
 `frip` helps one developer keep the tooling in their repositories in sync.
 
 It is at the very start: today it can discover which projects live under a
-folder and register them. What it will do next is being worked out as OpenSpec changes under
+folder and register them, and report how their Makefiles compare. What it will do next is being worked out as OpenSpec changes under
 `openspec/`.
 
 ## Install
@@ -129,6 +129,29 @@ components:
   tools:  { function: cli }
   server: { function: rest-server }
 ```
+
+## Status
+
+`frip status` looks at the instances under the root (repositories with a
+`.fripouille.yml`, or only the current one when run inside it) and reports,
+for each strand, the files of each component with their last commit date
+and a fingerprint of their content. It never shows file content and never
+writes anything.
+
+```sh
+frip status                    # every strand, YAML on stdout
+frip status --make --format json
+```
+
+The make strand reads every `Makefile`, `makefile`, `GNUmakefile` and
+`*.mk` file and splits it into targets. Some targets are required:
+`help`, `qa`, `lint` and `test` everywhere, and `install` for go, rust and
+swift. Each component lists its targets as `required` or `local`, and the
+required ones it lacks under `missing`. Under `by_strand`, components with
+the same languages and function (for example `go/cli` or
+`typescript/browser-extension`) are compared: each file path and required
+target lists its variants, most shared first, with the components that
+have each one.
 
 Terms used here and in the specs are defined in
 [docs/glossary.md](docs/glossary.md).
