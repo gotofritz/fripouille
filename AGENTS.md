@@ -99,6 +99,12 @@ main specs together; do not archive intermediate versions
 If you are about to write code with no accepted proposal for a change in
 behaviour, stop and go back to step 1 or 2.
 
+**Deferred work becomes an issue.** When a proposal, design, review or
+conversation leaves something for later ("a later change", "out of scope
+for now", "future"), open a GitHub issue for it in the same turn, label it
+`enhancement` (or `bug`), and link the issue number where it was deferred.
+A todo that lives only in a proposal or a chat gets lost.
+
 ### Test first
 
 Use TDD (`red → green → refactor`), no exceptions.
@@ -185,6 +191,14 @@ change a setting there, not on GitHub. A PR that touches it gets a plan from
 the `Terraform` workflow; the merge to `main` applies it. The checks a PR waits
 for are listed by job name in `infra/main.tf`: rename or add a job in both
 places.
+
+## Files frip writes into repositories
+
+Anything frip writes for a repository to run, such as Makefile content or
+shell snippets, must work with the versions that ship with macOS: GNU make
+3.81 and bash 3.2. For example, no `.ONESHELL`, `undefine`, `$(file ...)`,
+`::=` or `!=` in make, and no associative arrays, `${var,,}`, `mapfile`,
+`|&` or `globstar` in bash.
 
 ## Go
 

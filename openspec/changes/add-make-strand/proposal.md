@@ -52,7 +52,7 @@ original motivation and are the simplest to test the framework with.
    every Makefile is a single file, and comparing whole files would show
    every repo as its own variant.
 5. Checking or enforcing an include layout (contract targets in shared
-   `mk/<language>.mk` files) is a later change. Anything frip ever writes
+   `mk/<language>.mk` files) is a later change: issue #13. Anything frip ever writes
    into a Makefile must work with GNU make 3.81 and bash 3.2, the versions
    that ship with macOS.
 
