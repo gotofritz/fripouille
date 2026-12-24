@@ -108,6 +108,82 @@ language with the component, and its functions list is nil or holds the
 component's effective function. Adding a required target is one row plus
 a test.
 
+### Example: a Makefile with includes
+
+Single-file Makefiles and include layouts are read the same way. For a go
+cli component laid out like this:
+
+```text
+fripouille/
+  Makefile
+  mk/
+    go.mk
+    release.mk
+```
+
+```make
+# Makefile
+include mk/go.mk mk/release.mk
+
+.PHONY: help seed-db
+
+help: ## List targets
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
+
+seed-db: ## Load fixtures (project-specific)
+	go run ./scripts/seed
+```
+
+```make
+# mk/go.mk
+.PHONY: lint test qa install
+
+lint: ## Run golangci-lint
+	golangci-lint run ./...
+
+test: ## Run the tests
+	go test ./...
+
+qa: lint test ## Everything CI runs
+
+install: ## Install the binary
+	go install ./cmd/frip
+```
+
+```make
+# mk/release.mk
+release: ## Tag a release
+	git tag v$(VERSION)
+```
+
+the make strand lists three files and finds these targets:
+
+```yaml
+components:
+  .:
+    files:
+      Makefile:       { last_commit: 2026-12-20, fingerprint: "sha256:aa11..." }
+      mk/go.mk:       { last_commit: 2026-12-18, fingerprint: "sha256:bb22..." }
+      mk/release.mk:  { last_commit: 2026-11-02, fingerprint: "sha256:cc33..." }
+    targets:
+      help:    { file: Makefile,      kind: required, fingerprint: "sha256:1a2b..." }
+      install: { file: mk/go.mk,      kind: required, fingerprint: "sha256:3c4d..." }
+      lint:    { file: mk/go.mk,      kind: required, fingerprint: "sha256:5e6f..." }
+      qa:      { file: mk/go.mk,      kind: required, fingerprint: "sha256:7a8b..." }
+      release: { file: mk/release.mk, kind: local,    fingerprint: "sha256:9c0d..." }
+      seed-db: { file: Makefile,      kind: local,    fingerprint: "sha256:e1f2..." }
+      test:    { file: mk/go.mk,      kind: required, fingerprint: "sha256:a3b4..." }
+    missing: []
+```
+
+`.PHONY` lines and the `include` line are not targets. frip finds
+`mk/go.mk` because it is a `*.mk` file of the component, not by following
+the `include`. A target's fingerprint is the same whether it sits in the
+root `Makefile` or in `mk/go.mk`, so a repo that moves `test` into an
+include still compares equal to one that keeps it in the root file. The
+`file` field says where each target lives, which is what issue #13 will
+check.
+
 ### Fingerprint (`internal/fingerprint`)
 
 `sha256` over the file content streamed through a CRLF→LF filter, shown
