@@ -19,15 +19,29 @@ that the user writes by hand.
 - New **store**: a git repository at `$XDG_DATA_HOME/fripouille`
   (`~/.local/share/fripouille` by default). A `store` setting in the config
   can point it elsewhere.
-  - frip creates the store the first time it needs it.
+  - `frip init` creates the store.
   - frip commits every change it makes to the store.
   - frip never pushes. The user may add a remote to back the store up or to
     share it between machines.
   - The config stays in `~/.config/fripouille` and is never put in the
     store.
+- New command **`frip init`**, which sets frip up on a machine:
+  - On a terminal, it asks for the store folder and the root, suggesting
+    the config's values or the defaults. Without a terminal it takes
+    `--store`, `--root` or `--yes`.
+  - It creates the store (a git repo with an empty, committed `hub.yml`).
+    If the chosen folder is already a store, for example one cloned from
+    another machine, it uses that store unchanged.
+  - When no config exists, it writes one holding only `store` and `root`.
+    It never changes an existing config: it prints the lines to change
+    instead.
+- **The store is required.** Every command except `init`, `version` and
+  `help` stops and says to run `frip init` when the store has no
+  `hub.yml`. A missing config is still fine: frip then looks for the store
+  at its default location.
 - **`hub.yml` moves into the store**, so frip's state is versioned along
-  with the units. A `hub.yml` left in the config folder by
-  `rename-survey-to-discover` is moved into the store on the first run.
+  with the units. `frip init` brings in a `hub.yml` left in the config
+  folder by `rename-survey-to-discover`.
 - A **unit** is one syncable file, keyed `<strand>/<function>/<path>`. The
   path is relative to the file's component, so units compare like with
   like.
@@ -61,6 +75,10 @@ that the user writes by hand.
    the store be synced between machines.
 5. The store is a separate folder from the config. The user edits the
    config, and frip commits the store, so the two never mix.
+6. `init` is part of this change rather than its own, because its main
+   job is creating the store.
+7. Only `init` writes the config, and only when no config exists, so frip
+   never rewrites a file the user has edited.
 
 ## Capabilities
 
@@ -68,6 +86,8 @@ that the user writes by hand.
 
 - `store`: where the store lives, that it is a git repository frip
   commits to, and that it must be clean before frip writes.
+- `init`: the `frip init` command, and the rule that the other commands
+  need the store.
 - `versions`: unit identity, canonical versions with their content in the
   store, and synced provenance in `.fripouille.yml`.
 - `adopt`: the `frip adopt` command and its rules.
@@ -75,7 +95,8 @@ that the user writes by hand.
 ### Modified Capabilities
 
 - `hub`: the hub lives in the store, and an old `hub.yml` is moved there.
-- `config`: a new optional `store` setting.
+- `config`: a new optional `store` setting. `init` may create the config
+  file.
 - `status`: version state per strand file.
 
 ## Impact
@@ -91,7 +112,8 @@ that the user writes by hand.
   - `internal/instance` gains `synced` read and write.
   - `internal/config` gains `store`.
   - `status` computes version states.
-  - `internal/cli` gets the new `adopt` command.
+  - `internal/cli` gets the new `init` and `adopt` commands, and a check
+    for the store before the other commands run.
   - `gitx` gains a read-only query for "is this file clean and committed".
 - `AGENTS.md` Architecture changes: frip still never writes git in a
   user's repository, and the store is the one exception, which frip owns.

@@ -24,11 +24,11 @@ frip SHALL keep its store in the folder given by the config's `store` setting; w
 - **THEN** frip exits with a non-zero status naming the `store` setting, before changing anything
 
 ### Requirement: Store is a git repository
-frip SHALL create the store as a git repository the first time it writes to it, SHALL commit every change it makes there with a message naming what changed, and SHALL NOT push or contact any remote.
+The store SHALL be a git repository, created by `frip init`. frip SHALL commit every change it makes there with a message naming what changed, and SHALL NOT push or contact any remote.
 
-#### Scenario: First write
-- **WHEN** no store exists and `frip discover` registers project `a`
-- **THEN** the store folder is a git repository whose last commit adds `hub.yml` listing `a`
+#### Scenario: Registration committed
+- **WHEN** `frip discover` registers project `a`
+- **THEN** the store's last commit changes `hub.yml` to list `a`
 
 #### Scenario: Every change committed
 - **WHEN** `frip adopt mk/go.mk` succeeds

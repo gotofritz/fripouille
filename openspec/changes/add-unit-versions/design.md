@@ -56,13 +56,12 @@ func (s *Store) Commit(ctx, msg string, h hub.Hub, files map[string][]byte) erro
 
 `Commit` runs these steps in order:
 
-1. `git init` if the store has no `.git`.
-2. Refuse if `status --porcelain` is not empty.
-3. Write the new files, and `hub.yml` atomically.
-4. `git add` those paths only.
-5. `git commit -m msg`.
+1. Refuse if `status --porcelain` is not empty.
+2. Write the new files, and `hub.yml` atomically.
+3. `git add` those paths only.
+4. `git commit -m msg`.
 
-If a step after 3 fails, the files it wrote are removed and `hub.yml` is
+`git init` runs only from `init`. If a step after 2 fails, the files it wrote are removed and `hub.yml` is
 restored from `HEAD`, so a failed `Commit` leaves the store clean.
 
 Running git in the store goes through a small fixed set of methods: `init`,
@@ -72,9 +71,40 @@ so the store works without a git identity. There is no generic "run git"
 for the store, and the runner for users' repositories stays read-only.
 
 `discover` (from `rename-survey-to-discover`) moves to `Store.Commit` for
-its hub writes. The move of a `hub.yml` left next to the config happens in
-`Store.Hub`'s first write: read the old file, commit it into the store,
-then remove the old file.
+its hub writes.
+
+### `frip init` and the store check
+
+```text
+root PersistentPreRunE: command is not init/version/help
+    store dir = config.store | $XDG_DATA_HOME/fripouille | ~/.local/share/fripouille
+    no <store>/hub.yml -> error "no frip store at <dir>: run frip init"
+
+frip init
+    offered store = config.store | default;  offered root = config.root | cwd
+    tty: ask both (enter = offered)  | flags --store/--root | --yes | else error
+    store dir:
+        has .git and hub.yml          -> use as is
+        missing or empty              -> git init; hub = old ~/.config hub.yml | empty
+                                         Store.Commit("init"); remove old hub.yml
+        anything else                 -> error naming the folder
+    config:
+        missing -> write "store: <dir>\nroot: <dir>\n" (paths as typed, ~/ kept)
+        exists  -> unchanged; print lines to change if store/root differ
+```
+
+The config is written with plain text, not by marshalling, so `~/` stays
+as typed and the file reads like a hand-written one. The store is created
+before the config is written: if writing the config fails, the user can
+run `init` again, and it finds the store and uses it.
+
+Prompts go through the same `Prompter` approach as `discover`'s, with a
+scripted prompter in tests.
+
+*Alternative:* create the store silently on the first write, as
+`rename-survey-to-discover` does for the hub. It was rejected because the
+store is the user's canonical data: where it lives should be the user's
+explicit choice, made once.
 
 *Alternative 1:* the config folder is the git repository. This was
 rejected because the user's hand edits to `fripouille.yml` would mix with
