@@ -9,10 +9,10 @@ page only fixes the vocabulary.
 
 | Term | Meaning |
 |---|---|
-| **root** | the folder frip looks under for projects: `--root`, else `root` in the config, else the current folder. Moves to the hub's `root` [`add-unit-versions`] |
-| **config** | `~/.config/fripouille/fripouille.yml` (or under `$XDG_CONFIG_HOME`): settings the user writes by hand. frip only reads it |
-| **hub** | frip's own record on this machine, `hub.yml`: the instances it knows and the `ignored` list, and later the unit versions. Written by frip, editable by hand |
-| **store** | the git repository frip owns, `~/.local/share/fripouille` by default, holding the hub and every unit version's content. Created by `frip init` [`add-unit-versions`] |
+| **root** | the folder frip looks under for projects: `--root`, else the hub's `root` (set by `frip init`), else the current folder |
+| **config** | `~/.config/fripouille/fripouille.yml` (or under `$XDG_CONFIG_HOME`): optional settings the user writes by hand (`store`, `root_subpath`, `max_depth`). Only `frip init` writes it, when the store is moved |
+| **hub** | frip's own record, `hub.yml` at the top of the store: the `root`, the instances it knows, the `ignored` list and the unit versions. Committed by frip, editable by hand (commit your edits) |
+| **store** | the git repository frip owns, `~/.local/share/fripouille` by default, holding the hub and every unit version's content. Created by `frip init` |
 | **ignored list** | the hub's `ignored`: absolute or `~/` paths, with wildcards, that frip leaves out wherever they appear. The only ignore list |
 
 ## Repositories
@@ -48,9 +48,9 @@ page only fixes the vocabulary.
 | **target** | a named rule in a Makefile or `.mk` file, with its recipe, the comments above it and its `##` help |
 | **required target** | a target every component of some languages and functions should have: `help`, `qa`, `lint`, `test` everywhere; `install` for go, rust, swift |
 | **local target** | any other target: listed, never compared |
-| **unit** | one syncable required item, keyed `<strand>/<languages>/<function>/<name>`; for make, a required target (`make/go/cli/test`). A whole Makefile and local targets are never units [`add-unit-versions`] |
-| **version** | a unit's canonical content, numbered 1, 2, 3, ... per unit, kept in the store. Linear: no branches [`add-unit-versions`] |
-| **synced** | in the instance file, the version of each unit the repository last received or adopted [`add-unit-versions`] |
-| **mode** | how a unit is kept in a repository: `managed` (updated), `seeded` (written once) or `local` (never touched) [`add-unit-versions`] |
-| **adopt** | `frip adopt <strand> <item>`: make a repository's committed item (a make target) the next version of its unit [`add-unit-versions`] |
+| **unit** | one syncable required item, keyed `<strand>/<languages>/<function>/<name>`; for make, a required target (`make/go/cli/test`). A whole Makefile and local targets are never units |
+| **version** | a unit's canonical content, numbered 1, 2, 3, ... per unit, kept in the store. Linear: no branches |
+| **synced** | in the instance file, the version of each unit the repository last received or adopted |
+| **mode** | how a unit is kept in a repository: `managed` (updated), `seeded` (written once) or `local` (never touched) |
+| **adopt** | `frip adopt <strand> <item>`: make a repository's committed item (a make target) the next version of its unit |
 | **update** | bring a repository's managed units to the latest versions with a 3-way merge, on a new branch [`add-update`] |

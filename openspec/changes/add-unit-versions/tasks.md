@@ -37,8 +37,8 @@ skill). Apply after `add-make-strand` is archived.
 
 ## 6. Docs and integration
 
-- [ ] 6.1 Update `README.md` (init, store, adopt, version states, `synced`) and `AGENTS.md` Architecture (`store`, the store as the one place frip commits); verify both match the code
-- [ ] 6.2 Run `make check-ci` and verify it passes
+- [x] 6.1 Update `README.md` (init, store, adopt, version states, `synced`) and `AGENTS.md` Architecture (`store`, the store as the one place frip commits); verify both match the code
+- [x] 6.2 Run `make check-ci` and verify it passes
 
 ## Workflow follow-up
 
