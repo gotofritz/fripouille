@@ -62,7 +62,9 @@ that the user writes by hand.
 - `.fripouille.yml` gains **`synced`**: for each component and unit, the
   version the repository last received or adopted, the path of the file
   holding it and its mode (`managed`, `seeded` or `local`).
-- New command **`frip adopt <target>`**, run inside an instance:
+- New command **`frip adopt <strand> <item>`** (for example
+  `frip adopt make test`), run inside an instance. The strand is named so
+  that a later strand's items (a skill called `test`) cannot clash:
   - The target's committed text, in the component holding the current
     folder (or `--component`), becomes the unit's next version, saved and
     committed in the store. Local targets are refused.

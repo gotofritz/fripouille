@@ -16,6 +16,7 @@ import (
 	"github.com/gotofritz/fripouille/internal/hub"
 	"github.com/gotofritz/fripouille/internal/instance"
 	"github.com/gotofritz/fripouille/internal/store"
+	"github.com/gotofritz/fripouille/internal/strand"
 )
 
 func TestMain(m *testing.M) {
@@ -80,7 +81,7 @@ func newEnv(t *testing.T) env {
 func (e env) adopt(t *testing.T, cwd, target, component string) (adopt.Result, error) {
 	t.Helper()
 	return adopt.Run(context.Background(), adopt.Options{
-		Cwd: cwd, Target: target, Component: component,
+		Cwd: cwd, Strand: strand.All()[0], Target: target, Component: component,
 		Config: config.Config{MaxDepth: 2}, Git: gitx.NewRunner(), Store: e.store,
 	})
 }
@@ -287,5 +288,26 @@ func TestNextVersion(t *testing.T) {
 	res, err := e.adopt(t, dir, "test", "")
 	if err != nil || res.Version != 2 || !res.Created {
 		t.Fatalf("second adopt = %+v, %v; want version 2", res, err)
+	}
+}
+
+type plainStrand struct{}
+
+func (plainStrand) Name() string         { return "plain" }
+func (plainStrand) Includes(string) bool { return true }
+
+type itemsOnly struct{ plainStrand }
+
+func (itemsOnly) Items(string) []strand.Item { return nil }
+
+func TestStrandWithoutUnits(t *testing.T) {
+	e := newEnv(t)
+	dir := filepath.Join(e.root, "api")
+	goCLI(t, dir, makefile)
+	for _, s := range []strand.Strand{plainStrand{}, itemsOnly{}} {
+		_, err := adopt.Run(context.Background(), adopt.Options{Cwd: dir, Strand: s, Target: "test", Config: config.Config{MaxDepth: 2}, Git: gitx.NewRunner(), Store: e.store})
+		if err == nil || !strings.Contains(err.Error(), "no units") {
+			t.Errorf("%T: error = %v, want one saying it has no units", s, err)
+		}
 	}
 }

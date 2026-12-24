@@ -159,6 +159,7 @@ made of whole files would key its units by path instead of item name.
 ### Adopt sequence
 
 ```text
+strand = the first argument; must be in strand.All() and a Requirer
 find instance (walk up from cwd to a folder with .fripouille.yml under root)
 component = --component | nearest component above cwd | "."
 targets of the component from its committed Makefiles (git show HEAD:path)

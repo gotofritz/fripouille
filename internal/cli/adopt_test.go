@@ -24,7 +24,7 @@ func TestAdopt(t *testing.T) {
 	dir := filepath.Join(e.root, "api")
 	instanceRepo(t, dir, "help:\n\t@echo help\ntest:\n\tgo test ./...\nseed-db:\n\tgo run ./seed\n")
 
-	out, err := runAdopt(t, dir, "test")
+	out, err := runAdopt(t, dir, "make", "test")
 	if err != nil {
 		t.Fatalf("adopt error = %v", err)
 	}
@@ -40,17 +40,22 @@ func TestAdopt(t *testing.T) {
 		t.Errorf("repository status = %q", status)
 	}
 
-	out, err = runAdopt(t, dir, "test")
+	out, err = runAdopt(t, dir, "make", "test")
 	if err != nil || !strings.Contains(out, "already") {
 		t.Errorf("second adopt: %q, %v; want it to say the version is already canonical", out, err)
 	}
-	if _, err := runAdopt(t, dir, "seed-db"); err == nil || !strings.Contains(err.Error(), "local") {
+	if _, err := runAdopt(t, dir, "make", "seed-db"); err == nil || !strings.Contains(err.Error(), "local") {
 		t.Errorf("local target: error = %v", err)
 	}
-	if _, err := runAdopt(t, dir); err == nil {
-		t.Error("no target: want an error")
+	for _, args := range [][]string{nil, {"test"}, {"make", "test", "lint"}} {
+		if _, err := runAdopt(t, dir, args...); err == nil {
+			t.Errorf("adopt %v: want an error", args)
+		}
 	}
-	if _, err := runAdopt(t, dir, "test", "--component", "nope"); err == nil {
+	if _, err := runAdopt(t, dir, "skill", "test"); err == nil || !strings.Contains(err.Error(), "skill") || !strings.Contains(err.Error(), "make") {
+		t.Errorf("unknown strand: error = %v, want one naming skill and make", err)
+	}
+	if _, err := runAdopt(t, dir, "make", "test", "--component", "nope"); err == nil {
 		t.Error("unknown component: want an error")
 	}
 }
@@ -59,7 +64,7 @@ func TestAdopt_thenStatus(t *testing.T) {
 	e := newEnv(t)
 	dir := filepath.Join(e.root, "api")
 	instanceRepo(t, dir, "test:\n\tgo test ./...\n")
-	if _, err := runAdopt(t, dir, "test"); err != nil {
+	if _, err := runAdopt(t, dir, "make", "test"); err != nil {
 		t.Fatal(err)
 	}
 	stdout, _, err := runStatus(t, dir, "--root", e.root)

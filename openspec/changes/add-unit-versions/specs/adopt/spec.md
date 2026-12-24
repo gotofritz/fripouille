@@ -9,25 +9,29 @@ unit's history linear.
 ## ADDED Requirements
 
 ### Requirement: Adopt a target
-`frip adopt <target>`, run inside an instance, SHALL make the committed text of that make target, in the component holding the current folder (or `--component <path>`), the next version of its unit. It SHALL save that text and the hub in the store in one store commit, and SHALL record the version in the instance's `.fripouille.yml` under `synced`, leaving that change uncommitted.
+`frip adopt <strand> <item>`, run inside an instance, SHALL make the committed text of that item (for `make`, a target), in the component holding the current folder (or `--component <path>`), the next version of its unit. It SHALL save that text and the hub in the store in one store commit, and SHALL record the version in the instance's `.fripouille.yml` under `synced`, leaving that change uncommitted.
 
 #### Scenario: First version
-- **WHEN** the user runs `frip adopt test` at the root of go cli instance `fripouille` and the hub has no `make/go/cli/test`
+- **WHEN** the user runs `frip adopt make test` at the root of go cli instance `fripouille` and the hub has no `make/go/cli/test`
 - **THEN** the hub gets version 1 of `make/go/cli/test` pointing at fripouille's head commit, the store has `units/make/go/cli/test/1` with the committed target text, and `.fripouille.yml` records `version: 1` for component `.`
 
 #### Scenario: Component from the folder
-- **WHEN** the user runs `frip adopt test` inside nutrisho's `extension` folder
+- **WHEN** the user runs `frip adopt make test` inside nutrisho's `extension` folder
 - **THEN** the `test` target of component `extension` is adopted, as unit `make/typescript/browser-extension/test`
 
 ### Requirement: Only units can be adopted
-`frip adopt` SHALL fail with a non-zero exit status, changing nothing, when the current folder is not inside an instance, the component has no such target, or the target is not required for the component.
+`frip adopt` SHALL fail with a non-zero exit status, changing nothing, when the strand is not one frip has or has no units, the current folder is not inside an instance, the component has no such item, or the item is not required for the component.
+
+#### Scenario: Unknown strand
+- **WHEN** the user runs `frip adopt skill test` and frip has no `skill` strand
+- **THEN** frip exits with a non-zero status naming `skill` and the strands it has, and nothing changes
 
 #### Scenario: Local target
-- **WHEN** the user runs `frip adopt seed-db` and `seed-db` is a local target
+- **WHEN** the user runs `frip adopt make seed-db` and `seed-db` is a local target
 - **THEN** frip exits with a non-zero status saying `seed-db` is local, and nothing changes
 
 #### Scenario: No such target
-- **WHEN** the user runs `frip adopt deploy` and the component has no `deploy` target
+- **WHEN** the user runs `frip adopt make deploy` and the component has no `deploy` target
 - **THEN** frip exits with a non-zero status naming `deploy`, and nothing changes
 
 ### Requirement: Only committed content

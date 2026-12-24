@@ -2,20 +2,27 @@ package cli
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/spf13/cobra"
 
 	"github.com/gotofritz/fripouille/internal/adopt"
+	"github.com/gotofritz/fripouille/internal/strand"
 )
 
 // newAdoptCmd builds the adopt command; getwd gives the working folder.
 func newAdoptCmd(getwd func() (string, error)) *cobra.Command {
 	var component string
 	cmd := &cobra.Command{
-		Use:   "adopt <target>",
-		Short: "Make this repository's committed target the next canonical version of its unit",
-		Args:  cobra.ExactArgs(1),
+		Use:     "adopt <strand> <item>",
+		Short:   "Make this repository's committed item, such as a make target, the next canonical version of its unit",
+		Example: "  frip adopt make test",
+		Args:    cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			s, err := findStrand(args[0])
+			if err != nil {
+				return err
+			}
 			su, err := loadSetup()
 			if err != nil {
 				return err
@@ -25,7 +32,7 @@ func newAdoptCmd(getwd func() (string, error)) *cobra.Command {
 				return fmt.Errorf("working folder: %w", err)
 			}
 			res, err := adopt.Run(cmd.Context(), adopt.Options{
-				Cwd: cwd, Component: component, Target: args[0],
+				Cwd: cwd, Component: component, Strand: s, Target: args[1],
 				Config: su.cfg, Git: su.store.Git(), Store: su.store,
 			})
 			if err != nil {
@@ -41,4 +48,16 @@ func newAdoptCmd(getwd func() (string, error)) *cobra.Command {
 	}
 	cmd.Flags().StringVar(&component, "component", "", "component path in the repository (default: the component holding the current folder)")
 	return cmd
+}
+
+// findStrand returns the strand called name.
+func findStrand(name string) (strand.Strand, error) {
+	var names []string
+	for _, s := range strand.All() {
+		if s.Name() == name {
+			return s, nil
+		}
+		names = append(names, s.Name())
+	}
+	return nil, fmt.Errorf("unknown strand %q: frip has %s", name, strings.Join(names, ", "))
 }

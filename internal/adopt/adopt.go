@@ -33,7 +33,10 @@ type Options struct {
 	// Component is the component's path in the instance; "" means the
 	// component holding Cwd.
 	Component string
-	// Target is the make target to adopt.
+	// Strand holds the item; it must have required items (a Requirer)
+	// made of parts (an Itemizer).
+	Strand strand.Strand
+	// Target is the item to adopt: for make, a target.
 	Target string
 	Config config.Config
 	Git    *gitx.Runner
@@ -77,7 +80,13 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 	info := project.Components[comp]
 	res := Result{Instance: name, Component: comp}
 
-	mk := makeStrand()
+	mk := opts.Strand
+	if _, ok := mk.(strand.Itemizer); !ok {
+		return Result{}, fmt.Errorf("the %s strand has no units to adopt", mk.Name())
+	}
+	if _, ok := mk.(strand.Requirer); !ok {
+		return Result{}, fmt.Errorf("the %s strand has no units to adopt", mk.Name())
+	}
 	file, text, err := committedTarget(ctx, opts.Git, dir, comp, sc.Files[name], project.Components, mk, opts.Target)
 	if err != nil {
 		return Result{}, err
@@ -184,15 +193,6 @@ func pickComponent(named, cwd, dir string, comps map[string]report.Component) (s
 	return ".", nil
 }
 
-func makeStrand() strand.Strand {
-	for _, s := range strand.All() {
-		if s.Name() == "make" {
-			return s
-		}
-	}
-	panic("adopt: no make strand") // strand.All always has it
-}
-
 // committedTarget finds target in comp's make files as committed at HEAD,
 // the first definition in path order. It returns the file and the text.
 func committedTarget(ctx context.Context, git *gitx.Runner, dir, comp string, files []string, comps map[string]report.Component, mk strand.Strand, target string) (string, []byte, error) {
@@ -227,4 +227,3 @@ func owner(f string, comps map[string]report.Component) string {
 	}
 	return "."
 }
-
