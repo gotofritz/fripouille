@@ -17,9 +17,13 @@ spec.
   force). It always prints the scope first.
 - Updates every **`managed`** unit whose synced version is behind the
   latest; `seeded` and `local` units are left alone.
-- **3-way merge**: base = synced version, theirs = latest, ours = the
-  file at the instance's head. Clean merges apply; conflicts are reported
-  and that unit is left unchanged, never forced.
+- **3-way merge of a target**: units are required make targets
+  (`add-unit-versions`), so base = the synced version's text, theirs = the
+  latest's, ours = the target's block in the file at the instance's head.
+  Only that block is replaced; local targets and the rest of the file are
+  never touched. Clean merges apply; conflicts are reported and that unit
+  is left unchanged, never forced. A target the component no longer has is
+  skipped with a warning.
 - Changes, including the bumped `synced` versions, are committed to a
   **new branch** `frip/update-<date>-<n>` from head, without touching the
   checked-out branch, index or files. With `root_subpath`, a **worktree**

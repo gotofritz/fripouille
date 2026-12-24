@@ -3,7 +3,8 @@
 ## Context
 
 After `add-unit-versions`: the store (a git repository frip owns) holds the
-hub and one file per unit version (`units/<key>/<N>`); `.fripouille.yml`
+hub and one file per unit version (`units/<key>/<N>`, the text of one
+required target); `.fripouille.yml`
 has `synced`; `frip status`
 computes version states. `internal/gitx` is read-only by design and
 `AGENTS.md` says so. See `proposal.md` for why.
@@ -63,18 +64,22 @@ report and then discarded.
 
 ```text
 for instance in scope:
-    for unit in synced (managed, behind):
+    for component, unit in synced (managed, behind):
         base   = store.Version(key, synced)   # plain file read
         theirs = store.Version(key, latest)
-        ours   = git show HEAD:<path>      # head, not the working file
-        merge -> clean | conflict
-    plan = clean merges + new .fripouille.yml
+        file   = git show HEAD:<path>          # head, not the working file
+        ours   = the target's block in file (strand Items; missing -> warn, skip)
+        merge -> clean: file with that block replaced | conflict
+    plan = changed files + new .fripouille.yml
 show plan (diff) -> confirm (tty) | --yes | print only
 apply: CommitFiles -> CreateBranch -> AddWorktree (root_subpath only)
 ```
 
 Using `HEAD:<path>` as ours means uncommitted edits are not included; the
-plan says so when the working file differs from head.
+plan says so when the working file differs from head. Replacing a block
+needs the parser to give each item's line range in the file, so the make
+strand's `Items` gains start and end lines; several units in one file are
+replaced from the bottom up so earlier ranges stay valid.
 
 ### Content from the store
 

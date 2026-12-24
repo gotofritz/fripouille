@@ -17,7 +17,7 @@ skill). Apply after `add-unit-versions` is archived.
 
 - [ ] 3.1 Choose scope from the current folder with `--here` / `--all`, printing it first; verify the Update scope scenarios
 - [ ] 3.2 Select managed, behind units; verify the Behind unit and Seeded unit scenarios
-- [ ] 3.3 Plan 3-way merges from head, naming files with uncommitted changes, with conflicts skipped and reported; verify the Local edit survives, Conflict and Edit in progress scenarios
+- [ ] 3.3 Give make items their line range, and plan 3-way merges of each target block from head, replacing only that block, naming files with uncommitted changes, with conflicts and removed targets skipped and reported; verify the Local edit survives, Conflict, Target removed locally and Edit in progress scenarios
 - [ ] 3.4 Apply the plan as one commit per instance on `frip/update-<date>-<n>`, plus a worktree when `root_subpath` is set, and nothing when nothing changed; verify the branch and worktree scenarios
 - [ ] 3.5 Add `frip update` with the terminal review, plan-only without a terminal and `--yes`; verify the Piped output scenario with a scripted prompter
 
