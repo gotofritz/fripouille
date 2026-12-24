@@ -20,7 +20,12 @@ func sample() report.Report {
 		Root:       "/home/me/work",
 		Skipped:    []report.Skipped{{Path: "notes", Reason: `no "main" folder within 2 levels`}},
 		ByProject: map[string]report.Project{
-			"fripouille": {Path: "/home/me/work/fripouille/main", GitHub: "gotofritz/fripouille", Branch: "main", Head: "a939817"},
+			"fripouille": {Path: "/home/me/work/fripouille/main", GitHub: "gotofritz/fripouille", Branch: "main", Head: "a939817",
+				Components: map[string]report.Component{
+					".": {Exists: true, Languages: []string{"go"}, Tools: []string{"make"}, Function: "cli", FunctionDetected: "cli",
+						Evidence: []string{"Makefile", "cmd/frip/main.go", "go.mod"}},
+					"server": {Function: "rest-server", FunctionDetected: "unknown", FunctionDeclared: "rest-server"},
+				}},
 			"clientA/p2": {Path: "/home/me/work/clientA/p2/main"},
 		},
 	}
@@ -69,7 +74,12 @@ func TestWrite_emptyListsAndMaps(t *testing.T) {
 	if err := report.Write(&buf, report.Report{Root: "/r"}, "yaml"); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"skipped: []", "by_project: {}"} {
+	rep := report.Report{Root: "/r", ByProject: map[string]report.Project{"p": {Components: map[string]report.Component{"x": {}}}}}
+	buf.Reset()
+	if err := report.Write(&buf, rep, "yaml"); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"skipped: []", "languages: []", "tools: []", "evidence: []", "strands: {}"} {
 		if !strings.Contains(buf.String(), want) {
 			t.Errorf("output lacks %q:\n%s", want, buf.String())
 		}
