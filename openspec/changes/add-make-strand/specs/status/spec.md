@@ -61,10 +61,10 @@ For each instance and reported strand, the report SHALL list the strand's files 
 - **THEN** `Makefile` is listed with its fingerprint and an empty `last_commit`
 
 ### Requirement: Files outside strand scope
-While collecting strand files, frip SHALL skip `.git`, nested project roots, directories matched by `ignore`, symbolic links, and dependency or build directories (the same list as component search).
+Strand files SHALL be taken from the same file list as component search: the files git reports (tracked, plus untracked and not ignored), or the fallback walk when there is no git. Files in nested repositories, hidden folders other than those a strand names, and folders matched by `ignore` SHALL NOT be listed.
 
-#### Scenario: Dependency folder
-- **WHEN** an instance contains `node_modules/pkg/Makefile`
+#### Scenario: Gitignored dependency folder
+- **WHEN** an instance's `.gitignore` lists `node_modules/` and it contains `node_modules/pkg/Makefile`
 - **THEN** that file is not listed under the `make` strand
 
 #### Scenario: Nested repository

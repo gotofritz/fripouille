@@ -53,17 +53,19 @@ strand needs no CLI edit. An empty selection means `All()`.
 *Alternative:* each strand walks the tree itself. That is simpler per
 strand, but costs N walks per project and duplicates the skip rules.
 
-### One walk per instance
+### One file list per instance
 
-The status orchestrator walks each instance with `filepath.WalkDir`. It skips
-symlinks (`d.Type()&fs.ModeSymlink`), `.git`, any directory containing
-`.git` other than the project root (nested repos), `ignore`
-matches (relative to the root, so patterns mean the same in
-discovery and here), and the fixed dependency/cache list from the spec.
-Every regular file is offered to each selected strand's `Includes`.
-A file can belong to more than one strand. Each strand's rules decide.
-Each kept file is then assigned to the deepest component whose folder
-contains it (`.` when none) and re-keyed relative to that folder.
+The status orchestrator reuses the file list from `add-stack-detection`:
+`git ls-files --cached --others --exclude-standard`, or the fallback walk
+without git. Every file in it is offered to each selected strand's
+`Includes`. A file can belong to more than one strand; each strand's rules
+decide. Hidden folders are dropped unless a strand asks for them (the
+github and agents strands will need `.github/` and `.claude/`). Each kept
+file is then assigned to the deepest component whose folder contains it
+(`.` when none) and re-keyed relative to that folder.
+
+*Alternative:* each strand walks the tree itself. That is simpler per
+strand, but costs N walks per instance and duplicates the skip rules.
 
 ### Fingerprint (`internal/fingerprint`)
 
