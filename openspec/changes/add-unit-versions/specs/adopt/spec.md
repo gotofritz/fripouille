@@ -2,17 +2,17 @@
 
 ## Purpose
 
-`frip adopt` lets a repository send an improved file back to the hub as the
-new canonical version of its unit, keeping the hub's history linear.
+`frip adopt` lets a repository send an improved file back to the store as the
+new canonical version of its unit, keeping each unit's history linear.
 
 ## ADDED Requirements
 
 ### Requirement: Adopt a file
-`frip adopt <file>`, run inside an instance, SHALL make the committed content of `<file>` the next version of its unit in the hub, and SHALL record that version in the instance's `.fripouille.yml` under `synced`, leaving that change uncommitted. It SHALL fail with a non-zero exit status, changing nothing, when the current folder is not inside an instance or the file belongs to no strand.
+`frip adopt <file>`, run inside an instance, SHALL make the committed content of `<file>` the next version of its unit, saving that content and the hub in the store in one store commit, and SHALL record that version in the instance's `.fripouille.yml` under `synced`, leaving that change uncommitted. It SHALL fail with a non-zero exit status, changing nothing, when the current folder is not inside an instance or the file belongs to no strand.
 
 #### Scenario: First version
 - **WHEN** the user runs `frip adopt mk/go.mk` in cli instance `fripouille` and the hub has no `make/cli/mk/go.mk`
-- **THEN** the hub gets version 1 of `make/cli/mk/go.mk` pointing at fripouille's head commit, and `.fripouille.yml` records `version: 1`
+- **THEN** the hub gets version 1 of `make/cli/mk/go.mk` pointing at fripouille's head commit, the store has `units/make/cli/mk/go.mk/1` with the committed content, and `.fripouille.yml` records `version: 1`
 
 #### Scenario: Not a strand file
 - **WHEN** the user runs `frip adopt README.md` and no strand includes `README.md`

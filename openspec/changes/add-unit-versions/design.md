@@ -3,7 +3,8 @@
 ## Context
 
 After `rename-survey-to-discover` and `add-make-strand`: the hub
-(`internal/hub`, atomic writes, instances and ignored list), the instance
+(`internal/hub`, atomic writes, instances and ignored list, kept next to
+the config), the instance
 file (`internal/instance`, components), `frip status` with strands,
 components and fingerprints. See `proposal.md` for why.
 
@@ -11,6 +12,7 @@ components and fingerprints. See `proposal.md` for why.
 
 **Goals:**
 
+- Every canonical version can be read and diffed from the store alone.
 - Version numbers are canonical and linear per unit.
 - `adopt` either fully succeeds (hub and instance file both updated) or
   changes nothing.
@@ -20,11 +22,70 @@ components and fingerprints. See `proposal.md` for why.
 **Non-Goals:**
 
 - Applying versions to other repositories (`add-update`).
-- Repairing pointers to missing repositories (`add-update` needs content
-  and does the repair; `frip doctor` later).
+- Pushing or pulling the store (the user adds a remote by hand if they
+  want one).
 - Templates, conditional units, seeded/local behaviour.
 
 ## Decisions
+
+### The store
+
+```text
+~/.config/fripouille/          written by the user, never by frip
+  fripouille.yml
+~/.local/share/fripouille/     the store: a git repo, written and committed by frip
+  .git/
+  hub.yml                      instances, ignored, units (versions + provenance)
+  units/
+    make/cli/mk/go.mk/
+      1                        content of version 1, byte for byte
+      2
+```
+
+New package `internal/store`, which sits above the leaf packages as `scan`
+does (it uses `gitx` and `hub`):
+
+```go
+type Store struct{ dir string; git *gitx.Runner }
+
+func Open(dir string, git *gitx.Runner) *Store         // nothing written yet
+func (s *Store) Hub() (hub.Hub, error)                 // missing store or hub -> empty
+func (s *Store) Version(key string, n int) ([]byte, error)
+func (s *Store) Commit(ctx, msg string, h hub.Hub, files map[string][]byte) error
+```
+
+`Commit` runs these steps in order:
+
+1. `git init` if the store has no `.git`.
+2. Refuse if `status --porcelain` is not empty.
+3. Write the new files, and `hub.yml` atomically.
+4. `git add` those paths only.
+5. `git commit -m msg`.
+
+If a step after 3 fails, the files it wrote are removed and `hub.yml` is
+restored from `HEAD`, so a failed `Commit` leaves the store clean.
+
+Running git in the store goes through a small fixed set of methods: `init`,
+`add -- <paths>` and `commit`, using the runner's safe environment. The
+author is `frip <frip@localhost>`, passed as `-c user.name/-c user.email`,
+so the store works without a git identity. There is no generic "run git"
+for the store, and the runner for users' repositories stays read-only.
+
+`discover` (from `rename-survey-to-discover`) moves to `Store.Commit` for
+its hub writes. The move of a `hub.yml` left next to the config happens in
+`Store.Hub`'s first write: read the old file, commit it into the store,
+then remove the old file.
+
+*Alternative 1:* the config folder is the git repository. This was
+rejected because the user's hand edits to `fripouille.yml` would mix with
+frip's commits, and the store would refuse to write whenever the config
+had unsaved edits.
+
+*Alternative 2:* one file per unit, with versions as commits or tags. That
+gives nicer `git log -p`, but reading a version needs git, and the mapping
+from version to commit has to be kept somewhere. A file per version can be
+read with a plain file read, and `git diff --no-index 1 2` still compares
+any two versions.
 
 ### Hub shape
 
@@ -38,9 +99,10 @@ units:
       "2": { from: fripouille, commit: a939817, path: mk/go.mk, fingerprint: "sha256:77de..." }
 ```
 
-Version numbers are map keys so the file diffs cleanly; the latest is the
-highest key. The full 64-hex digest is kept alongside the short form in
-memory only: the hub stores the short form shown everywhere else.
+Version numbers are map keys so the file diffs cleanly, and the latest
+version is the highest key. `from`, `commit` and `path` are provenance:
+they say where a version came from, and nothing reads content through
+them.
 
 ### Adopt sequence
 
@@ -52,13 +114,15 @@ fingerprint committed content (git show HEAD:path, not the working file)
 hub latest == none                      -> version 1
 synced == latest                        -> latest+1   (same fp -> no new version)
 synced != latest, or no synced entry    -> same fp as latest? record synced : refuse
-write hub (atomic), then write .fripouille.yml (atomic)
+store.Commit("adopt <key> v<N> from <instance>", hub, {units/<key>/<N>: content})
+then write .fripouille.yml (atomic)
 ```
 
-Two files are written. If the second write fails after the first
-succeeded, the hub has a version the instance does not record: harmless,
-because the next `adopt` from that instance sees "never synced" with the
-same fingerprint and records it. So the order is hub first.
+There are two writes: one store commit, then the instance file. If the
+second write fails after the first succeeded, the store has a version that
+the instance does not record. That is harmless: the next `adopt` from that
+instance sees "never synced" with the same fingerprint, and records it. So
+the store is written first.
 
 *Alternative:* lock file plus journaling for true atomicity across both
 files. Not worth it for one user on one machine.
@@ -76,5 +140,13 @@ synced < latest -> `behind`; else `current`.
   `unknown` to `cli`) → the old key's versions remain; status shows the
   file as `untracked` under the new key. A later `frip doctor` can offer
   to move versions. Documented, not automated.
-- [Two machines, two hubs] → out of scope: one user, one machine; the hub
-  can be kept in a dotfiles repo, which shows conflicts as git conflicts.
+- [Two machines, two stores] → this is out of scope: one user, one
+  machine. Because the store is a git repository, the user can add a
+  remote and push or pull it by hand, and conflicts then show up as git
+  conflicts.
+- [frip now commits to a git repository] → it commits only to the store,
+  which it owns, only through `Store.Commit`, and only after checking the
+  store is clean. Users' repositories are still never written through git.
+- [A version's content is lost if the store is deleted] → the store is a
+  plain git repository the user can back up or push. The provenance in
+  `hub.yml` still names where each version came from.

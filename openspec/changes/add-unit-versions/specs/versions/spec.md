@@ -22,6 +22,17 @@ The hub SHALL hold a `units` map from unit key to numbered versions. Each versio
 - **WHEN** fripouille's `mk/go.mk` at commit `a939817` is adopted as the first version of `make/cli/mk/go.mk`
 - **THEN** the hub has `make/cli/mk/go.mk` version 1 with `from: fripouille`, `commit: a939817`, `path: mk/go.mk` and its fingerprint
 
+### Requirement: Version content in the store
+The content of each version SHALL be kept in the store at `units/<unit key>/<number>`, byte for byte as adopted, and SHALL NOT be changed once written. Reading a version's content SHALL NOT depend on the repository it came from.
+
+#### Scenario: Content kept
+- **WHEN** version 1 of `make/cli/mk/go.mk` was adopted from fripouille
+- **THEN** the store has `units/make/cli/mk/go.mk/1` with that content, whose fingerprint matches the hub's entry
+
+#### Scenario: Source repository gone
+- **WHEN** fripouille, where version 1 came from, has been deleted
+- **THEN** version 1's content can still be read from the store
+
 ### Requirement: Synced provenance
 A repository's `.fripouille.yml` SHALL accept a `synced` map from unit key to the `version` it last received or adopted, the file's `path` in the repository, and a `mode` of `managed`, `seeded` or `local` (default `managed`). An unknown key or mode SHALL be a warning, as for the rest of the file.
 
