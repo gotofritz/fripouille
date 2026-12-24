@@ -1,0 +1,52 @@
+# Glossary
+
+The words frip, its specs and its code use, with one meaning each. Where a
+term names something not built yet, the change that adds it is given in
+brackets. Specs (`openspec/specs/`) are the authority on behaviour; this
+page only fixes the vocabulary.
+
+## Places
+
+| Term | Meaning |
+|---|---|
+| **root** | the folder frip looks under for projects: `--root`, else `root` in the config, else the current folder |
+| **config** | `~/.config/fripouille/fripouille.yml` (or under `$XDG_CONFIG_HOME`): settings the user writes by hand. frip only reads it |
+| **hub** | frip's own record on this machine, `hub.yml`: the instances it knows and the `ignored` list, and later the unit versions. Written by frip, editable by hand |
+| **store** | the git repository frip owns, `~/.local/share/fripouille` by default, holding the hub and every unit version's content. Created by `frip init` [`add-unit-versions`] |
+| **ignored list** | the hub's `ignored`: absolute or `~/` paths, with wildcards, that frip leaves out wherever they appear. The only ignore list |
+
+## Repositories
+
+| Term | Meaning |
+|---|---|
+| **project** | a folder discover finds under the root: one holding `.git`, or one named `root_subpath`. Named by its path relative to the root, without the `root_subpath` segment |
+| **root_subpath** | a folder name that marks a project in worktree layouts, such as `main` in `project1/main/` |
+| **skipped** | a folder under the root with no project inside it within `max_depth` |
+| **instance** | a project frip knows: it has a `.fripouille.yml` and is listed in the hub |
+| **instance file** | a repository's own `.fripouille.yml`, declaring what its components are for, and later which unit versions it has |
+| **status** | how discover reports a project: `known` (has a `.fripouille.yml`), `new` (has none) or `created` (frip just wrote one) |
+
+## Inside a repository
+
+| Term | Meaning |
+|---|---|
+| **component** | a folder inside a project with its own manifest (`go.mod`, `package.json`, `pyproject.toml`, `Package.swift`, `Cargo.toml`, a Lean lakefile, an Xcode project, Terraform files). The project root can be one |
+| **manifest** | the file that makes a folder a component |
+| **language** | what a component is written in: go, python, typescript, javascript, swift, rust, lean, terraform |
+| **tool** | a package manager or build tool a component uses: uv, pnpm, make, docker, ... |
+| **function** | what a component is for: `cli`, `rest-server`, `spa`, `browser-extension`, `app`, `library`, `github-settings` or `unknown`. Detected from files, or declared in the instance file; a declaration wins, except `unknown` |
+| **evidence** | the files that gave a component's languages, tools and function away |
+
+## Keeping repositories in sync
+
+| Term | Meaning |
+|---|---|
+| **strand** | one kind of engineering config frip understands: make, terraform, github, agents [`add-make-strand` and later] |
+| **fingerprint** | a hash of a file's normalised content, so equal files compare equal across repositories [`add-make-strand`] |
+| **variant** | one distinct fingerprint of the same file across repositories [`add-make-strand`] |
+| **unit** | one syncable file, keyed `<strand>/<function>/<path>`, path relative to its component [`add-unit-versions`] |
+| **version** | a unit's canonical content, numbered 1, 2, 3, ... per unit, kept in the store. Linear: no branches [`add-unit-versions`] |
+| **synced** | in the instance file, the version of each unit the repository last received or adopted [`add-unit-versions`] |
+| **mode** | how a unit is kept in a repository: `managed` (updated), `seeded` (written once) or `local` (never touched) [`add-unit-versions`] |
+| **adopt** | make a repository's committed file the next version of its unit [`add-unit-versions`] |
+| **update** | bring a repository's managed units to the latest versions with a 3-way merge, on a new branch [`add-update`] |

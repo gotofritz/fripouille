@@ -49,3 +49,27 @@ func TestMatch(t *testing.T) {
 		})
 	}
 }
+
+func TestMatchAbs(t *testing.T) {
+	m := ignore.New([]string{"/home/me/work/archive", "/home/me/work/clientA/*/old", "C:/Users/me/scratch"})
+	tests := []struct {
+		path string
+		want bool
+	}{
+		{"/home/me/work/archive", true},
+		{"/home/me/work/archive/old/x", true},
+		{"/home/me/work/clientA/p2/old", true},
+		{"/home/me/work/clientA/p2/new", false},
+		{"/home/me/other/archive", false},
+		{`C:\Users\me\scratch\a`, true},
+	}
+	for _, tt := range tests {
+		if got := m.MatchAbs(tt.path, true); got != tt.want {
+			t.Errorf("MatchAbs(%q) = %v, want %v", tt.path, got, tt.want)
+		}
+	}
+	var nilM *ignore.Matcher
+	if nilM.MatchAbs("/x", true) {
+		t.Error("nil matcher matched")
+	}
+}

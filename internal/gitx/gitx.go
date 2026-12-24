@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"regexp"
+	"sort"
 	"strings"
 	"time"
 )
@@ -64,7 +66,7 @@ func (r *Runner) Run(ctx context.Context, dir string, args ...string) (string, e
 	return string(out), nil
 }
 
-// Facts are what survey reports about a project's git state. A fact that
+// Facts are what discover reports about a project's git state. A fact that
 // cannot be found is empty.
 type Facts struct {
 	Branch string
@@ -91,6 +93,55 @@ func (r *Runner) line(ctx context.Context, dir string, args ...string) string {
 		return ""
 	}
 	return strings.TrimSpace(out)
+}
+
+// stagedEntry matches a `git ls-files --stage` record: mode, object id,
+// stage, tab, path.
+var stagedEntry = regexp.MustCompile(`^([0-7]{6}) [0-9a-f]{40,64} [0-3]\t(.*)$`)
+
+// gitlinkMode is the mode of a submodule entry.
+const gitlinkMode = "160000"
+
+// Files lists the files git reports for the repository at dir: tracked
+// files plus untracked files that are not ignored, as slash-separated paths
+// relative to dir, sorted. Submodules and untracked nested repositories are
+// left out.
+func (r *Runner) Files(ctx context.Context, dir string) ([]string, error) {
+	out, err := r.Run(ctx, dir, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--stage")
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	for _, rec := range strings.Split(out, "\x00") {
+		if rec == "" {
+			continue
+		}
+		if m := stagedEntry.FindStringSubmatch(rec); m != nil {
+			if m[1] != gitlinkMode {
+				seen[m[2]] = true
+			}
+			continue
+		}
+		if !strings.HasSuffix(rec, "/") { // "lib/" is an untracked nested repository
+			seen[rec] = true
+		}
+	}
+	files := make([]string, 0, len(seen))
+	for f := range seen {
+		files = append(files, f)
+	}
+	sort.Strings(files)
+	return files, nil
+}
+
+// Dirty reports whether the repository at dir has uncommitted changes:
+// modified or staged files, or untracked files that are not ignored.
+func (r *Runner) Dirty(ctx context.Context, dir string) (bool, error) {
+	out, err := r.Run(ctx, dir, "status", "--porcelain", "--untracked-files=normal")
+	if err != nil {
+		return false, err
+	}
+	return strings.TrimSpace(out) != "", nil
 }
 
 // GitHubRepo returns "owner/repo" for a github.com remote URL in HTTPS,

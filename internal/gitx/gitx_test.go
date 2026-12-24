@@ -162,3 +162,66 @@ func TestAvailable(t *testing.T) {
 		t.Fatal("Available() changed between calls")
 	}
 }
+
+func write(t *testing.T, path string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestFiles(t *testing.T) {
+	dir := newRepo(t)
+	write(t, filepath.Join(dir, ".gitignore"))
+	if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("node_modules/\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, "node_modules", "left-pad", "package.json"))
+	write(t, filepath.Join(dir, "tools", "pyproject.toml")) // untracked, not ignored
+	write(t, filepath.Join(dir, "third_party", "lib", "go.mod"))
+	git(t, filepath.Join(dir, "third_party", "lib"), "init", "-q") // nested repository
+	sub := newRepo(t)
+	git(t, dir, "-c", "protocol.file.allow=always", "submodule", "add", "-q", sub, "vendored") // gitlink
+
+	got, err := gitx.NewRunner().Files(context.Background(), dir)
+	if err != nil {
+		t.Fatalf("Files() error = %v", err)
+	}
+	want := []string{".gitignore", ".gitmodules", "README", "tools/pyproject.toml"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Errorf("Files() = %v, want %v", got, want)
+	}
+}
+
+func TestFiles_notARepository(t *testing.T) {
+	if _, err := gitx.NewRunner().Files(context.Background(), t.TempDir()); err == nil {
+		t.Error("Files() outside a repository: want an error")
+	}
+}
+
+func TestDirty(t *testing.T) {
+	r := gitx.NewRunner()
+	ctx := context.Background()
+	dir := newRepo(t)
+	if dirty, err := r.Dirty(ctx, dir); err != nil || dirty {
+		t.Errorf("clean repo: Dirty() = %v, %v", dirty, err)
+	}
+	write(t, filepath.Join(dir, "new.txt"))
+	if dirty, err := r.Dirty(ctx, dir); err != nil || !dirty {
+		t.Errorf("untracked file: Dirty() = %v, %v", dirty, err)
+	}
+	git(t, dir, "add", "new.txt")
+	git(t, dir, "commit", "-q", "-m", "add")
+	if err := os.WriteFile(filepath.Join(dir, "README"), []byte("changed"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if dirty, err := r.Dirty(ctx, dir); err != nil || !dirty {
+		t.Errorf("modified file: Dirty() = %v, %v", dirty, err)
+	}
+	if _, err := r.Dirty(ctx, t.TempDir()); err == nil {
+		t.Error("Dirty() outside a repository: want an error")
+	}
+}
