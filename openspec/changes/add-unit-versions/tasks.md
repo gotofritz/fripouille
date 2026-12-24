@@ -26,10 +26,10 @@ skill). Apply after `add-make-strand` is archived.
 
 ## 4. Adopt
 
-- [ ] 4.1 Find the instance and component from the current folder (or `--component`) and resolve a target to its unit from the committed Makefiles, failing outside an instance, for a missing target or a local one; verify the Component from the folder, Local target and No such target scenarios
-- [ ] 4.2 Refuse when the file holding the target is untracked or uncommitted, using read-only git queries; verify the Uncommitted edit scenario
-- [ ] 4.3 Apply the linear-history and same-content rules, then commit the store and write the instance file; verify the First version, Behind the hub, Never synced and Already canonical scenarios
-- [ ] 4.4 Add the `frip adopt <target> [--component <path>]` command; verify exit codes, that the instance file change is left uncommitted, and that the user's repository has no new commits or refs
+- [x] 4.1 Find the instance and component from the current folder (or `--component`) and resolve a target to its unit from the committed Makefiles, failing outside an instance, for a missing target or a local one; verify the Component from the folder, Local target and No such target scenarios
+- [x] 4.2 Refuse when the file holding the target is untracked or uncommitted, using read-only git queries; verify the Uncommitted edit scenario
+- [x] 4.3 Apply the linear-history and same-content rules, then commit the store and write the instance file; verify the First version, Behind the hub, Never synced and Already canonical scenarios
+- [x] 4.4 Add the `frip adopt <target> [--component <path>]` command; verify exit codes, that the instance file change is left uncommitted, and that the user's repository has no new commits or refs
 
 ## 5. Status
 

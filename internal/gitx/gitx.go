@@ -196,3 +196,31 @@ func GitHubRepo(url string) string {
 	}
 	return parts[0] + "/" + parts[1]
 }
+
+// Committed returns path's content at HEAD (slash-separated, relative to
+// dir), whatever the working copy holds.
+func (r *Runner) Committed(ctx context.Context, dir, path string) ([]byte, error) {
+	out, err := r.Run(ctx, dir, "show", "HEAD:"+path)
+	if err != nil {
+		return nil, err
+	}
+	return []byte(out), nil
+}
+
+// PathClean reports whether path is unchanged since HEAD and not untracked.
+func (r *Runner) PathClean(ctx context.Context, dir, path string) (bool, error) {
+	out, err := r.Run(ctx, dir, "status", "--porcelain", "--untracked-files=normal", "--", path)
+	if err != nil {
+		return false, err
+	}
+	return strings.TrimSpace(out) == "", nil
+}
+
+// Head returns the short id of the commit HEAD points at.
+func (r *Runner) Head(ctx context.Context, dir string) (string, error) {
+	out, err := r.Run(ctx, dir, "rev-parse", "--short", "HEAD")
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(out), nil
+}

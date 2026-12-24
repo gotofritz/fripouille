@@ -54,6 +54,9 @@ func Open(dir string, git *gitx.Runner) *Store {
 	return &Store{dir: dir, git: git}
 }
 
+// Git is the runner the store uses.
+func (s *Store) Git() *gitx.Runner { return s.git }
+
 // Dir is the store folder.
 func (s *Store) Dir() string { return s.dir }
 

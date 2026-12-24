@@ -288,3 +288,50 @@ func gitDated(t *testing.T, dir, date string, args ...string) {
 		t.Fatalf("git %v: %v\n%s", args, err, out)
 	}
 }
+
+func TestCommitted(t *testing.T) {
+	r := gitx.NewRunner()
+	ctx := context.Background()
+	dir := newRepo(t)
+	got, err := r.Committed(ctx, dir, "README")
+	if err != nil || string(got) != "x" {
+		t.Errorf("Committed(README) = %q, %v", got, err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "README"), []byte("edited"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := r.Committed(ctx, dir, "README"); string(got) != "x" {
+		t.Errorf("Committed() after an edit = %q, want the committed content", got)
+	}
+	write(t, filepath.Join(dir, "new.mk"))
+	if _, err := r.Committed(ctx, dir, "new.mk"); err == nil {
+		t.Error("Committed() of an untracked file: want an error")
+	}
+}
+
+func TestPathClean(t *testing.T) {
+	r := gitx.NewRunner()
+	ctx := context.Background()
+	dir := newRepo(t)
+	if clean, err := r.PathClean(ctx, dir, "README"); err != nil || !clean {
+		t.Errorf("committed file: PathClean() = %v, %v", clean, err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "README"), []byte("edited"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, "new.mk"))
+	for _, p := range []string{"README", "new.mk"} {
+		if clean, err := r.PathClean(ctx, dir, p); err != nil || clean {
+			t.Errorf("%s: PathClean() = %v, %v; want false", p, clean, err)
+		}
+	}
+	if _, err := r.PathClean(ctx, t.TempDir(), "x"); err == nil {
+		t.Error("PathClean() outside a repository: want an error")
+	}
+	if h, err := r.Head(ctx, dir); err != nil || len(h) < 7 {
+		t.Errorf("Head() = %q, %v", h, err)
+	}
+	if _, err := r.Head(ctx, t.TempDir()); err == nil {
+		t.Error("Head() outside a repository: want an error")
+	}
+}
