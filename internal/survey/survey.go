@@ -11,7 +11,9 @@ import (
 	"github.com/gotofritz/fripouille/internal/discover"
 	"github.com/gotofritz/fripouille/internal/gitx"
 	"github.com/gotofritz/fripouille/internal/ignore"
+	"github.com/gotofritz/fripouille/internal/instance"
 	"github.com/gotofritz/fripouille/internal/report"
+	"github.com/gotofritz/fripouille/internal/stack"
 )
 
 // Options configures a survey.
@@ -38,11 +40,12 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 	if err != nil {
 		return Result{}, fmt.Errorf("survey root %s: %w", opts.Root, err)
 	}
+	ignored := ignore.New(opts.Config.Ignore)
 	found, err := discover.Find(discover.Options{
 		Root:        root,
 		RootSubpath: opts.Config.RootSubpath,
 		MaxDepth:    opts.Config.MaxDepth,
-		Ignore:      ignore.New(opts.Config.Ignore),
+		Ignore:      ignored,
 	})
 	if err != nil {
 		return Result{}, err
@@ -62,7 +65,10 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 	}
 
 	gitOK := opts.Git.Available()
-	if !gitOK {
+	lister := fileLister{maxDepth: opts.Config.MaxDepth, ignore: ignored}
+	if gitOK {
+		lister.git = opts.Git
+	} else {
 		res.Warnings = append(res.Warnings, "git not found on PATH: git facts are left empty")
 	}
 	for _, p := range found.Projects {
@@ -70,14 +76,24 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 			return Result{}, err
 		}
 		entry := report.Project{Path: p.Path}
+		rel, _ := filepath.Rel(root, p.Path)
+		rel = filepath.ToSlash(rel)
 		switch {
 		case !p.HasGit:
-			rel, _ := filepath.Rel(root, p.Path)
-			res.Warnings = append(res.Warnings, fmt.Sprintf("%s has no .git: surveyed without git facts", filepath.ToSlash(rel)))
+			res.Warnings = append(res.Warnings, fmt.Sprintf("%s has no .git: surveyed without git facts", rel))
 		case gitOK:
 			f := opts.Git.Facts(ctx, p.Path)
 			entry.GitHub, entry.Branch, entry.Head = f.GitHub, f.Branch, f.Head
 		}
+		files, warnings := lister.files(ctx, p, rel)
+		res.Warnings = append(res.Warnings, warnings...)
+		inst, warnings := instance.Load(p.Path)
+		for _, w := range warnings {
+			res.Warnings = append(res.Warnings, p.Name+": "+w)
+		}
+		comps, warnings := components(stack.Find(files, stack.Options{MaxDepth: opts.Config.MaxDepth}), inst, p.Name)
+		res.Warnings = append(res.Warnings, warnings...)
+		entry.Components = comps
 		res.Report.ByProject[p.Name] = entry
 	}
 	return res, nil

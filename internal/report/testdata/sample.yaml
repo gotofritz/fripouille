@@ -9,10 +9,33 @@ by_project:
     github: ""
     branch: ""
     head: ""
+    components: {}
     strands: {}
   fripouille:
     path: /home/me/work/fripouille/main
     github: gotofritz/fripouille
     branch: main
     head: a939817
+    components:
+      .:
+        exists: true
+        languages:
+          - go
+        tools:
+          - make
+        function: cli
+        function_detected: cli
+        function_declared: ""
+        evidence:
+          - Makefile
+          - cmd/frip/main.go
+          - go.mod
+      server:
+        exists: false
+        languages: []
+        tools: []
+        function: rest-server
+        function_detected: unknown
+        function_declared: rest-server
+        evidence: []
     strands: {}

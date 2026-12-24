@@ -29,11 +29,26 @@ type Skipped struct {
 
 // Project is one project's entry. Empty git facts render as "".
 type Project struct {
-	Path    string             `yaml:"path" json:"path"`
-	GitHub  string             `yaml:"github" json:"github"`
-	Branch  string             `yaml:"branch" json:"branch"`
-	Head    string             `yaml:"head" json:"head"`
-	Strands map[string]*Strand `yaml:"strands" json:"strands"`
+	Path   string `yaml:"path" json:"path"`
+	GitHub string `yaml:"github" json:"github"`
+	Branch string `yaml:"branch" json:"branch"`
+	Head   string `yaml:"head" json:"head"`
+	// Components are keyed by folder relative to the project, "." for the
+	// root.
+	Components map[string]Component `yaml:"components" json:"components"`
+	Strands    map[string]*Strand   `yaml:"strands" json:"strands"`
+}
+
+// Component is a folder of a project with its own manifest, or one the
+// project's .fripouille.yml declares (then Exists may be false).
+type Component struct {
+	Exists           bool     `yaml:"exists" json:"exists"`
+	Languages        []string `yaml:"languages" json:"languages"`
+	Tools            []string `yaml:"tools" json:"tools"`
+	Function         string   `yaml:"function" json:"function"`
+	FunctionDetected string   `yaml:"function_detected" json:"function_detected"`
+	FunctionDeclared string   `yaml:"function_declared" json:"function_declared"`
+	Evidence         []string `yaml:"evidence" json:"evidence"`
 }
 
 // Strand is one strand's data for a project. Strand changes fill it in.
@@ -86,8 +101,23 @@ func normalise(rep Report) Report {
 		if p.Strands == nil {
 			p.Strands = map[string]*Strand{}
 		}
+		comps := make(map[string]Component, len(p.Components))
+		for path, c := range p.Components {
+			c.Languages = orEmpty(c.Languages)
+			c.Tools = orEmpty(c.Tools)
+			c.Evidence = orEmpty(c.Evidence)
+			comps[path] = c
+		}
+		p.Components = comps
 		projects[name] = p
 	}
 	rep.ByProject = projects
 	return rep
+}
+
+func orEmpty(list []string) []string {
+	if list == nil {
+		return []string{}
+	}
+	return list
 }
