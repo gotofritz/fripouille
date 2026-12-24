@@ -58,20 +58,20 @@ func TestLoad_defaults(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Load() error = %v", err)
 			}
-			if len(cfg.Ignore) != 0 || cfg.RootSubpath != "" || cfg.MaxDepth != 2 {
-				t.Errorf("Load() = %+v, want defaults (no ignore, no subpath, depth 2)", cfg)
+			if cfg.RootSubpath != "" || cfg.MaxDepth != 2 {
+				t.Errorf("Load() = %+v, want defaults (no subpath, depth 2)", cfg)
 			}
 		})
 	}
 }
 
 func TestLoad_allSettings(t *testing.T) {
-	path := writeFile(t, "ignore: [archive/]\nroot_subpath: main\nmax_depth: 3\n")
+	path := writeFile(t, "root_subpath: main\nmax_depth: 3\n")
 	cfg, err := config.Load(path)
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
-	if got := cfg; len(got.Ignore) != 1 || got.Ignore[0] != "archive/" || got.RootSubpath != "main" || got.MaxDepth != 3 {
+	if got := cfg; got.RootSubpath != "main" || got.MaxDepth != 3 {
 		t.Errorf("Load() = %+v", got)
 	}
 }
@@ -93,6 +93,7 @@ func TestLoad_errors(t *testing.T) {
 		wantIn []string
 	}{
 		{name: "settings under survey", path: writeFile(t, "survey:\n  max_depth: 3\n"), wantIn: []string{"survey"}},
+		{name: "old ignore setting", path: writeFile(t, "ignore: [archive/]\n"), wantIn: []string{"frip.yml", "ignore", "hub.yml", "ignored"}},
 		{name: "unknown key", path: writeFile(t, "max_deph: 3\n"), wantIn: []string{"max_deph"}},
 		{name: "negative depth", path: writeFile(t, "max_depth: -1\n"), wantIn: []string{"max_depth"}},
 		{name: "wrong type", path: writeFile(t, "max_depth: lots\n"), wantIn: []string{"max_depth"}},

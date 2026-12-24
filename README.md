@@ -45,9 +45,25 @@ listed on stderr and nothing under the root is written. `--create` creates
 the file in every new project, `--ignore` ignores them all.
 
 Known and created projects are recorded in the **hub**,
-`~/.config/fripouille/hub.yml`, next to the config. Only frip writes it; it
-also holds the ignored list. A recorded repository whose folder is gone is
-reported, not removed.
+`~/.config/fripouille/hub.yml`, next to the config. A recorded repository
+whose folder is gone is reported, not removed.
+
+The hub also holds the one **ignore list**, `ignored`. Answering "ignore"
+adds the repository's path, and you can edit the list by hand, for example
+deleting an entry to undo an "ignore". Entries are absolute or `~/` paths
+and may use gitignore-style wildcards. A matching folder is left out with
+everything under it, whichever `--root` you use:
+
+```yaml
+# ~/.config/fripouille/hub.yml
+ignored:
+  - ~/work/archive
+  - ~/work/clientA/*/old
+  - /home/me/work/scratch   # added by "ignore"
+```
+
+frip rewrites the hub, sorted, only when it has something to add; comments
+are lost when it does.
 
 A project is a folder holding `.git`, searched for in each folder under the
 root and up to `max_depth` levels below it. Folders with no project are listed
@@ -60,11 +76,12 @@ command will share them. All are optional:
 
 ```yaml
 root: ~/work       # used when --root is not given; ~/ and relative paths work
-ignore:            # gitignore-style patterns, relative to the root
-  - archive/
 root_subpath: main # a folder with this name is a project (worktree layouts)
 max_depth: 2       # levels to search below each folder under the root
 ```
+
+`ignore` is no longer a config setting: frip stops with an error until its
+entries move to the hub's `ignored` list.
 
 With `root_subpath: main`, `~/work/project1/main/` is the project `project1`,
 and sibling worktrees such as `~/work/project1/feature-x/` are left out.

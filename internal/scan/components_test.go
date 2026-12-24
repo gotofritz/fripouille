@@ -115,7 +115,7 @@ func TestRun_componentsWithoutGit(t *testing.T) {
 	write(t, filepath.Join(dir, "lib", "Cargo.toml"), "")
 	write(t, filepath.Join(dir, "web", "package.json"), "{}")
 
-	res := run(t, scan.Options{Root: root, Config: config.Config{MaxDepth: 2, RootSubpath: "main", Ignore: []string{"notes/main/web/"}}})
+	res := run(t, scan.Options{Root: root, Config: config.Config{MaxDepth: 2, RootSubpath: "main"}, Ignored: []string{filepath.Join(dir, "web")}})
 
 	comps := components(t, res, "notes")
 	if _, ok := comps["."]; !ok || len(comps) != 1 {
@@ -133,7 +133,7 @@ func TestRun_hiddenAndIgnoredFoldersWithGit(t *testing.T) {
 	git(t, dir, "add", ".")
 	git(t, dir, "commit", "-q", "-m", "init")
 
-	comps := components(t, run(t, scan.Options{Root: root, Config: config.Config{MaxDepth: 2, Ignore: []string{"web/"}}}), "a")
+	comps := components(t, run(t, scan.Options{Root: root, Config: config.Config{MaxDepth: 2}, Ignored: []string{filepath.Join(dir, "web")}}), "a")
 	if _, ok := comps["."]; !ok || len(comps) != 1 {
 		t.Errorf("components = %v, want only .", comps)
 	}

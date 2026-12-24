@@ -122,7 +122,7 @@ func TestFind_gitSkipReason(t *testing.T) {
 
 func TestFind_ignore(t *testing.T) {
 	root := tree(t, "archive/old/.git", "a/.git")
-	r := find(t, discover.Options{Root: root, MaxDepth: 2, Ignore: ignore.New([]string{"archive/"})})
+	r := find(t, discover.Options{Root: root, MaxDepth: 2, Ignore: ignore.New([]string{filepath.ToSlash(filepath.Join(root, "archive")) + "/"})})
 	if got := names(r); !reflect.DeepEqual(got, []string{"a"}) {
 		t.Errorf("projects = %q, want [a]", got)
 	}
@@ -133,7 +133,7 @@ func TestFind_ignore(t *testing.T) {
 
 func TestFind_ignoreBelowChild(t *testing.T) {
 	root := tree(t, "c/old/.git", "c/new/.git")
-	r := find(t, discover.Options{Root: root, MaxDepth: 2, Ignore: ignore.New([]string{"/c/old"})})
+	r := find(t, discover.Options{Root: root, MaxDepth: 2, Ignore: ignore.New([]string{filepath.ToSlash(filepath.Join(root, "c", "old"))})})
 	if got := names(r); !reflect.DeepEqual(got, []string{"c/new"}) {
 		t.Errorf("projects = %q, want [c/new]", got)
 	}

@@ -393,3 +393,52 @@ func TestDiscover_readOnlyWithoutTerminalOrFlags(t *testing.T) {
 		t.Error("files under the root changed")
 	}
 }
+
+func TestRegister_handEditedIgnoredList(t *testing.T) {
+	e := newEnv(t)
+	for _, n := range []string{"a", "b", "archive"} {
+		cleanRepo(t, filepath.Join(e.root, n))
+	}
+	writeFile(t, filepath.Join(e.root, "a", ".fripouille.yml"), "components: {}\n")
+	hand := filepath.ToSlash(filepath.Join(e.root, "archive"))
+	writeFile(t, e.hubPath, "ignored:\n  - "+hand+"\n  - "+filepath.ToSlash(filepath.Join(e.root, "b"))+"\n")
+
+	stdout, _, err := e.run(t, &scripted{}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(stdout, "  b:") || strings.Contains(stdout, "archive") {
+		t.Errorf("hand-ignored projects reported:\n%s", stdout)
+	}
+	h := e.hub(t)
+	if _, ok := h.Instances["a"]; !ok || !h.IsIgnored(hand) {
+		t.Errorf("hub = %+v, want a registered and the hand entry kept", h)
+	}
+
+	// Undo: drop b from the list by hand.
+	h.Ignored = []string{hand}
+	if err := hub.Save(e.hubPath, h); err != nil {
+		t.Fatal(err)
+	}
+	stdout, _, err = e.run(t, &scripted{}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stdout, "status: new") || !strings.Contains(stdout, "  b:") {
+		t.Errorf("b is not new again after the undo:\n%s", stdout)
+	}
+}
+
+func TestRegister_hubLeftAloneWithoutChanges(t *testing.T) {
+	e := newEnv(t)
+	cleanRepo(t, filepath.Join(e.root, "b"))
+	content := "# my notes\ninstances: {}\nignored: []\n"
+	writeFile(t, e.hubPath, content)
+	if _, _, err := e.run(t, &scripted{}, false); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(e.hubPath)
+	if err != nil || string(data) != content {
+		t.Errorf("hub rewritten without changes: %q, %v", data, err)
+	}
+}

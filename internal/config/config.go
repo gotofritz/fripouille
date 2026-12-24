@@ -23,14 +23,14 @@ const DefaultMaxDepth = 2
 type Config struct {
 	// Root is the root from config, as an absolute path; empty when unset.
 	Root        string
-	Ignore      []string
 	RootSubpath string
 	MaxDepth    int
 }
 
 // rawConfig keeps each value as a node, so a type error can name its key.
 type rawConfig struct {
-	Root        yaml.Node `yaml:"root"`
+	Root yaml.Node `yaml:"root"`
+	// Ignore is no longer a setting; it is kept only to name it in an error.
 	Ignore      yaml.Node `yaml:"ignore"`
 	RootSubpath yaml.Node `yaml:"root_subpath"`
 	MaxDepth    yaml.Node `yaml:"max_depth"`
@@ -65,6 +65,9 @@ func Load(path string) (Config, error) {
 		return Config{}, fmt.Errorf("config %s: %w", path, err)
 	}
 
+	if raw.Ignore.Kind != 0 {
+		return Config{}, fmt.Errorf("config %s: ignore has moved to the ignored list in %s: list absolute or ~/ paths there", path, filepath.Join(filepath.Dir(path), "hub.yml"))
+	}
 	cfg := defaults()
 	fields := []struct {
 		key  string
@@ -72,7 +75,6 @@ func Load(path string) (Config, error) {
 		dst  any
 	}{
 		{"root", raw.Root, &cfg.Root},
-		{"ignore", raw.Ignore, &cfg.Ignore},
 		{"root_subpath", raw.RootSubpath, &cfg.RootSubpath},
 		{"max_depth", raw.MaxDepth, &cfg.MaxDepth},
 	}

@@ -5,7 +5,9 @@ package scan
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/gotofritz/fripouille/internal/config"
@@ -24,7 +26,8 @@ type Options struct {
 	Root   string
 	Config config.Config
 	Git    *gitx.Runner
-	// Ignored lists absolute project paths to leave out of the report.
+	// Ignored is the hub's ignored list: absolute or "~/" paths, with
+	// gitignore-style wildcards. Matching folders are left out.
 	Ignored []string
 	// Now gives the scan time; time.Now when nil.
 	Now func() time.Time
@@ -50,7 +53,10 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 	if err != nil {
 		return Result{}, fmt.Errorf("root %s: %w", opts.Root, err)
 	}
-	ignored := ignore.New(opts.Config.Ignore)
+	ignored, err := ignoredMatcher(opts.Ignored)
+	if err != nil {
+		return Result{}, err
+	}
 	found, err := discover.Find(discover.Options{
 		Root:        root,
 		RootSubpath: opts.Config.RootSubpath,
@@ -81,15 +87,11 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 	} else {
 		res.Warnings = append(res.Warnings, "git not found on PATH: git facts are left empty")
 	}
-	skip := map[string]bool{}
-	for _, p := range opts.Ignored {
-		skip[filepath.Clean(p)] = true
-	}
 	for _, p := range found.Projects {
 		if err := ctx.Err(); err != nil {
 			return Result{}, err
 		}
-		if skip[filepath.Clean(p.Path)] {
+		if ignored.MatchAbs(p.Path, true) {
 			continue
 		}
 		entry := report.Project{Path: p.Path, Status: StatusNew}
@@ -102,7 +104,7 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 			f := opts.Git.Facts(ctx, p.Path)
 			entry.GitHub, entry.Branch, entry.Head = f.GitHub, f.Branch, f.Head
 		}
-		files, warnings := lister.files(ctx, p, rel)
+		files, warnings := lister.files(ctx, p)
 		res.Warnings = append(res.Warnings, warnings...)
 		inst, warnings := instance.Load(p.Path)
 		for _, w := range warnings {
@@ -117,4 +119,25 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 		res.Report.ByProject[p.Name] = entry
 	}
 	return res, nil
+}
+
+// ignoredMatcher turns the hub's ignored entries into a matcher of absolute
+// paths, expanding a leading "~/" to the home folder.
+func ignoredMatcher(entries []string) (*ignore.Matcher, error) {
+	patterns := make([]string, 0, len(entries))
+	for _, e := range entries {
+		if e == "~" || strings.HasPrefix(e, "~/") {
+			home, err := os.UserHomeDir()
+			if err != nil {
+				return nil, fmt.Errorf("ignored entry %s: %w", e, err)
+			}
+			e = filepath.Join(home, strings.TrimPrefix(e, "~"))
+		}
+		p := filepath.ToSlash(e)
+		if !strings.HasPrefix(p, "/") {
+			p = "/" + p // anchor Windows paths ("C:/...") at the start too
+		}
+		patterns = append(patterns, p)
+	}
+	return ignore.New(patterns), nil
 }

@@ -69,6 +69,12 @@ func compile(p string) (rule, bool) {
 	return r, true
 }
 
+// MatchAbs reports whether an absolute path matches patterns written as
+// absolute paths ("/home/me/x", or "C:/Users/me/x" on Windows).
+func (m *Matcher) MatchAbs(abs string, isDir bool) bool {
+	return m.Match(strings.TrimPrefix(strings.ReplaceAll(abs, `\`, "/"), "/"), isDir)
+}
+
 // Match reports whether rel (relative to the root) is ignored. isDir says
 // whether rel is a directory.
 func (m *Matcher) Match(rel string, isDir bool) bool {

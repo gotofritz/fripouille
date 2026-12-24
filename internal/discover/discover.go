@@ -20,7 +20,8 @@ type Options struct {
 	RootSubpath string
 	// MaxDepth is how many levels below each child of Root to search.
 	MaxDepth int
-	// Ignore holds patterns relative to Root. Nil ignores nothing.
+	// Ignore holds patterns written as absolute paths, matched against each
+	// folder's absolute path. Nil ignores nothing.
 	Ignore *ignore.Matcher
 }
 
@@ -118,10 +119,11 @@ func subdirs(opts Options, dir, rel string) []node {
 		if rel != "" {
 			childRel = rel + "/" + e.Name()
 		}
-		if opts.Ignore.Match(childRel, true) {
+		child := filepath.Join(dir, e.Name())
+		if opts.Ignore.MatchAbs(child, true) {
 			continue
 		}
-		out = append(out, node{path: filepath.Join(dir, e.Name()), rel: childRel})
+		out = append(out, node{path: child, rel: childRel})
 	}
 	return out
 }

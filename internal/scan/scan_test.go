@@ -116,14 +116,41 @@ func TestRun_plainAndWorktreeLayouts(t *testing.T) {
 	}
 }
 
-func TestRun_ignoreFromConfig(t *testing.T) {
-	root := t.TempDir()
-	repo(t, filepath.Join(root, "a"), "")
-	repo(t, filepath.Join(root, "archive", "old"), "")
-	res := run(t, scan.Options{Root: root, Config: config.Config{MaxDepth: 2, Ignore: []string{"archive/"}}})
-	if _, ok := res.Report.ByProject["archive/old"]; ok || len(res.Report.ByProject) != 1 {
-		t.Errorf("projects = %v, want only a", res.Report.ByProject)
+func TestRun_ignoredList(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	work := filepath.Join(home, "work")
+	for _, p := range []string{"a", "archive/old", "clientA/p2/old", "clientA/p2/new", "scratch"} {
+		repo(t, filepath.Join(work, filepath.FromSlash(p)), "")
 	}
+	ignored := []string{"~/work/archive", "~/work/clientA/*/old", filepath.Join(work, "scratch")}
+	for _, root := range []string{work, home} {
+		res := run(t, scan.Options{Root: root, Config: config.Config{MaxDepth: 3}, Ignored: ignored})
+		names := strings.Join(sortedKeys(res.Report.ByProject), ",")
+		for _, gone := range []string{"archive", "old", "scratch"} {
+			if strings.Contains(names, gone) {
+				t.Errorf("root %s: projects %s include ignored %s", root, names, gone)
+			}
+		}
+		if !strings.Contains(names, "new") {
+			t.Errorf("root %s: projects %s lack clientA/p2/new", root, names)
+		}
+		for _, s := range res.Report.Skipped {
+			if strings.Contains(s.Path, "archive") || strings.Contains(s.Path, "scratch") {
+				t.Errorf("root %s: ignored folder %s listed as skipped", root, s.Path)
+			}
+		}
+	}
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
 }
 
 func TestRun_relativeRootIsMadeAbsolute(t *testing.T) {

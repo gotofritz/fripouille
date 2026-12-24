@@ -115,7 +115,7 @@ func TestDiscover_warningsGoToStderr(t *testing.T) {
 
 func TestDiscover_defaultConfigIsRead(t *testing.T) {
 	root := surveyTree(t)
-	writeConfig(t, "ignore: [a]\n")
+	writeConfig(t, "root_subpath: a\n")
 	var out bytes.Buffer
 	cmd := cli.New()
 	cmd.SetOut(&out)
@@ -124,8 +124,16 @@ func TestDiscover_defaultConfigIsRead(t *testing.T) {
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("discover error = %v", err)
 	}
-	if strings.Contains(out.String(), "  a:") {
-		t.Errorf("project a was not ignored by the default config:\n%s", out.String())
+	if !strings.Contains(out.String(), "path: "+filepath.Join(root, "a")) || !strings.Contains(out.String(), "skipped") {
+		t.Errorf("root_subpath from the default config was not used:\n%s", out.String())
+	}
+}
+
+func TestDiscover_oldIgnoreSettingFails(t *testing.T) {
+	writeConfig(t, "ignore: [a]\n")
+	_, _, err := runCLI(t, "discover", "--root", surveyTree(t))
+	if err == nil || !strings.Contains(err.Error(), "ignored") {
+		t.Fatalf("error = %v, want one pointing to the hub's ignored list", err)
 	}
 }
 
