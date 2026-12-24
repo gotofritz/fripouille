@@ -8,7 +8,7 @@ skill). Apply after `add-make-strand` is archived.
 - [ ] 1.1 Add `store` to the config (expanded like `root`); verify the Store with home folder scenario
 - [ ] 1.2 Resolve the store folder (config, `XDG_DATA_HOME`, default) and refuse one that is or holds the config folder; verify the three Store location scenarios
 - [ ] 1.3 Add `internal/store`: create (`git init` plus an empty committed hub), refuse a dirty store, write and commit with a fixed author, restore on failure; verify the Every change committed and Hand-edited store scenarios and a failed-commit test
-- [ ] 1.4 Keep the hub in the store and switch `discover` to `Store.Commit`; verify the Hub in the store and Registration committed scenarios and that the discover tests still pass
+- [ ] 1.4 Keep the hub in the store and switch `discover` to `Store.Commit`; verify the First run and Registration committed scenarios and that the discover tests still pass
 - [ ] 1.5 Check for the store before every command except `init`, `version` and `help`; verify the Not initialised and No config, default store scenarios
 
 ## 2. Init
