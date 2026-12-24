@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"os"
 	"os/exec"
@@ -10,7 +11,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gotofritz/fripouille/internal/gitx"
 	"github.com/gotofritz/fripouille/internal/hub"
+	"github.com/gotofritz/fripouille/internal/store"
 )
 
 // gitEnv isolates git from the machine's config and gives commits an author.
@@ -80,14 +83,47 @@ func (s *scripted) AskDirty(project string) (Choice, error) {
 }
 
 type env struct {
-	root, hubPath string
+	root, store, hubPath string
 }
 
+// newEnv gives the test its own config folder and a new store in its own
+// data folder.
 func newEnv(t *testing.T) env {
 	t.Helper()
-	cfg := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", cfg)
-	return env{root: t.TempDir(), hubPath: filepath.Join(cfg, "fripouille", hub.FileName)}
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	data := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", data)
+	dir := filepath.Join(data, "fripouille")
+	if err := store.Open(dir, gitx.NewRunner()).Create(context.Background(), hub.Hub{}); err != nil {
+		t.Fatal(err)
+	}
+	return env{root: t.TempDir(), store: dir, hubPath: filepath.Join(dir, hub.FileName)}
+}
+
+// editHub replaces the store's hub by hand and commits it, as a user would.
+func (e env) editHub(t *testing.T, content string) {
+	t.Helper()
+	writeFile(t, e.hubPath, content)
+	gitIn(t, e.store, "add", "-A")
+	gitIn(t, e.store, "commit", "-q", "--allow-empty", "-m", "hand edit")
+}
+
+func (e env) saveHub(t *testing.T, h hub.Hub) {
+	t.Helper()
+	if err := hub.Save(e.hubPath, h); err != nil {
+		t.Fatal(err)
+	}
+	gitIn(t, e.store, "add", "-A")
+	gitIn(t, e.store, "commit", "-q", "--allow-empty", "-m", "hand edit")
+}
+
+// storeClean fails the test when the store has uncommitted changes.
+func (e env) storeClean(t *testing.T) {
+	t.Helper()
+	out, err := exec.Command("git", "-C", e.store, "status", "--porcelain").Output()
+	if err != nil || len(out) != 0 {
+		t.Errorf("store not clean: %q, %v", out, err)
+	}
 }
 
 func (e env) run(t *testing.T, p Prompter, tty bool, args ...string) (stdout, stderr string, err error) {
@@ -269,7 +305,7 @@ func TestRegister_conflictingFlags(t *testing.T) {
 	if err == nil {
 		t.Fatal("--create --ignore: want an error")
 	}
-	if exists(e.hubPath) {
+	if len(e.hub(t).Instances) != 0 {
 		t.Error("hub written despite the error")
 	}
 }
@@ -277,9 +313,7 @@ func TestRegister_conflictingFlags(t *testing.T) {
 func TestRegister_missingInstance(t *testing.T) {
 	e := newEnv(t)
 	gone := filepath.Join(e.root, "..", "gone-repo")
-	if err := hub.Save(e.hubPath, hub.Hub{Instances: map[string]hub.Instance{"old": {Path: gone}}}); err != nil {
-		t.Fatal(err)
-	}
+	e.saveHub(t, hub.Hub{Instances: map[string]hub.Instance{"old": {Path: gone}}})
 	_, stderr, err := e.run(t, &scripted{}, false)
 	if err != nil {
 		t.Fatal(err)
@@ -401,7 +435,7 @@ func TestRegister_handEditedIgnoredList(t *testing.T) {
 	}
 	writeFile(t, filepath.Join(e.root, "a", ".fripouille.yml"), "components: {}\n")
 	hand := filepath.ToSlash(filepath.Join(e.root, "archive"))
-	writeFile(t, e.hubPath, "ignored:\n  - "+hand+"\n  - "+filepath.ToSlash(filepath.Join(e.root, "b"))+"\n")
+	e.editHub(t, "ignored:\n  - "+hand+"\n  - "+filepath.ToSlash(filepath.Join(e.root, "b"))+"\n")
 
 	stdout, _, err := e.run(t, &scripted{}, false)
 	if err != nil {
@@ -417,9 +451,7 @@ func TestRegister_handEditedIgnoredList(t *testing.T) {
 
 	// Undo: drop b from the list by hand.
 	h.Ignored = []string{hand}
-	if err := hub.Save(e.hubPath, h); err != nil {
-		t.Fatal(err)
-	}
+	e.saveHub(t, h)
 	stdout, _, err = e.run(t, &scripted{}, false)
 	if err != nil {
 		t.Fatal(err)
@@ -433,12 +465,41 @@ func TestRegister_hubLeftAloneWithoutChanges(t *testing.T) {
 	e := newEnv(t)
 	cleanRepo(t, filepath.Join(e.root, "b"))
 	content := "# my notes\ninstances: {}\nignored: []\n"
-	writeFile(t, e.hubPath, content)
+	e.editHub(t, content)
 	if _, _, err := e.run(t, &scripted{}, false); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(e.hubPath)
 	if err != nil || string(data) != content {
 		t.Errorf("hub rewritten without changes: %q, %v", data, err)
+	}
+}
+
+func TestRegister_committedInStore(t *testing.T) {
+	e := newEnv(t)
+	cleanRepo(t, filepath.Join(e.root, "a"))
+	if _, _, err := e.run(t, &scripted{answers: []Choice{Create}}, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := e.hub(t).Instances["a"]; !ok {
+		t.Fatal("a not registered")
+	}
+	e.storeClean(t)
+	out, err := exec.Command("git", "-C", e.store, "log", "-1", "--format=%s", "--", "hub.yml").Output()
+	if err != nil || !strings.Contains(string(out), "a") {
+		t.Errorf("last store commit = %q, %v; want one naming a", out, err)
+	}
+}
+
+func TestRegister_dirtyStoreRefused(t *testing.T) {
+	e := newEnv(t)
+	cleanRepo(t, filepath.Join(e.root, "a"))
+	writeFile(t, e.hubPath, "root: ~/x\n") // hand edit, not committed
+	_, _, err := e.run(t, &scripted{answers: []Choice{Create}}, true)
+	if err == nil || !strings.Contains(err.Error(), e.store) {
+		t.Fatalf("error = %v, want one naming the store", err)
+	}
+	if data, _ := os.ReadFile(e.hubPath); string(data) != "root: ~/x\n" {
+		t.Errorf("hand edit overwritten: %q", data)
 	}
 }

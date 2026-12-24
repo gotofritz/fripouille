@@ -11,30 +11,52 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"go.yaml.in/yaml/v3"
 )
 
-// FileName is the hub's file name, next to the config file.
+// FileName is the hub's file name, at the top of the store.
 const FileName = "hub.yml"
 
 // Hub is the content of hub.yml.
 type Hub struct {
+	// Root is the folder frip looks under, as typed: absolute or "~/".
+	Root string `yaml:"root,omitempty"`
 	// Instances maps a project name to where it lives.
 	Instances map[string]Instance `yaml:"instances"`
 	// Ignored lists absolute paths of repositories discover leaves out.
 	Ignored []string `yaml:"ignored"`
+	// Units maps a unit key to its canonical versions.
+	Units map[string]Unit `yaml:"units,omitempty"`
+}
+
+// Unit is a unit's canonical versions, numbered from 1.
+type Unit struct {
+	Versions map[int]Version `yaml:"versions"`
+}
+
+// Version records where a version came from. Its content is in the store.
+type Version struct {
+	From        string `yaml:"from"`
+	Commit      string `yaml:"commit"`
+	Path        string `yaml:"path"`
+	Fingerprint string `yaml:"fingerprint"`
+}
+
+// Latest is the highest version number, 0 when there is none.
+func (u Unit) Latest() int {
+	n := 0
+	for v := range u.Versions {
+		n = max(n, v)
+	}
+	return n
 }
 
 // Instance is a repository frip knows.
 type Instance struct {
 	Path   string `yaml:"path"`
 	GitHub string `yaml:"github"`
-}
-
-// Path returns the hub's path for a config file path: the same folder.
-func Path(configPath string) string {
-	return filepath.Join(filepath.Dir(configPath), FileName)
 }
 
 // Load reads the hub at path. A missing hub is empty; an invalid one is an
@@ -56,7 +78,30 @@ func Load(path string) (Hub, error) {
 	if h.Instances == nil {
 		h.Instances = map[string]Instance{}
 	}
+	if h.Root != "" && !isHomeRelative(h.Root) && !filepath.IsAbs(filepath.FromSlash(h.Root)) {
+		return Hub{}, fmt.Errorf("hub %s: root %q must be absolute or start with ~/", path, h.Root)
+	}
 	return h, nil
+}
+
+func isHomeRelative(p string) bool {
+	return p == "~" || strings.HasPrefix(p, "~/")
+}
+
+// RootDir returns Root as an absolute path, with "~/" read as the home
+// folder; "" when Root is unset.
+func (h Hub) RootDir() (string, error) {
+	if !isHomeRelative(h.Root) {
+		if h.Root == "" {
+			return "", nil
+		}
+		return filepath.Clean(filepath.FromSlash(h.Root)), nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("hub root %s: %w", h.Root, err)
+	}
+	return filepath.Join(home, filepath.FromSlash(strings.TrimPrefix(h.Root, "~"))), nil
 }
 
 // Ignore adds path to the ignored list, once.

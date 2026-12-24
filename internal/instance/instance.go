@@ -27,10 +27,28 @@ type File struct {
 	// Components maps a component path ("." for the root) to its declared
 	// function. Names are not checked here.
 	Components map[string]string
+	// Synced maps a component path, then a unit key, to what the
+	// repository last received or adopted.
+	Synced map[string]map[string]Synced
 }
 
+// Synced is one unit's entry under synced.
+type Synced struct {
+	Version int    `yaml:"version"`
+	Path    string `yaml:"path"`
+	Mode    string `yaml:"mode,omitempty"`
+}
+
+// Modes say how a unit is kept in a repository.
+const (
+	Managed = "managed"
+	Seeded  = "seeded"
+	Local   = "local"
+)
+
 type rawFile struct {
-	Components map[string]rawComponent `yaml:"components"`
+	Components map[string]rawComponent      `yaml:"components"`
+	Synced     map[string]map[string]Synced `yaml:"synced"`
 }
 
 type rawComponent struct {
@@ -40,7 +58,7 @@ type rawComponent struct {
 // Load reads dir's instance file. Problems never fail: each one becomes a
 // warning, and what could not be read is left out.
 func Load(dir string) (File, []string) {
-	f := File{Components: map[string]string{}}
+	f := File{Components: map[string]string{}, Synced: map[string]map[string]Synced{}}
 	data, err := os.ReadFile(filepath.Join(dir, FileName))
 	if errors.Is(err, fs.ErrNotExist) {
 		return f, nil
@@ -64,7 +82,103 @@ func Load(dir string) (File, []string) {
 		}
 		f.Components[clean] = c.Function
 	}
+	for comp, units := range raw.Synced {
+		clean, ok := cleanPath(comp)
+		if !ok {
+			warnings = append(warnings, fmt.Sprintf("%s: synced: %q is not a folder inside the repository", FileName, comp))
+			continue
+		}
+		for key, u := range units {
+			switch u.Mode {
+			case "":
+				u.Mode = Managed
+			case Managed, Seeded, Local:
+			default:
+				warnings = append(warnings, fmt.Sprintf("%s: synced: %s: mode %q is not managed, seeded or local", FileName, key, u.Mode))
+				continue
+			}
+			if f.Synced[clean] == nil {
+				f.Synced[clean] = map[string]Synced{}
+			}
+			f.Synced[clean][key] = u
+		}
+	}
 	return f, warnings
+}
+
+// SetSynced records s for unit key of component comp in dir's instance
+// file, keeping the rest of the file and its comments. The file must
+// exist. A managed mode is left implicit.
+func SetSynced(dir, comp, key string, s Synced) error {
+	path := filepath.Join(dir, FileName)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return fmt.Errorf("%s: %w", FileName, err)
+	}
+	var doc yaml.Node
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		return fmt.Errorf("%s: %w", FileName, err)
+	}
+	if doc.Kind == 0 {
+		doc = yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{{Kind: yaml.MappingNode}}}
+	}
+	if s.Mode == Managed {
+		s.Mode = ""
+	}
+	var entry yaml.Node
+	if err := entry.Encode(s); err != nil {
+		return fmt.Errorf("%s: %w", FileName, err)
+	}
+	entry.Style = yaml.FlowStyle
+	synced := child(doc.Content[0], "synced")
+	units := child(synced, comp)
+	set(units, key, &entry)
+	var buf bytes.Buffer
+	enc := yaml.NewEncoder(&buf)
+	enc.SetIndent(2)
+	if err := enc.Encode(&doc); err != nil {
+		return fmt.Errorf("%s: %w", FileName, err)
+	}
+	if err := enc.Close(); err != nil {
+		return fmt.Errorf("%s: %w", FileName, err)
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, buf.Bytes(), 0o644); err != nil { //nolint:gosec // a repository file, meant to be readable
+		return fmt.Errorf("%s: %w", FileName, err)
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		_ = os.Remove(tmp) //nolint:errcheck // the rename error is the one to report
+		return fmt.Errorf("%s: %w", FileName, err)
+	}
+	return nil
+}
+
+// child returns the mapping under key in m, adding an empty block one.
+func child(m *yaml.Node, key string) *yaml.Node {
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if m.Content[i].Value == key {
+			v := m.Content[i+1]
+			if v.Kind != yaml.MappingNode {
+				*v = yaml.Node{Kind: yaml.MappingNode}
+			}
+			v.Style = 0
+			return v
+		}
+	}
+	v := &yaml.Node{Kind: yaml.MappingNode}
+	m.Content = append(m.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: key}, v)
+	return v
+}
+
+// set puts value under key in m, replacing an existing one.
+func set(m *yaml.Node, key string, value *yaml.Node) {
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if m.Content[i].Value == key {
+			m.Content[i+1] = value
+			return
+		}
+	}
+	m.Content = append(m.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: key}, value)
 }
 
 // cleanPath turns a declared path into the form components use: slash

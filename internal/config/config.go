@@ -14,6 +14,10 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
+// ErrOldRoot marks a config that still has a root setting. Load still
+// returns the other settings with it, for frip init.
+var ErrOldRoot = errors.New("root has moved to the hub's root")
+
 // DefaultMaxDepth is how many levels below each child of the root discovery
 // searches when the config does not say.
 const DefaultMaxDepth = 2
@@ -21,16 +25,19 @@ const DefaultMaxDepth = 2
 // Config is the validated content of fripouille.yml. Its settings sit at the
 // top level of the file because every command shares them.
 type Config struct {
-	// Root is the root from config, as an absolute path; empty when unset.
-	Root        string
+	// Store is the store folder from config, as an absolute path; empty
+	// when unset.
+	Store       string
 	RootSubpath string
 	MaxDepth    int
 }
 
 // rawConfig keeps each value as a node, so a type error can name its key.
 type rawConfig struct {
-	Root yaml.Node `yaml:"root"`
-	// Ignore is no longer a setting; it is kept only to name it in an error.
+	Store yaml.Node `yaml:"store"`
+	// Root and Ignore are no longer settings; they are kept only to name
+	// them in an error.
+	Root        yaml.Node `yaml:"root"`
 	Ignore      yaml.Node `yaml:"ignore"`
 	RootSubpath yaml.Node `yaml:"root_subpath"`
 	MaxDepth    yaml.Node `yaml:"max_depth"`
@@ -47,8 +54,8 @@ func DefaultPath(getenv func(string) string, home string) string {
 	return filepath.Join(base, "fripouille", "fripouille.yml")
 }
 
-// Load reads the config at path. A missing file gives the defaults. frip
-// only ever reads this file.
+// Load reads the config at path. A missing file gives the defaults. Only
+// frip init ever writes this file.
 func Load(path string) (Config, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -66,7 +73,7 @@ func Load(path string) (Config, error) {
 	}
 
 	if raw.Ignore.Kind != 0 {
-		return Config{}, fmt.Errorf("config %s: ignore has moved to the ignored list in %s: list absolute or ~/ paths there", path, filepath.Join(filepath.Dir(path), "hub.yml"))
+		return Config{}, fmt.Errorf("config %s: ignore has moved to the ignored list in the store's hub.yml: list absolute or ~/ paths there", path)
 	}
 	cfg := defaults()
 	fields := []struct {
@@ -74,7 +81,7 @@ func Load(path string) (Config, error) {
 		node yaml.Node
 		dst  any
 	}{
-		{"root", raw.Root, &cfg.Root},
+		{"store", raw.Store, &cfg.Store},
 		{"root_subpath", raw.RootSubpath, &cfg.RootSubpath},
 		{"max_depth", raw.MaxDepth, &cfg.MaxDepth},
 	}
@@ -89,30 +96,50 @@ func Load(path string) (Config, error) {
 	if err := cfg.validate(); err != nil {
 		return Config{}, fmt.Errorf("config %s: %w", path, err)
 	}
-	root, err := resolveRoot(cfg.Root, filepath.Dir(path))
+	store, err := resolvePath(cfg.Store, filepath.Dir(path))
 	if err != nil {
-		return Config{}, fmt.Errorf("config %s: root: %w", path, err)
+		return Config{}, fmt.Errorf("config %s: store: %w", path, err)
 	}
-	cfg.Root = root
+	cfg.Store = store
+	if raw.Root.Kind != 0 {
+		return cfg, fmt.Errorf("config %s: %w: run frip init to record it there, then delete the root: line", path, ErrOldRoot)
+	}
 	return cfg, nil
 }
 
-// resolveRoot makes a config root absolute: "~/" is the home directory and a
-// relative path is relative to the config file's folder.
-func resolveRoot(root, configDir string) (string, error) {
+// OldRoot returns the root setting of the config at path as typed, or ""
+// when there is none or the file cannot be read. frip init uses it to
+// offer the root that the config used to hold.
+func OldRoot(path string) string {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	var raw struct {
+		Root string `yaml:"root"`
+	}
+	if yaml.Unmarshal(data, &raw) != nil {
+		return ""
+	}
+	return raw.Root
+}
+
+// resolvePath makes a config path absolute: "~/" is the home directory and
+// a relative path is relative to the config file's folder.
+func resolvePath(p, configDir string) (string, error) {
 	switch {
-	case root == "":
+	case p == "":
 		return "", nil
-	case root == "~" || strings.HasPrefix(root, "~/"):
+	case p == "~" || strings.HasPrefix(p, "~/"):
 		home, err := os.UserHomeDir()
 		if err != nil {
 			return "", err
 		}
-		return filepath.Join(home, strings.TrimPrefix(root, "~")), nil
-	case filepath.IsAbs(root):
-		return filepath.Clean(root), nil
+		return filepath.Join(home, strings.TrimPrefix(p, "~")), nil
+	case filepath.IsAbs(p):
+		return filepath.Clean(p), nil
 	default:
-		return filepath.Abs(filepath.Join(configDir, root))
+		return filepath.Abs(filepath.Join(configDir, p))
 	}
 }
 

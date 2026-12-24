@@ -33,21 +33,23 @@ internal/discover/  find project roots under a root
 internal/gitx/      read-only git runner: no shell, timeouts, fsmonitor and pager off
 internal/stack/     components and their languages, tools, function, from a path list
 internal/instance/  read and create a repository's own .fripouille.yml
-internal/hub/       load / save hub.yml, frip's record of known and ignored repositories
+internal/hub/       load / save hub.yml: the root, known and ignored repositories, unit versions
+internal/store/     the git repository frip owns: holds the hub and unit version content
 internal/report/    discover report model, YAML / JSON rendering
 internal/scan/      orchestration: config + discover + git + stack + instance -> report
 internal/strand/    strands (kinds of config frip compares), the make strand and its targets
 internal/fingerprint/ content hash with line endings normalised
 internal/status/    orchestration: scan + strand + fingerprint + git dates -> status report
+internal/adopt/     orchestration: scan + strand + store -> a new unit version
 ```
 
-`scan` and `status` depend on the leaf packages (and `status` on `scan`);
-the leaf packages do not depend on each other. Scan is read-only: it never writes under the root, never runs
+`scan`, `status`, `adopt` and `store` sit above the leaf packages (`status`
+and `adopt` use `scan`); the leaf packages do not depend on each other. Scan is read-only: it never writes under the root, never runs
 anything from a project, and calls git only through `gitx` for read-only
 queries. Writing is a separate step in `cli` (the `discover` command): it
 creates a new repository's `.fripouille.yml` only with the user's consent or
 `--create`, never in a repository with uncommitted changes and never commits
-it, and saves the hub atomically. Without a terminal and without flags,
+it, and commits the hub in the store. Without a terminal and without flags,
 discover writes nothing under the root. `stack` never touches the
 filesystem: `scan` gives it the files
 git lists (`ls-files`, so each repository's ignore rules apply), or a
@@ -63,6 +65,14 @@ targets), and those with parts every component needs implement
 `Requirer`: a new required make target is one row in `requiredTargets`
 plus a test. Components are compared within `<languages>/<function>`
 groups.
+
+The store (`internal/store`) is the only place frip commits, and the only
+code that runs git commands that write: `init`, `add`, `reset` and
+`commit`, inside the store only, after checking it is clean, with hooks
+off and a fixed `frip` author. Every command except `init`, `version` and
+`help` stops until the store exists. A unit is a required item of a strand
+(`make/go/cli/test`); `adopt` writes a version to the store first, then
+the instance's `synced` entry, which it never commits.
 
 Deterministic commands come first. Do not add a model call, an agent or a
 daemon outside an accepted OpenSpec change that is about adding one.

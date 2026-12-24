@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -34,6 +35,7 @@ func TestStatus(t *testing.T) {
 	instanceRepo(t, filepath.Join(e.root, "worker"), "test:\n\tgo test ./...\n")
 	cleanRepo(t, filepath.Join(e.root, "fresh"))
 	before := tree(t, e.root)
+	hubBefore, _ := os.ReadFile(e.hubPath)
 
 	stdout, stderr, err := runStatus(t, e.root, "--root", e.root)
 	if err != nil {
@@ -50,11 +52,12 @@ func TestStatus(t *testing.T) {
 	if !strings.Contains(stderr, "warning: api/.: target test is defined in Makefile and Makefile") {
 		t.Errorf("stderr lacks the duplicate target warning:\n%s", stderr)
 	}
-	if !reflect.DeepEqual(before, tree(t, e.root)) || exists(e.hubPath) {
+	hubAfter, _ := os.ReadFile(e.hubPath)
+	if !reflect.DeepEqual(before, tree(t, e.root)) || !bytes.Equal(hubBefore, hubAfter) {
 		t.Error("status wrote files")
 	}
 
-	writeConfigAt(t, "root: "+e.root+"\n")
+	e.editHub(t, "root: "+filepath.ToSlash(e.root)+"\n")
 	stdout, _, err = runStatus(t, filepath.Join(e.root, "worker", "sub"), "--make", "--format", "json")
 	if err != nil {
 		t.Fatalf("status --make --format json error = %v", err)
@@ -83,7 +86,7 @@ func TestStatus_errors(t *testing.T) {
 			t.Errorf("%s: want an error", name)
 		}
 	}
-	writeConfigAt(t, "ignore: [x]\n")
+	writeConfigAt(t, "root: ~/work\n")
 	if _, _, err := runStatus(t, e.root, "--root", e.root); err == nil {
 		t.Error("old config: want an error")
 	}

@@ -12,7 +12,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gotofritz/fripouille/internal/fingerprint"
 	"github.com/gotofritz/fripouille/internal/gitx"
+	"github.com/gotofritz/fripouille/internal/hub"
 	"github.com/gotofritz/fripouille/internal/status"
 	"github.com/gotofritz/fripouille/internal/strand"
 )
@@ -403,5 +405,51 @@ func sortStrings(s []string) {
 		for j := i; j > 0 && s[j] < s[j-1]; j-- {
 			s[j], s[j-1] = s[j-1], s[j]
 		}
+	}
+}
+
+func TestRun_versionStates(t *testing.T) {
+	root := t.TempDir()
+	mf := "help:\n\t@echo help\n\nlint:\n\tgolangci-lint run\n\ntest:\n\tgo test ./...\n\nqa: lint test\n\ninstall:\n\tgo install .\n\nseed-db:\n\tgo run ./seed\n"
+	dir := filepath.Join(root, "api")
+	goCLI(t, dir, mf)
+	syncedYAML := "components: {}\nsynced:\n  .:\n" +
+		"    make/go/cli/test: { version: 3, path: Makefile }\n" +
+		"    make/go/cli/lint: { version: 4, path: Makefile }\n" +
+		"    make/go/cli/help: { version: 2, path: Makefile }\n"
+	write(t, filepath.Join(dir, ".fripouille.yml"), syncedYAML)
+
+	items := map[string]string{}
+	for _, it := range strand.All()[0].(strand.Itemizer).Items(mf) {
+		items[it.Name] = fingerprint.Of(it.Text)
+	}
+	v := func(fp string) hub.Version { return hub.Version{Fingerprint: fp} }
+	units := map[string]hub.Unit{
+		// test: synced to 3, unchanged since, latest 4 -> behind
+		"make/go/cli/test": {Versions: map[int]hub.Version{3: v(items["test"]), 4: v("sha256:other")}},
+		// lint: synced to 4, changed since -> modified
+		"make/go/cli/lint": {Versions: map[int]hub.Version{4: v("sha256:older")}},
+		// help: synced to the latest, unchanged -> current
+		"make/go/cli/help": {Versions: map[int]hub.Version{1: v("x"), 2: v(items["help"])}},
+		// qa: versions, no synced entry -> unsynced
+		"make/go/cli/qa": {Versions: map[int]hub.Version{1: v("x")}},
+	}
+	res := run(t, status.Options{Root: root, Units: units})
+	targets := res.Report.ByInstance["api"].Strands["make"].Components["."].Targets
+	want := map[string]*status.Version{
+		"test":    {State: "behind", Synced: 3, Latest: 4},
+		"lint":    {State: "modified", Synced: 4, Latest: 4},
+		"help":    {State: "current", Synced: 2, Latest: 2},
+		"qa":      {State: "unsynced", Latest: 1},
+		"install": {State: "untracked"},
+	}
+	for name, w := range want {
+		got := targets[name]
+		if got.Unit != "make/go/cli/"+name || !reflect.DeepEqual(got.Version, w) {
+			t.Errorf("%s: unit %q, version %+v; want %+v", name, got.Unit, got.Version, w)
+		}
+	}
+	if got := targets["seed-db"]; got.Unit != "" || got.Version != nil {
+		t.Errorf("local target seed-db has unit %q, version %+v", got.Unit, got.Version)
 	}
 }

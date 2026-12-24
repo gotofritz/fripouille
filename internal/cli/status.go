@@ -5,9 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/gotofritz/fripouille/internal/config"
 	"github.com/gotofritz/fripouille/internal/gitx"
-	"github.com/gotofritz/fripouille/internal/hub"
 	"github.com/gotofritz/fripouille/internal/report"
 	"github.com/gotofritz/fripouille/internal/status"
 	"github.com/gotofritz/fripouille/internal/strand"
@@ -26,15 +24,11 @@ func newStatusCmd(getwd func() (string, error)) *cobra.Command {
 			if err := report.ValidateFormat(format); err != nil {
 				return err
 			}
-			path, err := configPath()
+			su, err := loadSetup()
 			if err != nil {
 				return err
 			}
-			cfg, err := config.Load(path)
-			if err != nil {
-				return err
-			}
-			h, err := hub.Load(hub.Path(path))
+			h, err := su.store.Hub()
 			if err != nil {
 				return err
 			}
@@ -42,7 +36,10 @@ func newStatusCmd(getwd func() (string, error)) *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("working folder: %w", err)
 			}
-			rootDir := pickRoot(root, cfg.Root)
+			rootDir, err := pickRoot(root, h)
+			if err != nil {
+				return err
+			}
 			if rootDir == "." {
 				rootDir = cwd
 			}
@@ -55,9 +52,10 @@ func newStatusCmd(getwd func() (string, error)) *cobra.Command {
 			res, err := status.Run(cmd.Context(), status.Options{
 				Root:    rootDir,
 				Cwd:     cwd,
-				Config:  cfg,
+				Config:  su.cfg,
 				Git:     gitx.NewRunner(),
 				Ignored: h.Ignored,
+				Units:   h.Units,
 				Strands: strands,
 			})
 			if err != nil {

@@ -97,3 +97,30 @@ func normalise(content string) []string {
 	}
 	return lines
 }
+
+// Group names the components that are compared with each other: their
+// sorted languages joined by "+" ("none" when there are none), then
+// "/", then their function ("unknown" when empty).
+func Group(languages []string, function string) string {
+	langs := append([]string(nil), languages...)
+	sort.Strings(langs)
+	l := strings.Join(langs, "+")
+	if l == "" {
+		l = "none"
+	}
+	if function == "" {
+		function = "unknown" // stack.Unknown; strand does not import stack
+	}
+	return l + "/" + function
+}
+
+// UnitKey returns the unit key of item in a component with languages and
+// function: "<strand>/<group>/<item>". Only required items are units, so
+// it reports false for a local item or a strand without required items.
+func UnitKey(s Strand, languages []string, function, item string) (string, bool) {
+	req, ok := s.(Requirer)
+	if !ok || !contains(req.Required(languages, function), item) {
+		return "", false
+	}
+	return s.Name() + "/" + Group(languages, function) + "/" + item, true
+}

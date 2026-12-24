@@ -3,7 +3,8 @@
 `frip` helps one developer keep the tooling in their repositories in sync.
 
 It is at the very start: today it can discover which projects live under a
-folder and register them, and report how their Makefiles compare. What it will do next is being worked out as OpenSpec changes under
+folder and register them, report how their Makefiles compare, and keep
+numbered canonical versions of shared make targets. What it will do next is being worked out as OpenSpec changes under
 `openspec/`.
 
 ## Install
@@ -21,11 +22,28 @@ If `frip` is not found, add Go's bin directory to your `PATH`:
 export PATH="$PATH:$(go env GOPATH)/bin"
 ```
 
+## Setup
+
+Run `frip init` once per machine. It asks for two folders, suggesting
+defaults (press enter to take them):
+
+- the **store**, a git repository frip owns, `~/.local/share/fripouille`
+  by default. It holds the hub and every canonical version, and frip
+  commits each change it makes there. frip never pushes: add a remote
+  yourself to back it up or share it between machines.
+- the **root**, where your repositories live, the current folder by
+  default. It is recorded in the hub.
+
+Without a terminal, give `--store` and `--root`, or `--yes` to take the
+suggestions. If you already have a store (cloned from another machine),
+point `init` at it and it is used as it is. Every other command stops and
+says to run `frip init` until the store exists.
+
 ## Discover
 
 `frip discover` lists the projects under a folder with their GitHub
 repository, branch, head commit, status and components. The folder is
-`--root`, else `root` from the config, else the current one. Nothing from a
+`--root`, else the hub's `root`, else the current one. Nothing from a
 project is run and no network is used.
 
 ```bash
@@ -44,8 +62,8 @@ Without a terminal (piped, in a script) frip does not ask: new projects are
 listed on stderr and nothing under the root is written. `--create` creates
 the file in every new project, `--ignore` ignores them all.
 
-Known and created projects are recorded in the **hub**,
-`~/.config/fripouille/hub.yml`, next to the config. A recorded repository
+Known and created projects are recorded in the **hub**, `hub.yml` at the
+top of the store, and each change is committed there. A recorded repository
 whose folder is gone is reported, not removed.
 
 The hub also holds the one **ignore list**, `ignored`. Answering "ignore"
@@ -55,7 +73,8 @@ and may use gitignore-style wildcards. A matching folder is left out with
 everything under it, whichever `--root` you use:
 
 ```yaml
-# ~/.config/fripouille/hub.yml
+# ~/.local/share/fripouille/hub.yml
+root: ~/work
 ignored:
   - ~/work/archive
   - ~/work/clientA/*/old
@@ -63,25 +82,26 @@ ignored:
 ```
 
 frip rewrites the hub, sorted, only when it has something to add; comments
-are lost when it does.
+are lost when it does. Commit your hand edits in the store: frip refuses
+to write to a store with uncommitted changes.
 
 A project is a folder holding `.git`, searched for in each folder under the
 root and up to `max_depth` levels below it. Folders with no project are listed
 under `skipped`; warnings go to stderr.
 
 Settings live in `~/.config/fripouille/fripouille.yml` (or
-`$XDG_CONFIG_HOME/fripouille/fripouille.yml`), the only place frip looks.
-frip never writes it. The settings sit at the top level because every
-command will share them. All are optional:
+`$XDG_CONFIG_HOME/fripouille/fripouille.yml`). The file is optional, and
+only `frip init` writes it, when the store is not in its default place.
+The settings sit at the top level because every command shares them:
 
 ```yaml
-root: ~/work       # used when --root is not given; ~/ and relative paths work
-root_subpath: main # a folder with this name is a project (worktree layouts)
-max_depth: 2       # levels to search below each folder under the root
+store: ~/frip-store # the store, when not ~/.local/share/fripouille
+root_subpath: main  # a folder with this name is a project (worktree layouts)
+max_depth: 2        # levels to search below each folder under the root
 ```
 
-`ignore` is no longer a config setting: frip stops with an error until its
-entries move to the hub's `ignored` list.
+`root` and `ignore` are no longer config settings: frip stops with an error
+until they move to the hub (`frip init` records the root there).
 
 With `root_subpath: main`, `~/work/project1/main/` is the project `project1`,
 and sibling worktrees such as `~/work/project1/feature-x/` are left out.
@@ -153,6 +173,30 @@ the same languages and function (for example `go/cli` or
 `typescript/browser-extension`) are compared: each file path and required
 target lists its variants, most shared first, with the components that
 have each one.
+
+Each required target is a **unit**, keyed `<strand>/<languages>/<function>/<target>`
+(`make/go/cli/test`), and shows its unit and a `version` state: `current`,
+`behind` (an older version, unchanged), `modified` (changed since the
+version it has), `unsynced` (the unit has versions but this component has
+none recorded) or `untracked` (no versions yet). Local targets and whole
+Makefiles are never units.
+
+## Adopt
+
+`frip adopt <strand> <item>` makes a repository's committed item the next
+canonical version of its unit:
+
+```sh
+cd ~/work/api && frip adopt make test     # the test target of the component you are in
+frip adopt make test --component ui       # another component
+```
+
+The target's text, as committed (commit your edits first), is saved in the
+store at `units/make/go/cli/test/<N>` and committed there, and the
+repository's `.fripouille.yml` records it under `synced` (left for you to
+commit). Versions are linear: adopt is refused unless the component has the
+latest version, so you update first. A target that already matches the
+latest version is recorded, not added again. Local targets are refused.
 
 Terms used here and in the specs are defined in
 [docs/glossary.md](docs/glossary.md).
