@@ -6,8 +6,13 @@ skill). A task is done when its tests pass with `make test ARGS=<pkg>`.
 ## 1. Rules and component finder (`internal/stack`)
 
 - [ ] 1.1 Add the language, tool and function rule tables (fresh slices, no globals) with the manifest set; verify a table test covers every marker in the `stack` spec
-- [ ] 1.2 Find components to `max_depth` with the skip list, nested project roots, `ignore`, symlinks and Terraform modules folded in; verify tests for the Components, Manifests and Folders outside component search scenarios
+- [ ] 1.2 Find components from a path list to `max_depth`, with directory markers and Terraform modules folded in; verify tests for the Components, Manifests and Terraform module scenarios
 - [ ] 1.3 Fill languages, tools, detected function (first match wins) and evidence per component; verify tests for every Languages, Tools, Detected function and Evidence scenario
+
+## 1b. File lists (`internal/gitx`, `internal/survey`)
+
+- [ ] 1.4 Add a read-only `gitx` query for `ls-files --cached --others --exclude-standard`, dropping nested-repo and gitlink entries; verify tests for a gitignored folder, an untracked file and a nested repository
+- [ ] 1.5 Add the no-git fallback walk with the fixed skip list, and drop hidden folders and `ignore` matches from both lists (fall back to the walk with a warning on git timeout); verify the Files considered and Files considered without git scenarios
 
 ## 2. Instance file (`internal/instance`)
 

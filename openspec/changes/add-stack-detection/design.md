@@ -62,15 +62,44 @@ folder. Manifests are the union of the language markers that define a
 component; `lean-toolchain` and `tsconfig*.json` refine languages but do
 not make a folder a component on their own.
 
-### One walk per project
+### File list from git, with a walk as fallback
 
-`stack.Find(root string, opts Options)` walks with `filepath.WalkDir` to
-`MaxDepth` below the project root, skipping the folders from the spec
-(the `ignore` matcher is passed in, relative to the survey root, as
-discovery does). Each folder's entry names are read once (`os.ReadDir`)
-and checked against all tables. A folder holding `*.tf` whose parent
-chain already has a Terraform component is folded into that component.
-`*.xcodeproj` folders are matched as entries and not descended into.
+`stack` works on a list of slash-separated paths relative to the project
+root and never touches the filesystem itself:
+
+```go
+func Find(files []string, opts Options) []Component  // pure: easy to table-test
+```
+
+`survey` gets that list from git, which already knows the repo's ignore
+rules (`.gitignore`, `.git/info/exclude`, the global excludes file):
+
+```text
+git ls-files -z --cached --others --exclude-standard
+```
+
+This is read-only, lists tracked files plus untracked files that are not
+ignored, never descends into ignored folders (so `node_modules` costs
+nothing), and reports an untracked nested repository as a single
+`lib/` entry, which is dropped. Submodules appear as one gitlink path and
+are dropped the same way. It is a new read-only query in `gitx`, with the
+same flags and timeout as the others.
+
+Without `.git` or without git, `survey` walks the project with
+`filepath.WalkDir` (no symlinks, depth `MaxDepth + 1`, the fixed skip list
+from the spec, nested project roots skipped) and passes the same kind of
+list. Both paths then drop hidden folders and `ignore` matches (relative
+to the survey root, as discovery does) before calling `stack.Find`.
+
+Directory markers (`*.xcodeproj`, `*.xcworkspace`) are recognised from
+any path segment with that suffix, since git lists their contents, not the
+folders. A component is the folder of a marker, kept when its depth is at
+most `MaxDepth`. A `*.tf` folder below an existing Terraform component is
+folded into it.
+
+*Alternative:* a hard-coded skip list everywhere. Simpler, but it misses
+each repo's own ignores (Swift `.build`, a custom `tmp/`) and needs
+maintaining.
 
 ### The instance file
 
@@ -123,8 +152,11 @@ All lists sorted, empty lists render as `[]`, so output stays byte-stable.
   shows both values.
 - [Deep monorepos exceed `max_depth`] → the same setting as discovery;
   the user can raise it. Reusing it avoids a second depth setting.
-- [Walking large trees is slow] → depth limit and skip list; only names
-  are read, never contents.
+- [Walking large trees is slow] → git skips ignored folders; the fallback
+  walk has a depth limit and skip list; only names are read, never
+  contents.
+- [git ls-files timeout on a huge repo] → the usual per-call timeout; on
+  timeout, fall back to the walk and warn.
 
 ## Open Questions
 

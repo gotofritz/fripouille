@@ -30,16 +30,31 @@ The manifests SHALL be `go.mod`, `package.json`, `pyproject.toml`, `setup.py`, `
 - **WHEN** a project has `App/Luthor.xcodeproj` and nothing else in `App`
 - **THEN** `App` is a component
 
-### Requirement: Folders outside component search
-Component search SHALL skip `.git`, hidden folders, symbolic links, nested project roots, folders matched by `ignore`, and dependency or build folders (`node_modules`, `vendor`, `.venv`, `venv`, `.build`, `.terraform`, `dist`, `build`, `target`, `DerivedData`). A folder of `*.tf` files inside a Terraform component SHALL be part of that component, not a component of its own.
+### Requirement: Files considered
+Component search SHALL consider the files git reports for the project: tracked files and untracked files that git does not ignore. Files in nested repositories, hidden folders, and folders matched by `ignore` SHALL NOT be considered. A folder of `*.tf` files inside a Terraform component SHALL be part of that component, not a component of its own.
 
-#### Scenario: Dependency folder
-- **WHEN** a project has `package.json` and `node_modules/left-pad/package.json`
+#### Scenario: Gitignored dependency folder
+- **WHEN** a project's `.gitignore` lists `node_modules/`, and the project has `package.json` and `node_modules/left-pad/package.json`
 - **THEN** its only component is `.`
+
+#### Scenario: Untracked manifest
+- **WHEN** a project has a new, uncommitted, not ignored `tools/pyproject.toml`
+- **THEN** `tools` is a component
+
+#### Scenario: Nested repository
+- **WHEN** a project contains `third_party/lib/.git` and `third_party/lib/go.mod`
+- **THEN** `third_party/lib` is not a component
 
 #### Scenario: Terraform module
 - **WHEN** a project has `infra/main.tf` and `infra/modules/repo/main.tf`
 - **THEN** its only Terraform component is `infra`
+
+### Requirement: Files considered without git
+When a project has no `.git`, or `git` is not available, component search SHALL walk the project's folders instead, without following symbolic links, skipping nested project roots, hidden folders, folders matched by `ignore`, and these dependency or build folders: `node_modules`, `vendor`, `.venv`, `venv`, `.build`, `.terraform`, `dist`, `build`, `target`, `DerivedData`.
+
+#### Scenario: Dependency folder without git
+- **WHEN** a project without `.git` has `package.json` and `node_modules/left-pad/package.json`
+- **THEN** its only component is `.`
 
 ### Requirement: Languages
 Each component SHALL list its languages, in name order, from these markers: `go.mod` (go); `pyproject.toml`, `setup.py` or `requirements*.txt` (python); `tsconfig*.json` (typescript); `package.json` without `tsconfig*.json` (javascript); `Package.swift`, `*.xcodeproj` or `*.xcworkspace` (swift); `Cargo.toml` (rust); `lakefile.lean`, `lakefile.toml` or `lean-toolchain` (lean); `*.tf` (terraform).
