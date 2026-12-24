@@ -25,18 +25,24 @@ cmd/frip/           entry point: turns the CLI's result into an exit code
 internal/cli/       cobra root and commands; thin: parse input, call, render
 internal/config/    locate, load and validate fripouille.yml
 internal/ignore/    gitignore-style pattern matcher
-internal/discover/  find project roots under a survey root
+internal/discover/  find project roots under a root
 internal/gitx/      read-only git runner: no shell, timeouts, fsmonitor and pager off
 internal/stack/     components and their languages, tools, function, from a path list
-internal/instance/  read a repository's own .fripouille.yml
-internal/report/    survey report model, YAML / JSON rendering
-internal/survey/    orchestration: config + discover + git + stack + instance -> report
+internal/instance/  read and create a repository's own .fripouille.yml
+internal/hub/       load / save hub.yml, frip's record of known and ignored repositories
+internal/report/    discover report model, YAML / JSON rendering
+internal/scan/      orchestration: config + discover + git + stack + instance -> report
 ```
 
-`survey` depends on the leaf packages; the leaf packages do not depend on each
-other. Survey is read-only: it never writes under the root, never runs
+`scan` depends on the leaf packages; the leaf packages do not depend on each
+other. Scan is read-only: it never writes under the root, never runs
 anything from a project, and calls git only through `gitx` for read-only
-queries. `stack` never touches the filesystem: `survey` gives it the files
+queries. Writing is a separate step in `cli` (the `discover` command): it
+creates a new repository's `.fripouille.yml` only with the user's consent or
+`--create`, never in a repository with uncommitted changes and never commits
+it, and saves the hub atomically. Without a terminal and without flags,
+discover writes nothing under the root. `stack` never touches the
+filesystem: `scan` gives it the files
 git lists (`ls-files`, so each repository's ignore rules apply), or a
 bounded walk when there is no git. Detection rules are tables in `stack`:
 a new language, tool or function is one row plus a test.
