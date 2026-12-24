@@ -14,6 +14,10 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
+// ErrOldRoot marks a config that still has a root setting. Load still
+// returns the other settings with it, for frip init.
+var ErrOldRoot = errors.New("root has moved to the hub's root")
+
 // DefaultMaxDepth is how many levels below each child of the root discovery
 // searches when the config does not say.
 const DefaultMaxDepth = 2
@@ -71,9 +75,6 @@ func Load(path string) (Config, error) {
 	if raw.Ignore.Kind != 0 {
 		return Config{}, fmt.Errorf("config %s: ignore has moved to the ignored list in the store's hub.yml: list absolute or ~/ paths there", path)
 	}
-	if raw.Root.Kind != 0 {
-		return Config{}, fmt.Errorf("config %s: root has moved to the hub's root: run frip init to record it there, then delete the root: line", path)
-	}
 	cfg := defaults()
 	fields := []struct {
 		key  string
@@ -100,6 +101,9 @@ func Load(path string) (Config, error) {
 		return Config{}, fmt.Errorf("config %s: store: %w", path, err)
 	}
 	cfg.Store = store
+	if raw.Root.Kind != 0 {
+		return cfg, fmt.Errorf("config %s: %w: run frip init to record it there, then delete the root: line", path, ErrOldRoot)
+	}
 	return cfg, nil
 }
 

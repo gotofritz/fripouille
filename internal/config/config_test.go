@@ -1,6 +1,7 @@
 package config_test
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -199,5 +200,15 @@ func TestOldRoot(t *testing.T) {
 	}
 	if got := config.OldRoot(filepath.Join(t.TempDir(), "nope.yml")); got != "" {
 		t.Errorf("missing file: OldRoot() = %q", got)
+	}
+}
+
+func TestLoad_oldRootStillGivesSettings(t *testing.T) {
+	cfg, err := config.Load(writeFile(t, "root: ~/work\nstore: /s\nmax_depth: 4\n"))
+	if !errors.Is(err, config.ErrOldRoot) {
+		t.Fatalf("Load() error = %v, want ErrOldRoot", err)
+	}
+	if cfg.Store != filepath.Clean("/s") || cfg.MaxDepth != 4 {
+		t.Errorf("Load() = %+v, want the other settings read", cfg)
 	}
 }

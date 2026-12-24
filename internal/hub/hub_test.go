@@ -11,12 +11,6 @@ import (
 	"github.com/gotofritz/fripouille/internal/hub"
 )
 
-func TestPath(t *testing.T) {
-	if got, want := hub.Path("/cfg/fripouille/fripouille.yml"), filepath.Join("/cfg/fripouille", "hub.yml"); got != want {
-		t.Errorf("Path() = %q, want %q", got, want)
-	}
-}
-
 func TestLoad_missingIsEmpty(t *testing.T) {
 	h, err := hub.Load(filepath.Join(t.TempDir(), "hub.yml"))
 	if err != nil {

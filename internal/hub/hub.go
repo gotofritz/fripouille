@@ -16,7 +16,7 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// FileName is the hub's file name, next to the config file.
+// FileName is the hub's file name, at the top of the store.
 const FileName = "hub.yml"
 
 // Hub is the content of hub.yml.
@@ -33,11 +33,6 @@ type Hub struct {
 type Instance struct {
 	Path   string `yaml:"path"`
 	GitHub string `yaml:"github"`
-}
-
-// Path returns the hub's path for a config file path: the same folder.
-func Path(configPath string) string {
-	return filepath.Join(filepath.Dir(configPath), FileName)
 }
 
 // Load reads the hub at path. A missing hub is empty; an invalid one is an

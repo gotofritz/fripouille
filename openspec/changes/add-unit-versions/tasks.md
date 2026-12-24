@@ -14,9 +14,9 @@ skill). Apply after `add-make-strand` is archived.
 
 ## 2. Init
 
-- [ ] 2.1 Offer (hub root, else old config root, else current folder) and ask for the store and root on a terminal, or take `--store`, `--root` or `--yes` without one; verify the Init asks and Init without a terminal scenarios with a scripted prompter
-- [ ] 2.2 Create a new store with the root in its hub, use an existing one (setting a new root), refuse a folder in use, and bring in an earlier `hub.yml`; verify the New store, Existing store, Existing store new root, Folder in use and Hub from an earlier version scenarios
-- [ ] 2.3 Write the config only when there is none and the store is moved, printing the lines to change otherwise; verify the Default store no config, Moved store no config and Existing config kept scenarios
+- [x] 2.1 Offer (hub root, else old config root, else current folder) and ask for the store and root on a terminal, or take `--store`, `--root` or `--yes` without one; verify the Init asks and Init without a terminal scenarios with a scripted prompter
+- [x] 2.2 Create a new store with the root in its hub, use an existing one (setting a new root), refuse a folder in use, and bring in an earlier `hub.yml`; verify the New store, Existing store, Existing store new root, Folder in use and Hub from an earlier version scenarios
+- [x] 2.3 Write the config only when there is none and the store is moved, printing the lines to change otherwise; verify the Default store no config, Moved store no config and Existing config kept scenarios
 
 ## 3. Model
 
