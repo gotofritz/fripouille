@@ -44,6 +44,11 @@ const (
 type Result struct {
 	Report   report.Report
 	Warnings []string
+	// Files lists, by project name, the files component search considered:
+	// slash-separated, relative to the project.
+	Files map[string][]string
+	// HasGit says, by project name, whether git facts and dates can be read.
+	HasGit map[string]bool
 }
 
 // Run scans opts.Root. It only reads: nothing under the root is written
@@ -75,7 +80,7 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 		DiscoveredAt: now().UTC().Format(time.RFC3339),
 		Root:         root,
 		ByProject:    map[string]report.Project{},
-	}}
+	}, Files: map[string][]string{}, HasGit: map[string]bool{}}
 	for _, s := range found.Skipped {
 		res.Report.Skipped = append(res.Report.Skipped, report.Skipped{Path: s.Path, Reason: s.Reason})
 	}
@@ -105,6 +110,8 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 			entry.GitHub, entry.Branch, entry.Head = f.GitHub, f.Branch, f.Head
 		}
 		files, warnings := lister.files(ctx, p)
+		res.Files[p.Name] = files
+		res.HasGit[p.Name] = p.HasGit && gitOK
 		res.Warnings = append(res.Warnings, warnings...)
 		inst, warnings := instance.Load(p.Path)
 		for _, w := range warnings {

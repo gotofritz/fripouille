@@ -72,18 +72,23 @@ func Write(w io.Writer, rep Report, format string) error {
 	if err := ValidateFormat(format); err != nil {
 		return err
 	}
-	rep = normalise(rep)
+	return Encode(w, normalise(rep), format)
+}
+
+// Encode renders v to w as indented YAML or JSON. Callers check format
+// with ValidateFormat first; anything but "json" is YAML.
+func Encode(w io.Writer, v any, format string) error {
 	if format == "json" {
 		enc := json.NewEncoder(w)
 		enc.SetIndent("", "  ")
-		if err := enc.Encode(rep); err != nil {
+		if err := enc.Encode(v); err != nil {
 			return fmt.Errorf("write report: %w", err)
 		}
 		return nil
 	}
 	enc := yaml.NewEncoder(w)
 	enc.SetIndent(2)
-	if err := enc.Encode(rep); err != nil {
+	if err := enc.Encode(v); err != nil {
 		return fmt.Errorf("write report: %w", err)
 	}
 	if err := enc.Close(); err != nil {

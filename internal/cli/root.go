@@ -27,6 +27,7 @@ func New() *cobra.Command {
 		prompter: newTerminalPrompter,
 		terminal: func(in io.Reader, errOut io.Writer) bool { return isTerminal(in) && isTerminal(errOut) },
 	}))
+	root.AddCommand(newStatusCmd(os.Getwd))
 	return root
 }
 
