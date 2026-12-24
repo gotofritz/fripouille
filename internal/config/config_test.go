@@ -204,11 +204,12 @@ func TestOldRoot(t *testing.T) {
 }
 
 func TestLoad_oldRootStillGivesSettings(t *testing.T) {
-	cfg, err := config.Load(writeFile(t, "root: ~/work\nstore: /s\nmax_depth: 4\n"))
+	abs := filepath.Join(t.TempDir(), "s")
+	cfg, err := config.Load(writeFile(t, "root: ~/work\nstore: "+filepath.ToSlash(abs)+"\nmax_depth: 4\n"))
 	if !errors.Is(err, config.ErrOldRoot) {
 		t.Fatalf("Load() error = %v, want ErrOldRoot", err)
 	}
-	if cfg.Store != filepath.Clean("/s") || cfg.MaxDepth != 4 {
+	if cfg.Store != abs || cfg.MaxDepth != 4 {
 		t.Errorf("Load() = %+v, want the other settings read", cfg)
 	}
 }
