@@ -130,6 +130,9 @@ components:
   server: { function: rest-server }
 ```
 
+Terms used here and in the specs are defined in
+[docs/glossary.md](docs/glossary.md).
+
 ## Development
 
 [CONTRIBUTING.md](CONTRIBUTING.md) has the one-time setup (git hooks, OpenSpec,

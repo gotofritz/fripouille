@@ -4,8 +4,12 @@
 
 - `README.md` — project overview
 - The Architecture section below
+- `docs/glossary.md` — the project's vocabulary; use these terms, with these
+  meanings, in specs, code and replies
 - `openspec/specs/` — what the app does today; `openspec/changes/` — what is
-  proposed and not built yet; `openspec/changes/archive/` — every built change
+  proposed and not built yet
+- Not by default: `openspec/changes/archive/` holds every built change, with
+  its reasoning. Read it only when asked why something is the way it is
 
 ## Project Rules
 
@@ -84,6 +88,13 @@ or answers to your questions, is not a reason to skip a step.
    change, before it is marked ready, so its scenarios are in
    `openspec/specs/`. A PR with its change still in `openspec/changes/` stays
    a draft
+
+**One change per PR.** All spec changes in one PR roll into a single
+OpenSpec change, describing the final result. When the user changes their
+mind while the PR is open, update that change (and its delta specs, design
+and tasks) instead of adding a second one, even after it has been built.
+If it is already archived in this PR, edit the archived change and the
+main specs together; do not archive intermediate versions
 
 If you are about to write code with no accepted proposal for a change in
 behaviour, stop and go back to step 1 or 2.
