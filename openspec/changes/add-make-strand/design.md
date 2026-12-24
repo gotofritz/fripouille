@@ -64,9 +64,6 @@ github and agents strands will need `.github/` and `.claude/`). Each kept
 file is then assigned to the deepest component whose folder contains it
 (`.` when none) and re-keyed relative to that folder.
 
-*Alternative:* each strand walks the tree itself. That is simpler per
-strand, but costs N walks per instance and duplicates the skip rules.
-
 ### Fingerprint (`internal/fingerprint`)
 
 `sha256` over the file content streamed through a CRLF→LF filter, shown

@@ -24,7 +24,7 @@ archived.
 ## 5. Status (orchestrator and report)
 
 - [ ] 5.1 Select instances (projects with `.fripouille.yml`, or the current one when run inside it); verify the Status scope scenarios
-- [ ] 5.2 Walk each instance once with the skip rules, offer files to selected strands and assign each to its nearest component; verify the dependency-folder, nested-repo and file-in-a-component scenarios
+- [ ] 5.2 Take each instance's file list (git, or the fallback walk), offer files to selected strands and assign each to its nearest component; verify the dependency-folder, nested-repo and file-in-a-component scenarios
 - [ ] 5.3 Fill `by_instance` strand data (files per component, dates, fingerprints, strand `last_commit`, `null` when absent); verify each Strand files by component scenario, including no git
 - [ ] 5.4 Build `by_strand` per strand and component function (variants grouped and ordered, `without`); verify the Like compared with like, Diverging copies and Instances without the strand scenarios
 - [ ] 5.5 Add YAML and JSON golden files and a read-only snapshot test (tree and hub unchanged); verify a secret inside a Makefile never appears in stdout or stderr
