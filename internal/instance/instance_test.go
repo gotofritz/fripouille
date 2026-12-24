@@ -86,3 +86,29 @@ func TestLoad_unreadable(t *testing.T) {
 		t.Errorf("Load() = %+v, %v", f, warnings)
 	}
 }
+
+func TestWrite_roundTrip(t *testing.T) {
+	dir := t.TempDir()
+	if err := instance.Write(dir, map[string]string{"ui": "spa", "tools": "unknown"}); err != nil {
+		t.Fatalf("Write() error = %v", err)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, instance.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(string(data), "# ") {
+		t.Errorf("file has no explanatory comment:\n%s", data)
+	}
+	f, warnings := instance.Load(dir)
+	want := map[string]string{"ui": "spa", "tools": "unknown"}
+	if len(warnings) != 0 || !reflect.DeepEqual(f.Components, want) {
+		t.Errorf("Load() after Write() = %+v, %v", f, warnings)
+	}
+}
+
+func TestWrite_refusesToOverwrite(t *testing.T) {
+	dir := project(t, "components: {}\n")
+	if err := instance.Write(dir, nil); err == nil {
+		t.Error("Write() over an existing file: want an error")
+	}
+}

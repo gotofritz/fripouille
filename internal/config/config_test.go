@@ -54,7 +54,7 @@ func TestLoad_defaults(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cfg, err := config.Load(tt.path, false)
+			cfg, err := config.Load(tt.path)
 			if err != nil {
 				t.Fatalf("Load() error = %v", err)
 			}
@@ -67,7 +67,7 @@ func TestLoad_defaults(t *testing.T) {
 
 func TestLoad_allSettings(t *testing.T) {
 	path := writeFile(t, "ignore: [archive/]\nroot_subpath: main\nmax_depth: 3\n")
-	cfg, err := config.Load(path, true)
+	cfg, err := config.Load(path)
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
@@ -77,7 +77,7 @@ func TestLoad_allSettings(t *testing.T) {
 }
 
 func TestLoad_zeroDepthIsKept(t *testing.T) {
-	cfg, err := config.Load(writeFile(t, "max_depth: 0\n"), true)
+	cfg, err := config.Load(writeFile(t, "max_depth: 0\n"))
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
@@ -87,25 +87,22 @@ func TestLoad_zeroDepthIsKept(t *testing.T) {
 }
 
 func TestLoad_errors(t *testing.T) {
-	missing := filepath.Join(t.TempDir(), "missing.yml")
 	tests := []struct {
-		name     string
-		path     string
-		explicit bool
-		wantIn   []string
+		name   string
+		path   string
+		wantIn []string
 	}{
-		{name: "explicit file missing", path: missing, explicit: true, wantIn: []string{missing}},
-		{name: "settings under survey", path: writeFile(t, "survey:\n  max_depth: 3\n"), explicit: true, wantIn: []string{"survey"}},
-		{name: "unknown key", path: writeFile(t, "max_deph: 3\n"), explicit: true, wantIn: []string{"max_deph"}},
-		{name: "negative depth", path: writeFile(t, "max_depth: -1\n"), explicit: true, wantIn: []string{"max_depth"}},
-		{name: "wrong type", path: writeFile(t, "max_depth: lots\n"), explicit: true, wantIn: []string{"max_depth"}},
-		{name: "invalid yaml", path: writeFile(t, "root: [\n"), explicit: false, wantIn: []string{"frip.yml"}},
-		{name: "subpath with a slash", path: writeFile(t, "root_subpath: a/main\n"), explicit: true, wantIn: []string{"root_subpath"}},
-		{name: "subpath dot-dot", path: writeFile(t, "root_subpath: ..\n"), explicit: true, wantIn: []string{"root_subpath"}},
+		{name: "settings under survey", path: writeFile(t, "survey:\n  max_depth: 3\n"), wantIn: []string{"survey"}},
+		{name: "unknown key", path: writeFile(t, "max_deph: 3\n"), wantIn: []string{"max_deph"}},
+		{name: "negative depth", path: writeFile(t, "max_depth: -1\n"), wantIn: []string{"max_depth"}},
+		{name: "wrong type", path: writeFile(t, "max_depth: lots\n"), wantIn: []string{"max_depth"}},
+		{name: "invalid yaml", path: writeFile(t, "root: [\n"), wantIn: []string{"frip.yml"}},
+		{name: "subpath with a slash", path: writeFile(t, "root_subpath: a/main\n"), wantIn: []string{"root_subpath"}},
+		{name: "subpath dot-dot", path: writeFile(t, "root_subpath: ..\n"), wantIn: []string{"root_subpath"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := config.Load(tt.path, tt.explicit)
+			_, err := config.Load(tt.path)
 			if err == nil {
 				t.Fatal("Load() error = nil, want an error")
 			}
@@ -120,7 +117,7 @@ func TestLoad_errors(t *testing.T) {
 
 func TestLoad_unreadablePathIsAnErrorEvenWhenImplicit(t *testing.T) {
 	dir := t.TempDir() // a directory, not a file
-	if _, err := config.Load(dir, false); err == nil {
+	if _, err := config.Load(dir); err == nil {
 		t.Fatal("Load() error = nil, want an error for a directory")
 	}
 }
@@ -147,7 +144,7 @@ func TestLoad_root(t *testing.T) {
 			if err := os.WriteFile(path, []byte("root: "+filepath.ToSlash(tt.root)+"\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			cfg, err := config.Load(path, true)
+			cfg, err := config.Load(path)
 			if err != nil {
 				t.Fatalf("Load() error = %v", err)
 			}
@@ -159,7 +156,7 @@ func TestLoad_root(t *testing.T) {
 }
 
 func TestLoad_rootUnsetByDefault(t *testing.T) {
-	cfg, err := config.Load(writeFile(t, "max_depth: 1\n"), true)
+	cfg, err := config.Load(writeFile(t, "max_depth: 1\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +166,7 @@ func TestLoad_rootUnsetByDefault(t *testing.T) {
 }
 
 func TestLoad_rootWrongType(t *testing.T) {
-	_, err := config.Load(writeFile(t, "root: [a, b]\n"), true)
+	_, err := config.Load(writeFile(t, "root: [a, b]\n"))
 	if err == nil || !strings.Contains(err.Error(), "root") {
 		t.Errorf("Load() error = %v, want one naming root", err)
 	}
@@ -179,7 +176,7 @@ func TestLoad_rootHomeUnknown(t *testing.T) {
 	t.Setenv("HOME", "")
 	t.Setenv("USERPROFILE", "")
 	t.Setenv("home", "") // Plan 9
-	_, err := config.Load(writeFile(t, "root: ~/work\n"), true)
+	_, err := config.Load(writeFile(t, "root: ~/work\n"))
 	if err == nil || !strings.Contains(err.Error(), "root") {
 		t.Errorf("Load() error = %v, want one naming root", err)
 	}

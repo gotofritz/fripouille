@@ -201,3 +201,27 @@ func TestFiles_notARepository(t *testing.T) {
 		t.Error("Files() outside a repository: want an error")
 	}
 }
+
+func TestDirty(t *testing.T) {
+	r := gitx.NewRunner()
+	ctx := context.Background()
+	dir := newRepo(t)
+	if dirty, err := r.Dirty(ctx, dir); err != nil || dirty {
+		t.Errorf("clean repo: Dirty() = %v, %v", dirty, err)
+	}
+	write(t, filepath.Join(dir, "new.txt"))
+	if dirty, err := r.Dirty(ctx, dir); err != nil || !dirty {
+		t.Errorf("untracked file: Dirty() = %v, %v", dirty, err)
+	}
+	git(t, dir, "add", "new.txt")
+	git(t, dir, "commit", "-q", "-m", "add")
+	if err := os.WriteFile(filepath.Join(dir, "README"), []byte("changed"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if dirty, err := r.Dirty(ctx, dir); err != nil || !dirty {
+		t.Errorf("modified file: Dirty() = %v, %v", dirty, err)
+	}
+	if _, err := r.Dirty(ctx, t.TempDir()); err == nil {
+		t.Error("Dirty() outside a repository: want an error")
+	}
+}

@@ -1,4 +1,4 @@
-// Package discover finds project roots under a survey root.
+// Package discover finds project roots under a root.
 package discover
 
 import (
@@ -13,7 +13,7 @@ import (
 
 // Options says where and how to look.
 type Options struct {
-	// Root is the survey root, as an absolute path.
+	// Root is the root, as an absolute path.
 	Root string
 	// RootSubpath, when set, makes a folder with this name a project root
 	// instead of a folder holding .git.
@@ -54,10 +54,10 @@ type node struct {
 func Find(opts Options) (Result, error) {
 	info, err := os.Stat(opts.Root)
 	if err != nil {
-		return Result{}, fmt.Errorf("survey root %s: %w", opts.Root, err)
+		return Result{}, fmt.Errorf("root %s: %w", opts.Root, err)
 	}
 	if !info.IsDir() {
-		return Result{}, fmt.Errorf("survey root %s: not a directory", opts.Root)
+		return Result{}, fmt.Errorf("root %s: not a directory", opts.Root)
 	}
 
 	if hasGit(opts.Root) || (opts.RootSubpath != "" && filepath.Base(opts.Root) == opts.RootSubpath) {

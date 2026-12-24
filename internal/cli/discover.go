@@ -9,24 +9,24 @@ import (
 	"github.com/gotofritz/fripouille/internal/config"
 	"github.com/gotofritz/fripouille/internal/gitx"
 	"github.com/gotofritz/fripouille/internal/report"
-	"github.com/gotofritz/fripouille/internal/survey"
+	"github.com/gotofritz/fripouille/internal/scan"
 )
 
-func newSurveyCmd() *cobra.Command {
-	var root, configPath, format string
+func newDiscoverCmd() *cobra.Command {
+	var root, format string
 	cmd := &cobra.Command{
-		Use:   "survey",
+		Use:   "discover",
 		Short: "Report which projects are under a folder, read-only",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := report.ValidateFormat(format); err != nil {
 				return err
 			}
-			cfg, err := loadConfig(configPath)
+			cfg, err := loadConfig()
 			if err != nil {
 				return err
 			}
-			res, err := survey.Run(cmd.Context(), survey.Options{
+			res, err := scan.Run(cmd.Context(), scan.Options{
 				Root:   pickRoot(root, cfg.Root),
 				Config: cfg,
 				Git:    gitx.NewRunner(),
@@ -42,13 +42,12 @@ func newSurveyCmd() *cobra.Command {
 			return report.Write(cmd.OutOrStdout(), res.Report, format)
 		},
 	}
-	cmd.Flags().StringVar(&root, "root", "", "folder to survey (default: root from config, else the current folder)")
-	cmd.Flags().StringVar(&configPath, "config", "", "config file (default $XDG_CONFIG_HOME/fripouille/fripouille.yml)")
+	cmd.Flags().StringVar(&root, "root", "", "folder to look in (default: root from config, else the current folder)")
 	cmd.Flags().StringVar(&format, "format", "yaml", "output format: yaml or json")
 	return cmd
 }
 
-// pickRoot chooses the survey root: --root when given, else the config's
+// pickRoot chooses the root: --root when given, else the config's
 // root, else the current folder.
 func pickRoot(flagRoot, configRoot string) string {
 	switch {
@@ -61,14 +60,11 @@ func pickRoot(flagRoot, configRoot string) string {
 	}
 }
 
-// loadConfig reads the --config file, or the default one when path is empty.
-func loadConfig(path string) (config.Config, error) {
-	if path != "" {
-		return config.Load(path, true)
-	}
+// loadConfig reads the config file from its one location.
+func loadConfig() (config.Config, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return config.Config{}, fmt.Errorf("find config: %w", err)
 	}
-	return config.Load(config.DefaultPath(os.Getenv, home), false)
+	return config.Load(config.DefaultPath(os.Getenv, home))
 }

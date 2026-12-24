@@ -47,13 +47,12 @@ func DefaultPath(getenv func(string) string, home string) string {
 	return filepath.Join(base, "fripouille", "fripouille.yml")
 }
 
-// Load reads the config at path. explicit says the path came from --config:
-// then a missing file is an error, while a missing default file gives the
-// defaults.
-func Load(path string, explicit bool) (Config, error) {
+// Load reads the config at path. A missing file gives the defaults. frip
+// only ever reads this file.
+func Load(path string) (Config, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		if !explicit && errors.Is(err, fs.ErrNotExist) {
+		if errors.Is(err, fs.ErrNotExist) {
 			return defaults(), nil
 		}
 		return Config{}, fmt.Errorf("config %s: %w", path, err)

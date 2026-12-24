@@ -1,4 +1,4 @@
-package survey
+package scan
 
 import (
 	"context"
@@ -36,7 +36,7 @@ type fileLister struct {
 
 // files lists the files component search considers in project p: git's
 // view when the project has git, a bounded walk otherwise. rel is the
-// project's path relative to the survey root, for ignore patterns.
+// project's path relative to the root, for ignore patterns.
 func (l fileLister) files(ctx context.Context, p discover.Project, rel string) ([]string, []string) {
 	var warnings []string
 	var files []string

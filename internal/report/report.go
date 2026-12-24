@@ -1,4 +1,4 @@
-// Package report holds the survey report model and renders it as YAML or
+// Package report holds the discover report model and renders it as YAML or
 // JSON. Map keys are sorted by both encoders, so the output is stable.
 package report
 
@@ -13,12 +13,12 @@ import (
 // formats lists the output formats Write accepts.
 var formats = []string{"yaml", "json"}
 
-// Report is the result of a survey.
+// Report is the result of discover.
 type Report struct {
-	SurveyedAt string             `yaml:"surveyed_at" json:"surveyed_at"`
-	Root       string             `yaml:"root" json:"root"`
-	Skipped    []Skipped          `yaml:"skipped" json:"skipped"`
-	ByProject  map[string]Project `yaml:"by_project" json:"by_project"`
+	DiscoveredAt string             `yaml:"discovered_at" json:"discovered_at"`
+	Root         string             `yaml:"root" json:"root"`
+	Skipped      []Skipped          `yaml:"skipped" json:"skipped"`
+	ByProject    map[string]Project `yaml:"by_project" json:"by_project"`
 }
 
 // Skipped is a folder under the root with no project in it.
@@ -33,6 +33,8 @@ type Project struct {
 	GitHub string `yaml:"github" json:"github"`
 	Branch string `yaml:"branch" json:"branch"`
 	Head   string `yaml:"head" json:"head"`
+	// Status is known, new or created.
+	Status string `yaml:"status" json:"status"`
 	// Components are keyed by folder relative to the project, "." for the
 	// root.
 	Components map[string]Component `yaml:"components" json:"components"`

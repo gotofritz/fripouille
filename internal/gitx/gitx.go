@@ -66,7 +66,7 @@ func (r *Runner) Run(ctx context.Context, dir string, args ...string) (string, e
 	return string(out), nil
 }
 
-// Facts are what survey reports about a project's git state. A fact that
+// Facts are what discover reports about a project's git state. A fact that
 // cannot be found is empty.
 type Facts struct {
 	Branch string
@@ -132,6 +132,16 @@ func (r *Runner) Files(ctx context.Context, dir string) ([]string, error) {
 	}
 	sort.Strings(files)
 	return files, nil
+}
+
+// Dirty reports whether the repository at dir has uncommitted changes:
+// modified or staged files, or untracked files that are not ignored.
+func (r *Runner) Dirty(ctx context.Context, dir string) (bool, error) {
+	out, err := r.Run(ctx, dir, "status", "--porcelain", "--untracked-files=normal")
+	if err != nil {
+		return false, err
+	}
+	return strings.TrimSpace(out) != "", nil
 }
 
 // GitHubRepo returns "owner/repo" for a github.com remote URL in HTTPS,
