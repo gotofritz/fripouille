@@ -31,6 +31,8 @@ archived.
 - [x] 5.4 Build `by_strand` per strand and `<languages>/<function>` group (file and required-target variants grouped and ordered, missing targets, `without`); verify the Like compared with like, Diverging copies, Instances without the strand and Comparison per language and function scenarios
 - [x] 5.5 Add YAML and JSON golden files and a read-only snapshot test (tree and hub unchanged); verify a secret inside a Makefile never appears in stdout or stderr
 
+- [x] 5.6 List each instance's components (languages, function) whether or not a strand has files there; verify the Components without strand files scenario
+
 ## 6. CLI (`internal/cli`)
 
 - [x] 6.1 Add `frip status` with `--root`, `--format` and one bool flag per strand from `strand.All()`; verify tests for `--make`, no flag, and that strand names do not clash with other flags

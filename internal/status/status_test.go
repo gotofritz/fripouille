@@ -196,6 +196,9 @@ func TestRun_strandAbsent(t *testing.T) {
 	if mk, ok := res.Report.ByInstance["docs"].Strands["make"]; !ok || mk != nil {
 		t.Errorf("docs make strand = %v, %v; want present and empty", mk, ok)
 	}
+	if got := res.Report.ByInstance["docs"].Components; len(got) != 0 {
+		t.Errorf("docs components = %v, want none", got)
+	}
 	if got := res.Report.ByStrand["make"].Without; !reflect.DeepEqual(got, []string{"docs"}) {
 		t.Errorf("without = %v, want [docs]", got)
 	}
@@ -210,6 +213,29 @@ func TestRun_includeOfMissingFile(t *testing.T) {
 	}
 	if len(res.Warnings) != 0 {
 		t.Errorf("warnings = %q, want none", res.Warnings)
+	}
+}
+
+func TestRun_componentsWithoutStrandFiles(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "yarkie")
+	write(t, filepath.Join(dir, ".fripouille.yml"), "components: {}\n")
+	write(t, filepath.Join(dir, "tools", "pyproject.toml"), "[project]\n")
+	write(t, filepath.Join(dir, "ui", "package.json"), "{}")
+	write(t, filepath.Join(dir, "ui", "tsconfig.json"), "{}")
+	write(t, filepath.Join(dir, "ui", "vite.config.ts"), "")
+	write(t, filepath.Join(dir, "ui", "index.html"), "")
+	commit(t, dir)
+	in := run(t, status.Options{Root: root}).Report.ByInstance["yarkie"]
+	if mk := in.Strands["make"]; mk != nil {
+		t.Errorf("make strand = %+v, want empty", mk)
+	}
+	want := map[string]status.ComponentInfo{
+		"tools": {Languages: []string{"python"}, Function: "unknown"},
+		"ui":    {Languages: []string{"typescript"}, Function: "spa"},
+	}
+	if !reflect.DeepEqual(in.Components, want) {
+		t.Errorf("components = %+v, want %+v", in.Components, want)
 	}
 }
 

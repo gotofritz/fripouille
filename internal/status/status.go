@@ -57,9 +57,16 @@ type Report struct {
 
 // Instance is one instance's entry. A strand with no files is nil.
 type Instance struct {
-	Path    string                     `yaml:"path" json:"path"`
-	GitHub  string                     `yaml:"github" json:"github"`
-	Strands map[string]*InstanceStrand `yaml:"strands" json:"strands"`
+	Path       string                     `yaml:"path" json:"path"`
+	GitHub     string                     `yaml:"github" json:"github"`
+	Components map[string]ComponentInfo   `yaml:"components" json:"components"`
+	Strands    map[string]*InstanceStrand `yaml:"strands" json:"strands"`
+}
+
+// ComponentInfo is what groups a component: its languages and function.
+type ComponentInfo struct {
+	Languages []string `yaml:"languages" json:"languages"`
+	Function  string   `yaml:"function" json:"function"`
 }
 
 // InstanceStrand is one strand's files in an instance, by component.
@@ -165,7 +172,7 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 	b := builder{ctx: ctx, git: opts.Git, groups: map[string]map[string]*groupAcc{}}
 	for _, name := range instances(sc, opts.Cwd) {
 		p := sc.Report.ByProject[name]
-		entry := Instance{Path: p.Path, GitHub: p.GitHub, Strands: map[string]*InstanceStrand{}}
+		entry := Instance{Path: p.Path, GitHub: p.GitHub, Components: componentInfo(p.Components), Strands: map[string]*InstanceStrand{}}
 		for _, s := range strands {
 			entry.Strands[s.Name()] = b.instanceStrand(name, p, sc.Files[name], sc.HasGit[name], s)
 		}
@@ -176,6 +183,20 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 	}
 	res.Warnings = append(res.Warnings, b.warnings...)
 	return res, nil
+}
+
+func componentInfo(comps map[string]report.Component) map[string]ComponentInfo {
+	out := make(map[string]ComponentInfo, len(comps))
+	for path, c := range comps {
+		langs := append([]string{}, c.Languages...)
+		sort.Strings(langs)
+		fn := c.Function
+		if fn == "" {
+			fn = stack.Unknown
+		}
+		out[path] = ComponentInfo{Languages: langs, Function: fn}
+	}
+	return out
 }
 
 func names(strands []strand.Strand) []string {

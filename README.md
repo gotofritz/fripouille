@@ -133,8 +133,9 @@ components:
 ## Status
 
 `frip status` looks at the instances under the root (repositories with a
-`.fripouille.yml`, or only the current one when run inside it) and reports,
-for each strand, the files of each component with their last commit date
+`.fripouille.yml`, or only the current one when run inside it) and reports
+each instance's components (languages and function) and, for each strand,
+the files of each component with their last commit date
 and a fingerprint of their content. It never shows file content and never
 writes anything.
 

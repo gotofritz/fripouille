@@ -37,6 +37,13 @@ Strand flags SHALL limit the report to the strands named. With no strand flag, f
 - **WHEN** the user runs `frip status --make` and frip has the strands `make` and `terraform`
 - **THEN** the report's `strands` is `[make]` and no `terraform` data appears in it
 
+### Requirement: Instance components
+For each instance, the report SHALL list its components, keyed by path relative to the instance (`.` for the root), each with its sorted `languages` and its `function` (the declared function when there is one, as `frip discover` reports it), whether or not any strand has files in it.
+
+#### Scenario: Components without strand files
+- **WHEN** instance `yarkie` has components `tools` (python) and `ui` (typescript spa) and no Makefile
+- **THEN** under `yarkie`, `components` lists `tools` and `ui` with their languages and functions, and its `make` strand is empty
+
 ### Requirement: Strand files by component
 For each instance and reported strand, the report SHALL list the strand's files grouped by component: each file belongs to the nearest component folder above it, or to `.` when there is none, and is keyed by its path relative to that component. Each file SHALL have the date of the last commit that changed it and a content fingerprint. A strand with no files SHALL be reported as empty.
 
@@ -105,7 +112,7 @@ The report and all messages SHALL identify files only by path, last commit date 
 - **THEN** `abc123` does not appear in the report or on standard error
 
 ### Requirement: Status output format
-`frip status` SHALL write the report to standard output as YAML by default or JSON with `--format json`, with `root`, `status_at`, `strands`, `by_instance` and `by_strand`, and the same inputs SHALL give byte-identical reports apart from `status_at`.
+`frip status` SHALL write the report to standard output as YAML by default or JSON with `--format json`, with `root`, `status_at`, `strands`, `by_instance` (each instance's `path`, `github`, `components` and `strands`) and `by_strand`, and the same inputs SHALL give byte-identical reports apart from `status_at`.
 
 #### Scenario: Stable status
 - **WHEN** the user runs `frip status` twice on an unchanged tree

@@ -225,6 +225,8 @@ by_instance:
   nutrisho:
     path: /home/me/work/nutrisho
     github: gotofritz/nutrisho
+    components:
+      extension: { languages: [typescript], function: browser-extension }
     strands:
       make:
         last_commit: 2026-11-28
@@ -252,7 +254,9 @@ by_strand:
           qa: [nutrisho/extension]
 ```
 
-A component's function is its effective function (declared wins).
+A component's function is its effective function (declared wins). Each
+instance lists all its components, so one without strand files is still
+visible.
 Files under `.` when the root is not a component group under
 `none/unknown`.
 Groups sit under `groups`, so a group key can never clash with

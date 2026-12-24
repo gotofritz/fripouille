@@ -8,6 +8,14 @@
     "api": {
       "path": "/home/me/work/api",
       "github": "",
+      "components": {
+        ".": {
+          "languages": [
+            "go"
+          ],
+          "function": "cli"
+        }
+      },
       "strands": {
         "make": {
           "last_commit": "2026-11-28",
@@ -59,6 +67,14 @@
     "worker": {
       "path": "/home/me/work/worker",
       "github": "",
+      "components": {
+        ".": {
+          "languages": [
+            "go"
+          ],
+          "function": "cli"
+        }
+      },
       "strands": {
         "make": {
           "last_commit": "2026-11-28",
