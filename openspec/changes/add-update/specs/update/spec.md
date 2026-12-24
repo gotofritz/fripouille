@@ -56,6 +56,13 @@ Each update SHALL merge from the instance's synced version (base) to the latest 
 - **WHEN** every managed unit of instance `a` is at the latest version
 - **THEN** no branch is created for `a`
 
+### Requirement: Uncommitted changes
+`frip update` SHALL merge from the file at the instance's head commit, not the working file, and SHALL leave uncommitted changes in the instance as they are. For each file it updates whose working copy differs from the head commit, the plan SHALL say that the uncommitted changes are not included.
+
+#### Scenario: Edit in progress
+- **WHEN** instance `a` has an uncommitted edit in `mk/go.mk` and a newer version of `make/cli/mk/go.mk` exists
+- **THEN** the new branch's `mk/go.mk` is the merge from the committed file, `a`'s working `mk/go.mk` still has the edit, and the plan names `mk/go.mk` as having uncommitted changes not included
+
 ### Requirement: Review before writing
 On a terminal, `frip update` SHALL show each instance's planned changes as a diff and ask before creating its branch. Without a terminal, it SHALL only print the plan unless `--yes` is given.
 
