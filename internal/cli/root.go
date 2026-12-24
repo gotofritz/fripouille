@@ -3,6 +3,7 @@ package cli
 
 import (
 	"context"
+	"io"
 	"os"
 	"os/signal"
 	"syscall"
@@ -22,7 +23,10 @@ func New() *cobra.Command {
 		},
 	}
 	root.AddCommand(newVersionCmd())
-	root.AddCommand(newDiscoverCmd())
+	root.AddCommand(newDiscoverCmd(discoverDeps{
+		prompter: newTerminalPrompter,
+		terminal: func(in io.Reader, errOut io.Writer) bool { return isTerminal(in) && isTerminal(errOut) },
+	}))
 	return root
 }
 
