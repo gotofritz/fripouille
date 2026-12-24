@@ -68,7 +68,7 @@ that the user writes by hand.
 2. Nothing is numbered automatically: the first version of a unit is an
    explicit `adopt`.
 3. Modes are recorded now, but only `managed` changes behaviour, in
-   `add-update`.
+   `add-update`. `seeded` and `local` behaviour is issue #17.
 4. One file per version (`units/<key>/<N>`), rather than one file per unit
    with versions found through git history. Reading a version is then a
    plain file read. Git still keeps the history, gives a backup, and lets

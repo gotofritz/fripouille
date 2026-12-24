@@ -24,7 +24,7 @@ components and fingerprints. See `proposal.md` for why.
 - Applying versions to other repositories (`add-update`).
 - Pushing or pulling the store (the user adds a remote by hand if they
   want one).
-- Templates, conditional units, seeded/local behaviour.
+- Templates, conditional units, seeded/local behaviour (issue #17).
 
 ## Decisions
 
@@ -168,8 +168,8 @@ synced < latest -> `behind`; else `current`.
 
 - [Function changes reshuffle unit keys] (a component re-declared from
   `unknown` to `cli`) → the old key's versions remain; status shows the
-  file as `untracked` under the new key. A later `frip doctor` can offer
-  to move versions. Documented, not automated.
+  file as `untracked` under the new key. Moving them is issue #18, likely
+  part of `frip doctor` (issue #14). Documented, not automated.
 - [Two machines, two stores] → this is out of scope: one user, one
   machine. Because the store is a git repository, the user can add a
   remote and push or pull it by hand, and conflicts then show up as git
