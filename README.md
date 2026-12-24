@@ -53,6 +53,50 @@ max_depth: 2       # levels to search below each folder under the root
 With `root_subpath: main`, `~/work/project1/main/` is the project `project1`,
 and sibling worktrees such as `~/work/project1/feature-x/` are left out.
 
+### Components
+
+Each project is split into **components**: folders holding a manifest
+(`go.mod`, `package.json`, `pyproject.toml`, `Package.swift`, `Cargo.toml`, a
+Lean lakefile, an Xcode project, Terraform files), the project root included.
+For each one the report gives its languages, tools (package managers, make,
+docker), function and the files that gave them away:
+
+```yaml
+by_project:
+  yarkie:
+    components:
+      tools:
+        exists: true
+        languages: [python]
+        tools: [uv]
+        function: cli               # declared in .fripouille.yml
+        function_detected: unknown
+        function_declared: cli
+        evidence: [tools/pyproject.toml, tools/uv.lock]
+      ui:
+        exists: true
+        languages: [typescript]
+        tools: [pnpm]
+        function: spa               # vite.config.ts
+        function_detected: spa
+        function_declared: ""
+        evidence: [ui/package.json, ui/pnpm-lock.yaml, ui/tsconfig.json, ui/vite.config.ts]
+```
+
+Detection uses file names only, and only the files git reports (so
+`.gitignore` applies). Functions are `cli`, `rest-server`, `spa`,
+`browser-extension`, `app`, `library`, `github-settings` or `unknown`. A
+repository can declare them in its own `.fripouille.yml`; a declaration wins
+over detection (except `unknown`, which means "not decided"), and a declared
+component that does not exist yet is reported with `exists: false`:
+
+```yaml
+# .fripouille.yml, at the repository root
+components:
+  tools:  { function: cli }
+  server: { function: rest-server }
+```
+
 ## Development
 
 [CONTRIBUTING.md](CONTRIBUTING.md) has the one-time setup (git hooks, OpenSpec,

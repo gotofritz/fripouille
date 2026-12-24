@@ -1,0 +1,155 @@
+package survey
+
+import (
+	"context"
+	"fmt"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"github.com/gotofritz/fripouille/internal/discover"
+	"github.com/gotofritz/fripouille/internal/gitx"
+	"github.com/gotofritz/fripouille/internal/ignore"
+	"github.com/gotofritz/fripouille/internal/instance"
+	"github.com/gotofritz/fripouille/internal/report"
+	"github.com/gotofritz/fripouille/internal/stack"
+)
+
+// skippedFolders are dependency and build folders the fallback walk never
+// enters. With git, each repository's ignore rules decide instead.
+func skippedFolders() map[string]bool {
+	return map[string]bool{
+		"node_modules": true, "vendor": true, ".venv": true, "venv": true, ".build": true,
+		".terraform": true, "dist": true, "build": true, "target": true, "DerivedData": true,
+	}
+}
+
+// fileLister says where component search gets a project's files from.
+type fileLister struct {
+	git      *gitx.Runner // nil when git is not available
+	maxDepth int
+	ignore   *ignore.Matcher
+}
+
+// files lists the files component search considers in project p: git's
+// view when the project has git, a bounded walk otherwise. rel is the
+// project's path relative to the survey root, for ignore patterns.
+func (l fileLister) files(ctx context.Context, p discover.Project, rel string) ([]string, []string) {
+	var warnings []string
+	var files []string
+	listed := false
+	if p.HasGit && l.git != nil {
+		var err error
+		if files, err = l.git.Files(ctx, p.Path); err == nil {
+			listed = true
+		} else {
+			warnings = append(warnings, fmt.Sprintf("%s: git could not list files (%v): walking the folder instead", p.Name, err))
+		}
+	}
+	if !listed {
+		walked, err := walkFiles(p.Path, l.maxDepth+3)
+		if err != nil {
+			warnings = append(warnings, fmt.Sprintf("%s: %v", p.Name, err))
+		}
+		files = walked
+	}
+	return keep(files, rel, l.ignore), warnings
+}
+
+// keep drops files in hidden folders and files the ignore patterns match.
+func keep(files []string, rel string, m *ignore.Matcher) []string {
+	out := []string{}
+	for _, f := range files {
+		if inHiddenFolder(f) || m.Match(path.Join(rel, f), false) {
+			continue
+		}
+		out = append(out, f)
+	}
+	return out
+}
+
+func inHiddenFolder(file string) bool {
+	segs := strings.Split(file, "/")
+	for _, seg := range segs[:len(segs)-1] {
+		if strings.HasPrefix(seg, ".") {
+			return true
+		}
+	}
+	return false
+}
+
+// walkFiles lists regular files under dir down to maxDepth levels, without
+// following symbolic links and skipping hidden, dependency and build folders
+// and nested repositories.
+func walkFiles(dir string, maxDepth int) ([]string, error) {
+	skip := skippedFolders()
+	var files []string
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, relErr := filepath.Rel(dir, p)
+		if relErr != nil {
+			return relErr
+		}
+		rel = filepath.ToSlash(rel)
+		if d.IsDir() {
+			if rel == "." {
+				return nil
+			}
+			if strings.HasPrefix(d.Name(), ".") || skip[d.Name()] || strings.Count(rel, "/")+1 >= maxDepth || hasGitDir(p) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if d.Type().IsRegular() {
+			files = append(files, rel)
+		}
+		return nil
+	})
+	sort.Strings(files)
+	return files, err
+}
+
+func hasGitDir(dir string) bool {
+	_, err := os.Lstat(filepath.Join(dir, ".git"))
+	return err == nil
+}
+
+// components merges detected components with the project's declarations.
+func components(found []stack.Component, inst instance.File, name string) (map[string]report.Component, []string) {
+	var warnings []string
+	out := map[string]report.Component{}
+	for _, c := range found {
+		out[c.Path] = report.Component{
+			Exists: true, Languages: c.Languages, Tools: c.Tools,
+			Function: c.Function, FunctionDetected: c.Function, Evidence: c.Evidence,
+		}
+	}
+	paths := make([]string, 0, len(inst.Components))
+	for p := range inst.Components {
+		paths = append(paths, p)
+	}
+	sort.Strings(paths)
+	for _, p := range paths {
+		fn := inst.Components[p]
+		if !stack.IsFunction(fn) {
+			warnings = append(warnings, fmt.Sprintf("%s: %s: component %s: unknown function %q (known: %s)",
+				name, instance.FileName, p, fn, strings.Join(stack.Functions(), ", ")))
+			continue
+		}
+		if fn == stack.Unknown {
+			continue
+		}
+		c, ok := out[p]
+		if !ok {
+			c = report.Component{FunctionDetected: stack.Unknown}
+		}
+		c.Function, c.FunctionDeclared = fn, fn
+		out[p] = c
+	}
+	return out, warnings
+}
