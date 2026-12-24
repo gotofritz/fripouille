@@ -61,7 +61,7 @@ For each instance and reported strand, the report SHALL list the strand's files 
 - **THEN** `Makefile` is listed with its fingerprint and an empty `last_commit`
 
 ### Requirement: Files outside strand scope
-Strand files SHALL be taken from the same file list as component search: the files git reports (tracked, plus untracked and not ignored), or the fallback walk when there is no git. Files in nested repositories, hidden folders other than those a strand names, and folders matched by `ignore` SHALL NOT be listed.
+Strand files SHALL be taken from the same file list as component search: the files git reports (tracked, plus untracked and not ignored), or the fallback walk when there is no git. Files in nested repositories, hidden folders other than those a strand names, and folders matched by the hub's `ignored` list SHALL NOT be listed.
 
 #### Scenario: Gitignored dependency folder
 - **WHEN** an instance's `.gitignore` lists `node_modules/` and it contains `node_modules/pkg/Makefile`
@@ -83,15 +83,15 @@ A file's fingerprint SHALL depend only on its content, with CRLF and LF line end
 - **THEN** they have the same fingerprint
 
 ### Requirement: Report by strand
-The report SHALL have a `by_strand` section with, for each reported strand and each component function, every file path (relative to its component) grouped into variants by fingerprint, each variant listing its `instance/component` names and its latest commit date, plus the instances without the strand.
+The report SHALL have a `by_strand` section with, for each reported strand and each group of components with the same languages and function (`<languages>/<function>`), every file path (relative to its component) grouped into variants by fingerprint, each variant listing its `instance/component` names and its latest commit date, plus the instances without the strand.
 
 #### Scenario: Like compared with like
 - **WHEN** `wxt.mk` is identical in anklipper's `.` and nutrisho's `extension` (both browser-extension) but different in `yarkie/ui` (spa)
-- **THEN** under `by_strand.make.browser-extension`, path `wxt.mk` has one variant listing `anklipper/.` and `nutrisho/extension`, and `yarkie/ui` appears only under `by_strand.make.spa`
+- **THEN** under `by_strand.make` group `typescript/browser-extension`, path `wxt.mk` has one variant listing `anklipper/.` and `nutrisho/extension`, and `yarkie/ui` appears only under group `typescript/spa`
 
 #### Scenario: Diverging copies
-- **WHEN** root `Makefile` is identical in cli instances `api` and `worker` but different in cli instance `web`
-- **THEN** under `by_strand.make.cli`, path `Makefile` has two variants: one with `api/.` and `worker/.`, one with `web/.`
+- **WHEN** root `Makefile` is identical in go cli instances `api` and `worker` but different in go cli instance `web`
+- **THEN** under `by_strand.make` group `go/cli`, path `Makefile` has two variants: one with `api/.` and `worker/.`, one with `web/.`
 
 #### Scenario: Instances without the strand
 - **WHEN** only `api` of instances `api` and `docs` has a Makefile

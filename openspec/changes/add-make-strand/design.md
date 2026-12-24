@@ -17,12 +17,15 @@ behaviour. `AGENTS.md` rules apply: no global mutable state, no `init()`,
 - One pass over each project's file tree, whatever the number of strands.
 - Adding a strand later means one package plus one line in a registry,
   and nothing else changes.
-- Strands never open files, so a strand can't read something it shouldn't
-  by accident.
+- Strands never open files themselves: the orchestrator reads a strand's
+  own files and hands it their content, so a strand can't read something
+  it shouldn't by accident.
 
 **Non-Goals:**
 
-- Parsing contents (Makefile targets come in a later change).
+- Checking or enforcing an include layout for Makefiles.
+- Understanding make semantics: variables, includes and conditionals are
+  not evaluated.
 - Numbering variants from git history.
 
 ## Decisions
@@ -36,6 +39,12 @@ type Strand interface {
     Name() string                 // "make"; also the CLI flag name
     Includes(rel string) bool     // slash-separated path relative to the project root
 }
+
+// Optional, for strands whose files are made of independent parts.
+type Itemizer interface {
+    Items(rel string, content []byte) ([]Item, []string /*warnings*/)
+}
+type Item struct{ Name string; Text []byte }
 
 // Optional, for strands that report more than files (terraform: directories).
 type DirReporter interface {
@@ -63,6 +72,41 @@ decide. Hidden folders are dropped unless a strand asks for them (the
 github and agents strands will need `.github/` and `.claude/`). Each kept
 file is then assigned to the deepest component whose folder contains it
 (`.` when none) and re-keyed relative to that folder.
+
+### Make targets
+
+The parser works line by line, with no make semantics:
+
+```text
+comment block   consecutive lines starting with "#", directly above a rule
+rule line       ^([^\t#.%][^:=]*?)\s*:(?![=:]?=)   one or more names before ":"
+recipe          following lines starting with a tab, or "\" continuations
+```
+
+`a b: deps` gives targets `a` and `b`, sharing the block. Lines inside
+`define ... endef` and conditional directives (`ifeq`, `ifdef`, ...) are
+kept as part of the surrounding block's text but never start a rule.
+Variable assignments (`:=`, `::=`, `?=`, `+=`, `=`) are not rules.
+
+A target's fingerprint covers its block text with line endings and
+trailing whitespace normalised. The rule line is included, so a changed
+prerequisite list is a different variant.
+
+The required-targets table is a function returning rows, like the stack
+tables:
+
+```go
+type Required struct {
+    Target    string
+    Languages []string // nil = any
+    Functions []string // nil = any
+}
+```
+
+A row matches a component when its languages list is nil or shares a
+language with the component, and its functions list is nil or holds the
+component's effective function. Adding a required target is one row plus
+a test.
 
 ### Fingerprint (`internal/fingerprint`)
 
@@ -103,23 +147,31 @@ by_instance:
       make:
         last_commit: 2026-11-28
         components:
-          .:
-            Makefile: { last_commit: 2026-11-28, fingerprint: "sha256:3f9a0c1e7b22d410" }
           extension:
-            wxt.mk: { last_commit: 2026-10-02, fingerprint: "sha256:77de..." }
+            files:
+              Makefile: { last_commit: 2026-10-02, fingerprint: "sha256:77de..." }
+            targets:
+              help: { file: Makefile, kind: required, fingerprint: "sha256:1a2b..." }
+              test: { file: Makefile, kind: required, fingerprint: "sha256:9c0d..." }
+              zip:  { file: Makefile, kind: local,    fingerprint: "sha256:5e6f..." }
+            missing: [lint, qa]
 by_strand:
   make:
     without: [docs]
-    browser-extension:
-      wxt.mk:
-        - { fingerprint: "sha256:77de...", last_commit: 2026-10-02, in: [anklipper/., nutrisho/extension] }
-    unknown:
-      Makefile:
-        - { fingerprint: "sha256:3f9a...", last_commit: 2026-11-28, in: [nutrisho/.] }
+    typescript/browser-extension:
+      files:
+        Makefile:
+          - { fingerprint: "sha256:77de...", last_commit: 2026-10-02, in: [nutrisho/extension] }
+      targets:
+        test:
+          - { fingerprint: "sha256:9c0d...", in: [anklipper/., nutrisho/extension] }
+      missing:
+        qa: [nutrisho/extension]
 ```
 
 A component's function is its effective function (declared wins).
-Files under `.` when the root is not a component group under `unknown`.
+Files under `.` when the root is not a component group under
+`none/unknown`.
 Variants of a path are ordered by latest commit date (newest first), then
 by fingerprint; `in` lists are sorted. An absent strand is `null` under
 `strands`.
@@ -127,7 +179,9 @@ by fingerprint; `in` lists are sorted. An absent strand is `null` under
 ### Testing
 
 - `internal/strand/make`: table test over paths, covering every spec
-  scenario.
+  scenario; parser table tests (single and multiple names, recipes,
+  comments, `##` help, `.PHONY`, pattern rules, assignments, `define`
+  blocks, conditionals, CRLF); required-targets matching.
 - `internal/strand`: `All()` is sorted, and changing a returned slice
   does not affect the next call.
 - `internal/fingerprint`: identical, different and CRLF-only inputs.
@@ -146,5 +200,9 @@ by fingerprint; `in` lists are sorted. An absent strand is `null` under
   to empty dates.
 - [Truncated fingerprints could in theory collide] → 64 bits is plenty
   here, and the full digest is kept.
+- [A hand-rolled Makefile parser misreads unusual files] → it only
+  needs rule names and block boundaries; anything it cannot place stays
+  in the surrounding block, so the worst case is a noisier variant, and
+  frip never writes Makefiles in this change.
 - [Flags generated from strand names could clash with existing flags]
   → strand names are checked against the command's other flags in a test.
