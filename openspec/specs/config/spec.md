@@ -3,7 +3,7 @@
 ## Purpose
 
 Defines where frip finds its optional user config file, how a missing or
-invalid file is handled, and the settings the survey command reads from it.
+invalid file is handled, and the settings the discover command reads from it.
 
 ## Requirements
 
@@ -19,25 +19,14 @@ frip SHALL read its config from `$XDG_CONFIG_HOME/fripouille/fripouille.yml`, or
 - **THEN** frip uses the settings from that file
 
 ### Requirement: Missing default config is not an error
-When no `--config` is given and the default file does not exist, frip SHALL run with default settings and SHALL NOT report an error.
+When the config file does not exist, frip SHALL run with default settings and SHALL NOT report an error.
 
 #### Scenario: No config file anywhere
-- **WHEN** the user runs `frip survey` and the default config file does not exist
-- **THEN** the survey runs with default settings and exits with status 0
-
-### Requirement: Explicit config file
-When `--config FILE` is given, frip SHALL read settings from FILE only, and SHALL fail with a non-zero exit status and a message naming FILE when it cannot be read.
-
-#### Scenario: Explicit file is used
-- **WHEN** the user runs `frip survey --config ./frip.yml` and the file exists
-- **THEN** frip uses the settings from `./frip.yml` and ignores the default file
-
-#### Scenario: Explicit file is missing
-- **WHEN** the user runs `frip survey --config ./missing.yml` and the file does not exist
-- **THEN** frip exits with a non-zero status and the error message names `./missing.yml`
+- **WHEN** the user runs `frip discover` and the config file does not exist
+- **THEN** discovery runs with default settings and exits with status 0
 
 ### Requirement: Invalid config is rejected
-frip SHALL fail with a non-zero exit status, before surveying anything, when the config file is not valid YAML, has an unknown key, or has a value of the wrong type or range. The error SHALL name the file and the offending key.
+frip SHALL fail with a non-zero exit status, before discovering anything, when the config file is not valid YAML, has an unknown key, or has a value of the wrong type or range. The error SHALL name the file and the offending key.
 
 #### Scenario: Unknown key
 - **WHEN** the config contains `max_deph: 3`
@@ -48,7 +37,7 @@ frip SHALL fail with a non-zero exit status, before surveying anything, when the
 - **THEN** frip exits with a non-zero status and the error names `max_depth`
 
 ### Requirement: Shared settings
-The config SHALL accept, at the top level so that every command can use them, an optional `root` folder, an optional `ignore` list of gitignore-style patterns, an optional `root_subpath` folder name, and an optional `max_depth` integer of 0 or more that defaults to 2.
+The config SHALL accept, at the top level so that every command can use them, an optional `root` folder, an optional `ignore` list of gitignore-style patterns, an optional `root_subpath` folder name, and an optional `max_depth` integer of 0 or more that defaults to 2. frip SHALL only read this file, never write it.
 
 #### Scenario: Defaults
 - **WHEN** the config file is absent or empty
@@ -56,7 +45,11 @@ The config SHALL accept, at the top level so that every command can use them, an
 
 #### Scenario: All settings given
 - **WHEN** the config contains `{ root: /home/me/work, ignore: [archive/], root_subpath: main, max_depth: 3 }`
-- **THEN** the survey uses those four values
+- **THEN** discovery uses those four values
+
+#### Scenario: Ignoring a repository leaves the config alone
+- **WHEN** the user tells `frip discover` to ignore a new repository
+- **THEN** the config file is unchanged
 
 ### Requirement: Config root path forms
 A `root` starting with `~/` SHALL be read relative to the user's home directory, and a relative `root` SHALL be read relative to the folder holding the config file.

@@ -116,7 +116,7 @@ A project MAY have a `.fripouille.yml` at its root with a `components` map from 
 - **THEN** component `server` is reported with function `rest-server` and `exists: false`
 
 ### Requirement: Invalid instance file
-An unreadable or invalid `.fripouille.yml`, an unknown key in it, or an unknown function name SHALL produce a warning on standard error naming the project and the problem. The survey SHALL continue, using detection only for that project, or for that component when only its function name is unknown.
+An unreadable or invalid `.fripouille.yml`, an unknown key in it, or an unknown function name SHALL produce a warning on standard error naming the project and the problem. Discovery SHALL continue, using detection only for that project, or for that component when only its function name is unknown.
 
 #### Scenario: Unknown function name
 - **WHEN** `.fripouille.yml` declares `ui: { function: webapp }`
@@ -124,4 +124,4 @@ An unreadable or invalid `.fripouille.yml`, an unknown key in it, or an unknown 
 
 #### Scenario: Broken YAML
 - **WHEN** a project's `.fripouille.yml` is not valid YAML
-- **THEN** a warning names the project's `.fripouille.yml`, its components come from detection only, and the other projects are surveyed as usual
+- **THEN** a warning names the project's `.fripouille.yml`, its components come from detection only, and the other projects are discovered as usual
