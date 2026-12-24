@@ -11,6 +11,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -78,4 +79,44 @@ func cleanPath(p string) (string, bool) {
 		return "", false
 	}
 	return clean, true
+}
+
+// Write creates dir's instance file declaring each component's function,
+// with "unknown" where none was detected. It refuses to replace an
+// existing file.
+func Write(dir string, components map[string]string) error {
+	paths := make([]string, 0, len(components))
+	for p := range components {
+		paths = append(paths, p)
+	}
+	sort.Strings(paths)
+	var b strings.Builder
+	b.WriteString("# Created by frip discover. Declare or correct component functions here.\n")
+	b.WriteString("# \"unknown\" means not decided yet: detection still applies.\n")
+	if len(paths) == 0 {
+		b.WriteString("components: {}\n")
+	} else {
+		b.WriteString("components:\n")
+	}
+	for _, p := range paths {
+		fn := components[p]
+		if fn == "" {
+			fn = "unknown"
+		}
+		key, _ := yaml.Marshal(p)  //nolint:errcheck // a string always marshals
+		val, _ := yaml.Marshal(fn) //nolint:errcheck // a string always marshals
+		fmt.Fprintf(&b, "  %s: { function: %s }\n", strings.TrimSpace(string(key)), strings.TrimSpace(string(val)))
+	}
+	f, err := os.OpenFile(filepath.Join(dir, FileName), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644) //nolint:gosec // a repository file, meant to be readable
+	if err != nil {
+		return fmt.Errorf("%s: %w", FileName, err)
+	}
+	if _, err := f.WriteString(b.String()); err != nil {
+		_ = f.Close() //nolint:errcheck // the write error is the one to report
+		return fmt.Errorf("%s: %w", FileName, err)
+	}
+	if err := f.Close(); err != nil {
+		return fmt.Errorf("%s: %w", FileName, err)
+	}
+	return nil
 }

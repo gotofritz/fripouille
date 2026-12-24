@@ -1,5 +1,5 @@
 {
-  "surveyed_at": "2026-12-23T10:00:00Z",
+  "discovered_at": "2026-12-23T10:00:00Z",
   "root": "/home/me/work",
   "skipped": [
     {
@@ -13,6 +13,7 @@
       "github": "",
       "branch": "",
       "head": "",
+      "status": "new",
       "components": {},
       "strands": {}
     },
@@ -21,6 +22,7 @@
       "github": "gotofritz/fripouille",
       "branch": "main",
       "head": "a939817",
+      "status": "known",
       "components": {
         ".": {
           "exists": true,

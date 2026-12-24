@@ -1,11 +1,10 @@
-package survey
+package scan
 
 import (
 	"context"
 	"fmt"
 	"io/fs"
 	"os"
-	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -35,9 +34,8 @@ type fileLister struct {
 }
 
 // files lists the files component search considers in project p: git's
-// view when the project has git, a bounded walk otherwise. rel is the
-// project's path relative to the survey root, for ignore patterns.
-func (l fileLister) files(ctx context.Context, p discover.Project, rel string) ([]string, []string) {
+// view when the project has git, a bounded walk otherwise.
+func (l fileLister) files(ctx context.Context, p discover.Project) ([]string, []string) {
 	var warnings []string
 	var files []string
 	listed := false
@@ -56,14 +54,15 @@ func (l fileLister) files(ctx context.Context, p discover.Project, rel string) (
 		}
 		files = walked
 	}
-	return keep(files, rel, l.ignore), warnings
+	return keep(files, p.Path, l.ignore), warnings
 }
 
-// keep drops files in hidden folders and files the ignore patterns match.
-func keep(files []string, rel string, m *ignore.Matcher) []string {
+// keep drops files in hidden folders and files the ignored list matches.
+// dir is the project's absolute path.
+func keep(files []string, dir string, m *ignore.Matcher) []string {
 	out := []string{}
 	for _, f := range files {
-		if inHiddenFolder(f) || m.Match(path.Join(rel, f), false) {
+		if inHiddenFolder(f) || m.MatchAbs(filepath.Join(dir, filepath.FromSlash(f)), false) {
 			continue
 		}
 		out = append(out, f)

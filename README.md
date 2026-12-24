@@ -2,8 +2,8 @@
 
 `frip` helps one developer keep the tooling in their repositories in sync.
 
-It is at the very start: today it can survey which projects live under a
-folder. What it will do next is being worked out as OpenSpec changes under
+It is at the very start: today it can discover which projects live under a
+folder and register them. What it will do next is being worked out as OpenSpec changes under
 `openspec/`.
 
 ## Install
@@ -21,34 +21,67 @@ If `frip` is not found, add Go's bin directory to your `PATH`:
 export PATH="$PATH:$(go env GOPATH)/bin"
 ```
 
-## Survey
+## Discover
 
-`frip survey` lists the projects under a folder with their GitHub repository,
-branch and head commit. The folder is `--root`, else `root` from the
-config, else the current one. It only reads: nothing
-is written, nothing from a project is run, and no network is used.
+`frip discover` lists the projects under a folder with their GitHub
+repository, branch, head commit, status and components. The folder is
+`--root`, else `root` from the config, else the current one. Nothing from a
+project is run and no network is used.
 
 ```bash
-frip survey --root ~/work            # YAML on stdout
-frip survey --root ~/work --format json
+frip discover --root ~/work            # YAML on stdout
+frip discover --root ~/work --format json
 ```
+
+A project with a `.fripouille.yml` is `known`; one without is `new`. On a
+terminal, frip asks for each new project whether to **create** its
+`.fripouille.yml` (from the detected components), **ignore** it from now on,
+or **skip** it. It never creates the file in a repository with uncommitted
+changes (it offers retry or skip instead), and never commits it: the run ends
+with the list of repositories whose new file needs your review and commit.
+
+Without a terminal (piped, in a script) frip does not ask: new projects are
+listed on stderr and nothing under the root is written. `--create` creates
+the file in every new project, `--ignore` ignores them all.
+
+Known and created projects are recorded in the **hub**,
+`~/.config/fripouille/hub.yml`, next to the config. A recorded repository
+whose folder is gone is reported, not removed.
+
+The hub also holds the one **ignore list**, `ignored`. Answering "ignore"
+adds the repository's path, and you can edit the list by hand, for example
+deleting an entry to undo an "ignore". Entries are absolute or `~/` paths
+and may use gitignore-style wildcards. A matching folder is left out with
+everything under it, whichever `--root` you use:
+
+```yaml
+# ~/.config/fripouille/hub.yml
+ignored:
+  - ~/work/archive
+  - ~/work/clientA/*/old
+  - /home/me/work/scratch   # added by "ignore"
+```
+
+frip rewrites the hub, sorted, only when it has something to add; comments
+are lost when it does.
 
 A project is a folder holding `.git`, searched for in each folder under the
 root and up to `max_depth` levels below it. Folders with no project are listed
 under `skipped`; warnings go to stderr.
 
 Settings live in `~/.config/fripouille/fripouille.yml` (or
-`$XDG_CONFIG_HOME/fripouille/fripouille.yml`); `--config FILE` uses another
-file instead. The settings sit at the top level because every command will
-share them. All are optional:
+`$XDG_CONFIG_HOME/fripouille/fripouille.yml`), the only place frip looks.
+frip never writes it. The settings sit at the top level because every
+command will share them. All are optional:
 
 ```yaml
 root: ~/work       # used when --root is not given; ~/ and relative paths work
-ignore:            # gitignore-style patterns, relative to the root
-  - archive/
 root_subpath: main # a folder with this name is a project (worktree layouts)
 max_depth: 2       # levels to search below each folder under the root
 ```
+
+`ignore` is no longer a config setting: frip stops with an error until its
+entries move to the hub's `ignored` list.
 
 With `root_subpath: main`, `~/work/project1/main/` is the project `project1`,
 and sibling worktrees such as `~/work/project1/feature-x/` are left out.
@@ -96,6 +129,9 @@ components:
   tools:  { function: cli }
   server: { function: rest-server }
 ```
+
+Terms used here and in the specs are defined in
+[docs/glossary.md](docs/glossary.md).
 
 ## Development
 

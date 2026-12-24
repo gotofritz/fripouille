@@ -31,7 +31,7 @@ The manifests SHALL be `go.mod`, `package.json`, `pyproject.toml`, `setup.py`, `
 - **THEN** `App` is a component
 
 ### Requirement: Files considered
-Component search SHALL consider the files git reports for the project: tracked files and untracked files that git does not ignore. Files in nested repositories, hidden folders, and folders matched by `ignore` SHALL NOT be considered. A folder of `*.tf` files inside a Terraform component SHALL be part of that component, not a component of its own.
+Component search SHALL consider the files git reports for the project: tracked files and untracked files that git does not ignore. Files in nested repositories, hidden folders, and folders matched by the hub's `ignored` list SHALL NOT be considered. A folder of `*.tf` files inside a Terraform component SHALL be part of that component, not a component of its own.
 
 #### Scenario: Gitignored dependency folder
 - **WHEN** a project's `.gitignore` lists `node_modules/`, and the project has `package.json` and `node_modules/left-pad/package.json`
@@ -49,8 +49,12 @@ Component search SHALL consider the files git reports for the project: tracked f
 - **WHEN** a project has `infra/main.tf` and `infra/modules/repo/main.tf`
 - **THEN** its only Terraform component is `infra`
 
+#### Scenario: Ignored folder inside a project
+- **WHEN** the hub's `ignored` has `~/work/a/experiments` and project `a` at `~/work/a` has `experiments/go.mod`
+- **THEN** `experiments` is not a component of `a`
+
 ### Requirement: Files considered without git
-When a project has no `.git`, or `git` is not available, component search SHALL walk the project's folders instead, without following symbolic links, skipping nested project roots, hidden folders, folders matched by `ignore`, and these dependency or build folders: `node_modules`, `vendor`, `.venv`, `venv`, `.build`, `.terraform`, `dist`, `build`, `target`, `DerivedData`.
+When a project has no `.git`, or `git` is not available, component search SHALL walk the project's folders instead, without following symbolic links, skipping nested project roots, hidden folders, folders matched by the hub's `ignored` list, and these dependency or build folders: `node_modules`, `vendor`, `.venv`, `venv`, `.build`, `.terraform`, `dist`, `build`, `target`, `DerivedData`.
 
 #### Scenario: Dependency folder without git
 - **WHEN** a project without `.git` has `package.json` and `node_modules/left-pad/package.json`
@@ -116,7 +120,7 @@ A project MAY have a `.fripouille.yml` at its root with a `components` map from 
 - **THEN** component `server` is reported with function `rest-server` and `exists: false`
 
 ### Requirement: Invalid instance file
-An unreadable or invalid `.fripouille.yml`, an unknown key in it, or an unknown function name SHALL produce a warning on standard error naming the project and the problem. The survey SHALL continue, using detection only for that project, or for that component when only its function name is unknown.
+An unreadable or invalid `.fripouille.yml`, an unknown key in it, or an unknown function name SHALL produce a warning on standard error naming the project and the problem. Discovery SHALL continue, using detection only for that project, or for that component when only its function name is unknown.
 
 #### Scenario: Unknown function name
 - **WHEN** `.fripouille.yml` declares `ui: { function: webapp }`
@@ -124,4 +128,4 @@ An unreadable or invalid `.fripouille.yml`, an unknown key in it, or an unknown 
 
 #### Scenario: Broken YAML
 - **WHEN** a project's `.fripouille.yml` is not valid YAML
-- **THEN** a warning names the project's `.fripouille.yml`, its components come from detection only, and the other projects are surveyed as usual
+- **THEN** a warning names the project's `.fripouille.yml`, its components come from detection only, and the other projects are discovered as usual

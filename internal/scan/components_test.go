@@ -1,4 +1,4 @@
-package survey_test
+package scan_test
 
 import (
 	"path/filepath"
@@ -10,7 +10,7 @@ import (
 	"github.com/gotofritz/fripouille/internal/config"
 	"github.com/gotofritz/fripouille/internal/gitx"
 	"github.com/gotofritz/fripouille/internal/report"
-	"github.com/gotofritz/fripouille/internal/survey"
+	"github.com/gotofritz/fripouille/internal/scan"
 )
 
 // yarkie makes a repository shaped like the user's yarkie: a Python tool
@@ -29,7 +29,7 @@ func yarkie(t *testing.T, dir string) {
 	write(t, filepath.Join(dir, "ui", "node_modules", "left-pad", "package.json"), "{}")
 }
 
-func components(t *testing.T, res survey.Result, project string) map[string]report.Component {
+func components(t *testing.T, res scan.Result, project string) map[string]report.Component {
 	t.Helper()
 	p, ok := res.Report.ByProject[project]
 	if !ok {
@@ -43,7 +43,7 @@ func TestRun_components(t *testing.T) {
 	yarkie(t, filepath.Join(root, "yarkie"))
 	write(t, filepath.Join(root, "yarkie", "new", "go.mod"), "") // untracked, not ignored
 
-	res := run(t, survey.Options{Root: root, Config: config.Config{MaxDepth: 2}})
+	res := run(t, scan.Options{Root: root, Config: config.Config{MaxDepth: 2}})
 	comps := components(t, res, "yarkie")
 
 	want := map[string]report.Component{
@@ -66,7 +66,7 @@ func TestRun_declaredFunctions(t *testing.T) {
 	write(t, filepath.Join(dir, ".fripouille.yml"),
 		"components:\n  tools: { function: cli }\n  server: { function: rest-server }\n  ui: { function: unknown }\n")
 
-	comps := components(t, run(t, survey.Options{Root: root, Config: config.Config{MaxDepth: 2}}), "yarkie")
+	comps := components(t, run(t, scan.Options{Root: root, Config: config.Config{MaxDepth: 2}}), "yarkie")
 
 	if c := comps["tools"]; c.Function != "cli" || c.FunctionDeclared != "cli" || c.FunctionDetected != "unknown" {
 		t.Errorf("tools = %+v, want declared cli over detected unknown", c)
@@ -86,7 +86,7 @@ func TestRun_instanceFileProblems(t *testing.T) {
 	yarkie(t, filepath.Join(root, "b"))
 	write(t, filepath.Join(root, "b", ".fripouille.yml"), "components: [\n")
 
-	res := run(t, survey.Options{Root: root, Config: config.Config{MaxDepth: 2}})
+	res := run(t, scan.Options{Root: root, Config: config.Config{MaxDepth: 2}})
 
 	if c := components(t, res, "a")["ui"]; c.Function != "spa" {
 		t.Errorf("a/ui = %+v, want the detected function", c)
@@ -115,7 +115,7 @@ func TestRun_componentsWithoutGit(t *testing.T) {
 	write(t, filepath.Join(dir, "lib", "Cargo.toml"), "")
 	write(t, filepath.Join(dir, "web", "package.json"), "{}")
 
-	res := run(t, survey.Options{Root: root, Config: config.Config{MaxDepth: 2, RootSubpath: "main", Ignore: []string{"notes/main/web/"}}})
+	res := run(t, scan.Options{Root: root, Config: config.Config{MaxDepth: 2, RootSubpath: "main"}, Ignored: []string{filepath.Join(dir, "web")}})
 
 	comps := components(t, res, "notes")
 	if _, ok := comps["."]; !ok || len(comps) != 1 {
@@ -133,7 +133,7 @@ func TestRun_hiddenAndIgnoredFoldersWithGit(t *testing.T) {
 	git(t, dir, "add", ".")
 	git(t, dir, "commit", "-q", "-m", "init")
 
-	comps := components(t, run(t, survey.Options{Root: root, Config: config.Config{MaxDepth: 2, Ignore: []string{"web/"}}}), "a")
+	comps := components(t, run(t, scan.Options{Root: root, Config: config.Config{MaxDepth: 2}, Ignored: []string{filepath.Join(dir, "web")}}), "a")
 	if _, ok := comps["."]; !ok || len(comps) != 1 {
 		t.Errorf("components = %v, want only .", comps)
 	}
@@ -143,7 +143,7 @@ func TestRun_gitFailureFallsBackToWalk(t *testing.T) {
 	root := t.TempDir()
 	yarkie(t, filepath.Join(root, "yarkie"))
 
-	res := run(t, survey.Options{Root: root, Config: config.Config{MaxDepth: 2}, Git: &gitx.Runner{Bin: "git", Timeout: time.Nanosecond}})
+	res := run(t, scan.Options{Root: root, Config: config.Config{MaxDepth: 2}, Git: &gitx.Runner{Bin: "git", Timeout: time.Nanosecond}})
 
 	if c := components(t, res, "yarkie")["ui"]; c.Function != "spa" {
 		t.Errorf("ui = %+v, want components from the walk", c)
@@ -156,7 +156,32 @@ func TestRun_gitFailureFallsBackToWalk(t *testing.T) {
 func TestRun_projectWithoutManifest(t *testing.T) {
 	root := t.TempDir()
 	repo(t, filepath.Join(root, "a"), "")
-	if comps := components(t, run(t, survey.Options{Root: root, Config: config.Config{MaxDepth: 2}}), "a"); len(comps) != 0 {
+	if comps := components(t, run(t, scan.Options{Root: root, Config: config.Config{MaxDepth: 2}}), "a"); len(comps) != 0 {
 		t.Errorf("components = %v, want none", comps)
+	}
+}
+
+func TestRun_knownAndNew(t *testing.T) {
+	root := t.TempDir()
+	repo(t, filepath.Join(root, "a"), "")
+	write(t, filepath.Join(root, "a", ".fripouille.yml"), "components: {}\n")
+	repo(t, filepath.Join(root, "b"), "")
+	repo(t, filepath.Join(root, "c"), "")
+
+	res := run(t, scan.Options{Root: root, Config: config.Config{MaxDepth: 2}, Ignored: []string{filepath.Join(root, "c")}})
+
+	if got := res.Report.ByProject["a"].Status; got != "known" {
+		t.Errorf("a status = %q, want known", got)
+	}
+	if got := res.Report.ByProject["b"].Status; got != "new" {
+		t.Errorf("b status = %q, want new", got)
+	}
+	if _, ok := res.Report.ByProject["c"]; ok {
+		t.Error("ignored c is reported")
+	}
+	for _, s := range res.Report.Skipped {
+		if s.Path == "c" {
+			t.Error("ignored c is listed as skipped")
+		}
 	}
 }
