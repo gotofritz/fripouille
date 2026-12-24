@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"sort"
+	"strings"
 
 	"github.com/spf13/cobra"
 	"go.yaml.in/yaml/v3"
@@ -39,20 +41,16 @@ func newDiscoverCmd(deps discoverDeps) *cobra.Command {
 			if create && ignoreNew {
 				return errors.New("--create and --ignore cannot be combined")
 			}
-			path, err := configPath()
+			su, err := loadSetup()
 			if err != nil {
 				return err
 			}
-			cfg, err := config.Load(path)
-			if err != nil {
-				return err
-			}
-			hubPath := hub.Path(path)
-			h, err := hub.Load(hubPath)
+			h, err := su.store.Hub()
 			if err != nil {
 				return err
 			}
 			before, _ := yaml.Marshal(h) //nolint:errcheck // plain strings and maps always marshal
+			old, _ := su.store.Hub()     //nolint:errcheck // loaded just above
 			rootDir, err := pickRoot(root, h)
 			if err != nil {
 				return err
@@ -60,7 +58,7 @@ func newDiscoverCmd(deps discoverDeps) *cobra.Command {
 			git := gitx.NewRunner()
 			res, err := scan.Run(cmd.Context(), scan.Options{
 				Root:    rootDir,
-				Config:  cfg,
+				Config:  su.cfg,
 				Git:     git,
 				Ignored: h.Ignored,
 			})
@@ -68,8 +66,16 @@ func newDiscoverCmd(deps discoverDeps) *cobra.Command {
 				return err
 			}
 			reg := registration{git: git, hub: &h, mode: Skip}
+			tty := deps.terminal(cmd.InOrStdin(), cmd.ErrOrStderr())
+			if tty || create || ignoreNew {
+				// Check before any .fripouille.yml is written, so a store
+				// that cannot be committed to changes nothing.
+				if err := su.store.CheckClean(cmd.Context()); err != nil {
+					return err
+				}
+			}
 			switch {
-			case deps.terminal(cmd.InOrStdin(), cmd.ErrOrStderr()):
+			case tty:
 				reg.prompter = deps.prompter(cmd.InOrStdin(), cmd.ErrOrStderr())
 			case create:
 				reg.mode = Create
@@ -80,7 +86,7 @@ func newDiscoverCmd(deps discoverDeps) *cobra.Command {
 				return err
 			}
 			if after, _ := yaml.Marshal(h); !bytes.Equal(before, after) { //nolint:errcheck // as above
-				if err := hub.Save(hubPath, h); err != nil {
+				if err := su.store.Commit(cmd.Context(), commitMessage(old, h), h, nil); err != nil {
 					return err
 				}
 			}
@@ -124,6 +130,34 @@ func pickRoot(flagRoot string, h hub.Hub) (string, error) {
 		return ".", err
 	}
 	return root, nil
+}
+
+// commitMessage names what discover changed in the hub.
+func commitMessage(before, after hub.Hub) string {
+	var registered, ignored []string
+	for name := range after.Instances {
+		if _, ok := before.Instances[name]; !ok {
+			registered = append(registered, name)
+		}
+	}
+	for _, p := range after.Ignored {
+		if !before.IsIgnored(p) {
+			ignored = append(ignored, p)
+		}
+	}
+	sort.Strings(registered)
+	sort.Strings(ignored)
+	var parts []string
+	if len(registered) > 0 {
+		parts = append(parts, "register "+strings.Join(registered, ", "))
+	}
+	if len(ignored) > 0 {
+		parts = append(parts, "ignore "+strings.Join(ignored, ", "))
+	}
+	if len(parts) == 0 {
+		return "discover: update the hub"
+	}
+	return "discover: " + strings.Join(parts, "; ")
 }
 
 // configPath is the config file's one location.

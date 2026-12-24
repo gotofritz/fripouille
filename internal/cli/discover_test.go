@@ -2,6 +2,7 @@ package cli_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -10,6 +11,9 @@ import (
 	"testing"
 
 	"github.com/gotofritz/fripouille/internal/cli"
+	"github.com/gotofritz/fripouille/internal/gitx"
+	"github.com/gotofritz/fripouille/internal/hub"
+	"github.com/gotofritz/fripouille/internal/store"
 )
 
 // surveyTree makes a root with one git repo at a/ and a folder named
@@ -29,15 +33,26 @@ func surveyTree(t *testing.T) string {
 	return root
 }
 
-// TestMain points the config folder at an empty temp folder, so no test
-// reads or writes the real config or hub. Tests that need a config call
-// writeConfig.
+// TestMain points the config folder at an empty temp folder and the data
+// folder at one holding a new store, so no test reads or writes the real
+// config or store. Tests that need a config call writeConfig.
 func TestMain(m *testing.M) {
 	dir, err := os.MkdirTemp("", "frip-cli-test")
 	if err != nil {
 		panic(err)
 	}
-	if err := os.Setenv("XDG_CONFIG_HOME", dir); err != nil {
+	for k, v := range map[string]string{
+		"XDG_CONFIG_HOME":     filepath.Join(dir, "config"),
+		"XDG_DATA_HOME":       filepath.Join(dir, "data"),
+		"GIT_CONFIG_GLOBAL":   os.DevNull,
+		"GIT_CONFIG_NOSYSTEM": "1",
+		"GIT_CONFIG_COUNT":    "0",
+	} {
+		if err := os.Setenv(k, v); err != nil {
+			panic(err)
+		}
+	}
+	if err := store.Open(filepath.Join(dir, "data", "fripouille"), gitx.NewRunner()).Create(context.Background(), hub.Hub{}); err != nil {
 		panic(err)
 	}
 	code := m.Run()
@@ -188,15 +203,72 @@ func writeConfig(t *testing.T, content string) {
 	}
 }
 
-// writeHub writes the hub that frip reads with content.
+// writeHub gives the test its own store whose hub has content.
 func writeHub(t *testing.T, content string) {
 	t.Helper()
-	path := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "fripouille", "hub.yml")
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	data := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", data)
+	h, err := hub.Load(writeTemp(t, content))
+	if err != nil {
 		t.Fatal(err)
 	}
+	if err := store.Open(filepath.Join(data, "fripouille"), gitx.NewRunner()).Create(context.Background(), h); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func writeTemp(t *testing.T, content string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "hub.yml")
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
+	}
+	return path
+}
+
+func TestStoreRequired(t *testing.T) {
+	data := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", data)
+	root := surveyTree(t)
+	for _, args := range [][]string{{"discover", "--root", root}, {"status", "--root", root}} {
+		stdout, _, err := runCLI(t, args...)
+		want := filepath.Join(data, "fripouille")
+		if err == nil || !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), "frip init") {
+			t.Errorf("%s: error = %v, want one naming %s and frip init", args[0], err, want)
+		}
+		if stdout != "" {
+			t.Errorf("%s: stdout = %q, want nothing", args[0], stdout)
+		}
+	}
+	if entries, _ := os.ReadDir(data); len(entries) != 0 {
+		t.Errorf("files written: %v", entries)
+	}
+	if _, _, err := runCLI(t, "version"); err != nil {
+		t.Errorf("version without a store: %v", err)
+	}
+}
+
+func TestNoConfigDefaultStore(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir()) // no config file
+	writeHub(t, "")
+	if _, _, err := runCLI(t, "discover", "--root", surveyTree(t)); err != nil {
+		t.Errorf("discover with no config and a default store: %v", err)
+	}
+}
+
+func TestStoreFromConfig(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "frip-store")
+	if err := store.Open(dir, gitx.NewRunner()).Create(context.Background(), hub.Hub{}); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_DATA_HOME", t.TempDir()) // no store there
+	writeConfig(t, "store: "+filepath.ToSlash(dir)+"\n")
+	if _, _, err := runCLI(t, "discover", "--root", surveyTree(t)); err != nil {
+		t.Errorf("discover with the store from config: %v", err)
+	}
+	writeConfig(t, "store: "+filepath.ToSlash(os.Getenv("XDG_CONFIG_HOME"))+"\n")
+	if _, _, err := runCLI(t, "discover", "--root", surveyTree(t)); err == nil || !strings.Contains(err.Error(), "store") {
+		t.Errorf("store over the config: error = %v, want one naming store", err)
 	}
 }
 

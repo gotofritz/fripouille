@@ -16,10 +16,14 @@ func New() *cobra.Command {
 	root := &cobra.Command{
 		Use:   "frip",
 		Short: "Keep your repositories in sync",
-		PersistentPreRun: func(cmd *cobra.Command, _ []string) {
+		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
 			// Arguments are valid by now, so a later failure is not misuse and
 			// the usage text would only bury the error.
 			cmd.SilenceUsage = true
+			if needsStore(cmd) {
+				return requireStore()
+			}
+			return nil
 		},
 	}
 	root.AddCommand(newVersionCmd())

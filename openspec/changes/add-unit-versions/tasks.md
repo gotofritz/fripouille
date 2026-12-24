@@ -7,10 +7,10 @@ skill). Apply after `add-make-strand` is archived.
 
 - [x] 1.1 Add `store` to the config, and refuse `root` like `ignore`; verify the Store with home folder, Relative store, Defaults, All settings given and Old root setting scenarios
 - [x] 1.2 Add `root` to the hub (`~/` or absolute, relative refused) and take discover's and status's root from `--root`, else the hub, else the current folder; verify the Hub root and Discover root folder scenarios
-- [ ] 1.3 Resolve the store folder (config, `XDG_DATA_HOME`, default) and refuse one that is or holds the config folder; verify the three Store location scenarios
-- [ ] 1.4 Add `internal/store`: create (`git init` plus a committed hub holding the root), refuse a dirty store, write and commit with a fixed author, restore on failure; verify the Every change committed and Hand-edited store scenarios and a failed-commit test
-- [ ] 1.5 Keep the hub in the store and switch `discover` to `Store.Commit`; verify the First run and Registration committed scenarios and that the discover tests still pass
-- [ ] 1.6 Check for the store before every command except `init`, `version` and `help`; verify the Not initialised and No config, default store scenarios
+- [x] 1.3 Resolve the store folder (config, `XDG_DATA_HOME`, default) and refuse one that is or holds the config folder; verify the three Store location scenarios
+- [x] 1.4 Add `internal/store`: create (`git init` plus a committed hub holding the root), refuse a dirty store, write and commit with a fixed author, restore on failure; verify the Every change committed and Hand-edited store scenarios and a failed-commit test
+- [x] 1.5 Keep the hub in the store and switch `discover` to `Store.Commit`; verify the First run and Registration committed scenarios and that the discover tests still pass
+- [x] 1.6 Check for the store before every command except `init`, `version` and `help`; verify the Not initialised and No config, default store scenarios
 
 ## 2. Init
 
