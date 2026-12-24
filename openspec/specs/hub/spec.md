@@ -9,14 +9,14 @@ canonical version of every unit.
 ## Requirements
 
 ### Requirement: Hub location
-frip SHALL keep the hub in `hub.yml` next to the config file: `$XDG_CONFIG_HOME/fripouille/hub.yml`, or `~/.config/fripouille/hub.yml` when `XDG_CONFIG_HOME` is unset or empty. A missing hub SHALL be treated as empty and created on the first write.
+frip SHALL keep the hub in `hub.yml` at the top of the store. The hub is created by `frip init`; other commands SHALL NOT create it.
 
 #### Scenario: First run
-- **WHEN** no `hub.yml` exists and `frip discover` registers project `a`
-- **THEN** `hub.yml` is created next to the config file and lists `a`
+- **WHEN** `frip init` has created the store at `~/.local/share/fripouille` and `frip discover` registers project `a`
+- **THEN** `~/.local/share/fripouille/hub.yml` lists `a`, committed in the store
 
 ### Requirement: Hub content
-The hub SHALL hold an `instances` map from project name to `path` and `github`, and an `ignored` list. Each `ignored` entry SHALL be an absolute path or a path starting with `~/`, and MAY use gitignore-style wildcards (`*`, `?`, `[...]`, `**`). A folder whose absolute path matches an entry SHALL be ignored, together with everything under it. frip SHALL write the hub with sorted keys and lists, so the same content gives the same bytes.
+The hub SHALL hold a `root`, an `instances` map from project name to `path` and `github`, and an `ignored` list. Each `ignored` entry SHALL be an absolute path or a path starting with `~/`, and MAY use gitignore-style wildcards (`*`, `?`, `[...]`, `**`). A folder whose absolute path matches an entry SHALL be ignored, together with everything under it. frip SHALL write the hub with sorted keys and lists, so the same content gives the same bytes.
 
 #### Scenario: Stable file
 - **WHEN** `frip discover` runs twice on an unchanged tree
@@ -44,3 +44,14 @@ frip SHALL write the hub atomically (a complete file or the previous one, never 
 #### Scenario: Hand edit kept
 - **WHEN** the user adds `~/work/archive` to `ignored` by hand and `frip discover` registers project `a`
 - **THEN** `hub.yml` lists `a` and still has `~/work/archive` in `ignored`
+
+### Requirement: Hub root
+The hub SHALL hold a `root`: the folder frip looks under for projects, as an absolute path or a path starting with `~/`, which is read relative to the user's home directory. `frip init` SHALL set it. frip SHALL reject a relative `root` with an error naming `hub.yml` and `root`.
+
+#### Scenario: Home-relative root
+- **WHEN** the hub has `root: ~/work` and the home directory is `/home/me`
+- **THEN** the root from the hub is `/home/me/work`
+
+#### Scenario: Relative root
+- **WHEN** the hub has `root: work`
+- **THEN** frip exits with a non-zero status, and the error names `hub.yml` and `root`

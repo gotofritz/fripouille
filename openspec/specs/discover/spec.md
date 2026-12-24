@@ -8,25 +8,6 @@ offering to register each new one.
 
 ## Requirements
 
-### Requirement: Discover root
-`frip discover` SHALL look at the directory given by `--root`; without `--root`, the config's `root`; without either, the current directory. It SHALL fail with a non-zero exit status when the root does not exist or is not a directory.
-
-#### Scenario: Default root
-- **WHEN** the user runs `frip discover` in `~/work` and the config has no `root`
-- **THEN** the report's `root` is `~/work` and projects are looked for below it
-
-#### Scenario: Root from config
-- **WHEN** the config has `root: ~/work` and the user runs `frip discover` in another folder
-- **THEN** the report's `root` is `~/work`
-
-#### Scenario: Flag overrides config
-- **WHEN** the config has `root: ~/work` and the user runs `frip discover --root ~/other`
-- **THEN** the report's `root` is `~/other`
-
-#### Scenario: Root does not exist
-- **WHEN** the user runs `frip discover --root ./nope` and `./nope` does not exist
-- **THEN** frip exits with a non-zero status and the error names `./nope`
-
 ### Requirement: Root that is itself a project
 When the root is itself a project root, frip SHALL report that one project only.
 
@@ -230,3 +211,22 @@ For each known project, `frip discover` SHALL write a one-line summary of its `.
 #### Scenario: Moved repository
 - **WHEN** the hub lists instance `old` at a path that no longer exists
 - **THEN** a warning names `old` and its path, and `old` stays in the hub
+
+### Requirement: Discover root folder
+`frip discover` SHALL look at the directory given by `--root`; without `--root`, the hub's `root`; without either, the current directory. It SHALL fail with a non-zero exit status when the root does not exist or is not a directory.
+
+#### Scenario: Default root
+- **WHEN** the user runs `frip discover` in `~/work` and the hub has no `root`
+- **THEN** the report's `root` is `~/work` and projects are looked for below it
+
+#### Scenario: Root from the hub
+- **WHEN** the hub has `root: ~/work` and the user runs `frip discover` in another folder
+- **THEN** the report's `root` is `~/work`
+
+#### Scenario: Flag overrides the hub
+- **WHEN** the hub has `root: ~/work` and the user runs `frip discover --root ~/other`
+- **THEN** the report's `root` is `~/other`
+
+#### Scenario: Root does not exist
+- **WHEN** the user runs `frip discover --root ./nope` and `./nope` does not exist
+- **THEN** frip exits with a non-zero status and the error names `./nope`
