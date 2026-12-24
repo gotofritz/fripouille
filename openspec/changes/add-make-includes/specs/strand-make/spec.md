@@ -49,7 +49,7 @@ The targets of a component SHALL be gathered from all its Makefiles, including `
 - **THEN** a warning names both files, and `release` is reported from `Makefile`
 
 ### Requirement: Required targets
-frip SHALL hold, in its code, a table of required targets. Each row SHALL name a target and the languages and functions it applies to, each list possibly `any`. A component SHALL require every target whose row matches one of its languages and its function. The first table SHALL require `help`, `qa`, `lint` and `test` for any language and function, and `install` for go, rust and swift components of any function. Targets with no matching row SHALL be `local`, unless they come from a shared include.
+frip SHALL hold, in its code, a table of required targets, each row naming a target and the languages and functions it applies to, or `any`. A component SHALL require every target whose row matches one of its languages and its function. The table SHALL require `help`, `qa`, `lint` and `test` for every component, and `install` for go, rust and swift ones. Targets with no matching row SHALL be `local`, unless they come from a shared include.
 
 #### Scenario: Missing required target
 - **WHEN** go cli component `api` has `help`, `lint` and `test` but no `qa`, no `check-ci` and no `install`
