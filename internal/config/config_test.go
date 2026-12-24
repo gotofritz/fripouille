@@ -94,10 +94,11 @@ func TestLoad_errors(t *testing.T) {
 	}{
 		{name: "settings under survey", path: writeFile(t, "survey:\n  max_depth: 3\n"), wantIn: []string{"survey"}},
 		{name: "old ignore setting", path: writeFile(t, "ignore: [archive/]\n"), wantIn: []string{"frip.yml", "ignore", "hub.yml", "ignored"}},
+		{name: "old root setting", path: writeFile(t, "root: ~/work\n"), wantIn: []string{"frip.yml", "root", "hub", "frip init"}},
 		{name: "unknown key", path: writeFile(t, "max_deph: 3\n"), wantIn: []string{"max_deph"}},
 		{name: "negative depth", path: writeFile(t, "max_depth: -1\n"), wantIn: []string{"max_depth"}},
 		{name: "wrong type", path: writeFile(t, "max_depth: lots\n"), wantIn: []string{"max_depth"}},
-		{name: "invalid yaml", path: writeFile(t, "root: [\n"), wantIn: []string{"frip.yml"}},
+		{name: "invalid yaml", path: writeFile(t, "store: [\n"), wantIn: []string{"frip.yml"}},
 		{name: "subpath with a slash", path: writeFile(t, "root_subpath: a/main\n"), wantIn: []string{"root_subpath"}},
 		{name: "subpath dot-dot", path: writeFile(t, "root_subpath: ..\n"), wantIn: []string{"root_subpath"}},
 	}
@@ -123,62 +124,80 @@ func TestLoad_unreadablePathIsAnErrorEvenWhenImplicit(t *testing.T) {
 	}
 }
 
-func TestLoad_root(t *testing.T) {
+func TestLoad_store(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home) // Windows
 
 	dir := t.TempDir()
-	abs := filepath.Join(t.TempDir(), "work")
+	abs := filepath.Join(t.TempDir(), "store")
 	tests := []struct {
-		name string
-		root string
-		want string
+		name  string
+		store string
+		want  string
 	}{
-		{name: "absolute", root: abs, want: abs},
-		{name: "home-relative", root: "~/work", want: filepath.Join(home, "work")},
-		{name: "relative to the config file", root: "work", want: filepath.Join(dir, "work")},
+		{name: "absolute", store: abs, want: abs},
+		{name: "home-relative", store: "~/frip-store", want: filepath.Join(home, "frip-store")},
+		{name: "relative to the config file", store: "data", want: filepath.Join(dir, "data")},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			path := filepath.Join(dir, "frip.yml")
-			if err := os.WriteFile(path, []byte("root: "+filepath.ToSlash(tt.root)+"\n"), 0o600); err != nil {
+			if err := os.WriteFile(path, []byte("store: "+filepath.ToSlash(tt.store)+"\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			cfg, err := config.Load(path)
 			if err != nil {
 				t.Fatalf("Load() error = %v", err)
 			}
-			if cfg.Root != tt.want {
-				t.Errorf("Root = %q, want %q", cfg.Root, tt.want)
+			if cfg.Store != tt.want {
+				t.Errorf("Store = %q, want %q", cfg.Store, tt.want)
 			}
 		})
 	}
 }
 
-func TestLoad_rootUnsetByDefault(t *testing.T) {
+func TestLoad_storeUnsetByDefault(t *testing.T) {
 	cfg, err := config.Load(writeFile(t, "max_depth: 1\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Root != "" {
-		t.Errorf("Root = %q, want empty", cfg.Root)
+	if cfg.Store != "" {
+		t.Errorf("Store = %q, want empty", cfg.Store)
 	}
 }
 
-func TestLoad_rootWrongType(t *testing.T) {
-	_, err := config.Load(writeFile(t, "root: [a, b]\n"))
-	if err == nil || !strings.Contains(err.Error(), "root") {
-		t.Errorf("Load() error = %v, want one naming root", err)
+func TestLoad_storeErrors(t *testing.T) {
+	_, err := config.Load(writeFile(t, "store: [a, b]\n"))
+	if err == nil || !strings.Contains(err.Error(), "store") {
+		t.Errorf("wrong type: Load() error = %v, want one naming store", err)
 	}
-}
-
-func TestLoad_rootHomeUnknown(t *testing.T) {
 	t.Setenv("HOME", "")
 	t.Setenv("USERPROFILE", "")
 	t.Setenv("home", "") // Plan 9
-	_, err := config.Load(writeFile(t, "root: ~/work\n"))
-	if err == nil || !strings.Contains(err.Error(), "root") {
-		t.Errorf("Load() error = %v, want one naming root", err)
+	_, err = config.Load(writeFile(t, "store: ~/frip\n"))
+	if err == nil || !strings.Contains(err.Error(), "store") {
+		t.Errorf("unknown home: Load() error = %v, want one naming store", err)
+	}
+}
+
+func TestOldRoot(t *testing.T) {
+	tests := []struct {
+		name, content, want string
+	}{
+		{name: "as typed", content: "root: ~/work\nignore: [x]\n", want: "~/work"},
+		{name: "none", content: "max_depth: 1\n", want: ""},
+		{name: "not a string", content: "root: [a]\n", want: ""},
+		{name: "invalid yaml", content: "root: [\n", want: ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := config.OldRoot(writeFile(t, tt.content)); got != tt.want {
+				t.Errorf("OldRoot() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+	if got := config.OldRoot(filepath.Join(t.TempDir(), "nope.yml")); got != "" {
+		t.Errorf("missing file: OldRoot() = %q", got)
 	}
 }

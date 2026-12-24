@@ -53,9 +53,13 @@ func newDiscoverCmd(deps discoverDeps) *cobra.Command {
 				return err
 			}
 			before, _ := yaml.Marshal(h) //nolint:errcheck // plain strings and maps always marshal
+			rootDir, err := pickRoot(root, h)
+			if err != nil {
+				return err
+			}
 			git := gitx.NewRunner()
 			res, err := scan.Run(cmd.Context(), scan.Options{
-				Root:    pickRoot(root, cfg.Root),
+				Root:    rootDir,
 				Config:  cfg,
 				Git:     git,
 				Ignored: h.Ignored,
@@ -109,17 +113,17 @@ func newDiscoverCmd(deps discoverDeps) *cobra.Command {
 	return cmd
 }
 
-// pickRoot chooses the root: --root when given, else the config's
-// root, else the current folder.
-func pickRoot(flagRoot, configRoot string) string {
-	switch {
-	case flagRoot != "":
-		return flagRoot
-	case configRoot != "":
-		return configRoot
-	default:
-		return "."
+// pickRoot chooses the root: --root when given, else the hub's root,
+// else the current folder (".").
+func pickRoot(flagRoot string, h hub.Hub) (string, error) {
+	if flagRoot != "" {
+		return flagRoot, nil
 	}
+	root, err := h.RootDir()
+	if err != nil || root == "" {
+		return ".", err
+	}
+	return root, nil
 }
 
 // configPath is the config file's one location.

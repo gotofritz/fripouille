@@ -153,3 +153,56 @@ func TestSave_folderCannotBeCreated(t *testing.T) {
 		t.Error("Save() under a file: want an error")
 	}
 }
+
+func TestRoot(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // Windows
+	abs := filepath.Join(t.TempDir(), "work")
+	tests := []struct {
+		name, root, want string
+	}{
+		{name: "home-relative", root: "~/work", want: filepath.Join(home, "work")},
+		{name: "absolute", root: filepath.ToSlash(abs), want: abs},
+		{name: "unset", root: "", want: ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "hub.yml")
+			if err := hub.Save(path, hub.Hub{Root: tt.root}); err != nil {
+				t.Fatal(err)
+			}
+			h, err := hub.Load(path)
+			if err != nil {
+				t.Fatalf("Load() error = %v", err)
+			}
+			if h.Root != tt.root {
+				t.Errorf("Root = %q, want it kept as typed: %q", h.Root, tt.root)
+			}
+			got, err := h.RootDir()
+			if err != nil || got != tt.want {
+				t.Errorf("RootDir() = %q, %v; want %q", got, err, tt.want)
+			}
+		})
+	}
+}
+
+func TestRoot_relativeIsRefused(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hub.yml")
+	if err := os.WriteFile(path, []byte("root: work\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := hub.Load(path)
+	if err == nil || !strings.Contains(err.Error(), "hub.yml") || !strings.Contains(err.Error(), "root") {
+		t.Errorf("Load() error = %v, want one naming hub.yml and root", err)
+	}
+}
+
+func TestRoot_unknownHome(t *testing.T) {
+	t.Setenv("HOME", "")
+	t.Setenv("USERPROFILE", "")
+	t.Setenv("home", "") // Plan 9
+	if _, err := (hub.Hub{Root: "~/work"}).RootDir(); err == nil {
+		t.Error("RootDir() with no home: want an error")
+	}
+}

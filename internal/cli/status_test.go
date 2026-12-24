@@ -54,7 +54,7 @@ func TestStatus(t *testing.T) {
 		t.Error("status wrote files")
 	}
 
-	writeConfigAt(t, "root: "+e.root+"\n")
+	writeFile(t, e.hubPath, "root: "+filepath.ToSlash(e.root)+"\n")
 	stdout, _, err = runStatus(t, filepath.Join(e.root, "worker", "sub"), "--make", "--format", "json")
 	if err != nil {
 		t.Fatalf("status --make --format json error = %v", err)
@@ -83,7 +83,7 @@ func TestStatus_errors(t *testing.T) {
 			t.Errorf("%s: want an error", name)
 		}
 	}
-	writeConfigAt(t, "ignore: [x]\n")
+	writeConfigAt(t, "root: ~/work\n")
 	if _, _, err := runStatus(t, e.root, "--root", e.root); err == nil {
 		t.Error("old config: want an error")
 	}

@@ -42,7 +42,10 @@ func newStatusCmd(getwd func() (string, error)) *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("working folder: %w", err)
 			}
-			rootDir := pickRoot(root, cfg.Root)
+			rootDir, err := pickRoot(root, h)
+			if err != nil {
+				return err
+			}
 			if rootDir == "." {
 				rootDir = cwd
 			}

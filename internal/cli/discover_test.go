@@ -188,29 +188,51 @@ func writeConfig(t *testing.T, content string) {
 	}
 }
 
-func TestDiscover_rootFromConfig(t *testing.T) {
+// writeHub writes the hub that frip reads with content.
+func writeHub(t *testing.T, content string) {
+	t.Helper()
+	path := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "fripouille", "hub.yml")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDiscover_rootFromHub(t *testing.T) {
 	root := surveyTree(t)
-	writeConfig(t, "root: "+filepath.ToSlash(root)+"\n")
+	writeConfig(t, "")
+	writeHub(t, "root: "+filepath.ToSlash(root)+"\n")
 	t.Chdir(t.TempDir()) // somewhere else
 	stdout, _, err := runCLI(t, "discover")
 	if err != nil {
 		t.Fatalf("discover error = %v", err)
 	}
 	if !strings.Contains(stdout, "root: "+root) || !strings.Contains(stdout, "  a:") {
-		t.Errorf("discover did not use the config root %s:\n%s", root, stdout)
+		t.Errorf("discover did not use the hub root %s:\n%s", root, stdout)
 	}
 }
 
-func TestDiscover_flagOverridesConfigRoot(t *testing.T) {
-	configRoot := surveyTree(t)
+func TestDiscover_flagOverridesHubRoot(t *testing.T) {
+	hubRoot := surveyTree(t)
 	flagRoot := t.TempDir()
-	writeConfig(t, "root: "+filepath.ToSlash(configRoot)+"\n")
+	writeConfig(t, "")
+	writeHub(t, "root: "+filepath.ToSlash(hubRoot)+"\n")
 	stdout, _, err := runCLI(t, "discover", "--root", flagRoot)
 	if err != nil {
 		t.Fatalf("discover error = %v", err)
 	}
 	if !strings.Contains(stdout, "root: "+flagRoot) {
-		t.Errorf("--root did not override the config root:\n%s", stdout)
+		t.Errorf("--root did not override the hub root:\n%s", stdout)
+	}
+}
+
+func TestDiscover_oldRootSettingFails(t *testing.T) {
+	writeConfig(t, "root: ~/work\n")
+	_, _, err := runCLI(t, "discover", "--root", surveyTree(t))
+	if err == nil || !strings.Contains(err.Error(), "frip init") {
+		t.Fatalf("error = %v, want one pointing to frip init", err)
 	}
 }
 
