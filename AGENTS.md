@@ -27,14 +27,19 @@ internal/config/    locate, load and validate fripouille.yml
 internal/ignore/    gitignore-style pattern matcher
 internal/discover/  find project roots under a survey root
 internal/gitx/      read-only git runner: no shell, timeouts, fsmonitor and pager off
+internal/stack/     components and their languages, tools, function, from a path list
+internal/instance/  read a repository's own .fripouille.yml
 internal/report/    survey report model, YAML / JSON rendering
-internal/survey/    orchestration: config + discover + git -> report
+internal/survey/    orchestration: config + discover + git + stack + instance -> report
 ```
 
 `survey` depends on the leaf packages; the leaf packages do not depend on each
 other. Survey is read-only: it never writes under the root, never runs
 anything from a project, and calls git only through `gitx` for read-only
-queries.
+queries. `stack` never touches the filesystem: `survey` gives it the files
+git lists (`ls-files`, so each repository's ignore rules apply), or a
+bounded walk when there is no git. Detection rules are tables in `stack`:
+a new language, tool or function is one row plus a test.
 
 Deterministic commands come first. Do not add a model call, an agent or a
 daemon outside an accepted OpenSpec change that is about adding one.
