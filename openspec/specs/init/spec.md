@@ -9,7 +9,7 @@ is not in its default place. Every other command needs the store to exist.
 ## Requirements
 
 ### Requirement: Store required
-Every command except `init`, `version` and `help` SHALL check, before doing anything else, that the store holds a `hub.yml`. When it does not, the command SHALL fail with a non-zero exit status, naming the store folder it looked in and telling the user to run `frip init`. A missing config file SHALL NOT be an error: frip then looks for the store at its default location.
+Every command except `init`, `doctor`, `version` and `help` SHALL check, before doing anything else, that the store holds a `hub.yml`. When it does not, the command SHALL fail with a non-zero exit status, naming the store folder it looked in and telling the user to run `frip init`. A missing config file SHALL NOT be an error: frip then looks for the store at its default location.
 
 #### Scenario: Not initialised
 - **WHEN** no store exists and the user runs `frip discover`
@@ -18,6 +18,10 @@ Every command except `init`, `version` and `help` SHALL check, before doing anyt
 #### Scenario: No config, default store
 - **WHEN** there is no config file and the default store holds a `hub.yml`
 - **THEN** `frip discover` runs with default settings
+
+#### Scenario: Doctor before init
+- **WHEN** no store exists and the user runs `frip doctor`
+- **THEN** doctor runs and reports the missing store instead of the Store required error
 
 ### Requirement: Init asks for the store and the root
 On a terminal, `frip init` SHALL ask for the store folder and the root folder, and an empty answer SHALL take the offered value. It SHALL offer as the store the config's `store`, else the default store location; and as the root the chosen store's hub `root`, else an old config's `root`, else the current folder.

@@ -33,6 +33,7 @@ func New() *cobra.Command {
 	}))
 	root.AddCommand(newStatusCmd(os.Getwd))
 	root.AddCommand(newAdoptCmd(os.Getwd))
+	root.AddCommand(newDoctorCmd())
 	root.AddCommand(newInitCmd(initDeps{
 		asker:    newTerminalAsker,
 		terminal: func(in io.Reader, errOut io.Writer) bool { return isTerminal(in) && isTerminal(errOut) },

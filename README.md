@@ -198,6 +198,21 @@ commit). Versions are linear: adopt is refused unless the component has the
 latest version, so you update first. A target that already matches the
 latest version is recorded, not added again. Local targets are refused.
 
+## Doctor
+
+`frip doctor` shows where frip's files are and which strands it supports.
+It writes nothing and runs before `frip init`:
+
+```text
+config:  none (defaults)
+store:   ~/.local/share/fripouille
+root:    ~/work
+strands: make
+```
+
+It exits with a non-zero status when something is wrong, such as no store
+yet (it then names the folder it looked in) or a config it cannot read.
+
 Terms used here and in the specs are defined in
 [docs/glossary.md](docs/glossary.md).
 

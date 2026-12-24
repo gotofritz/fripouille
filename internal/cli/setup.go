@@ -49,7 +49,7 @@ func storeDir(configured, configPath string) (string, error) {
 func needsStore(cmd *cobra.Command) bool {
 	for c := cmd; c != nil; c = c.Parent() {
 		switch c.Name() {
-		case "init", "version", "help", "completion":
+		case "init", "doctor", "version", "help", "completion":
 			return false
 		}
 	}
