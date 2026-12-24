@@ -20,9 +20,9 @@ skill). Apply after `add-make-strand` is archived.
 
 ## 3. Model
 
-- [ ] 3.1 Compute unit keys from strand, component group and required item name, refusing local items; verify the Unit key, Same target other group and Local target scenarios
-- [ ] 3.2 Add `units` to the hub (versions keyed by number, strict decoding, sorted output) and `Store.Version`; verify a load/save round trip and the Version entry, Content kept and Source repository gone scenarios
-- [ ] 3.3 Add `synced` (by component, then unit key) to `.fripouille.yml` read and write (default mode `managed`, warnings for unknown keys or modes); verify the Synced entry scenario and a round-trip test
+- [x] 3.1 Compute unit keys from strand, component group and required item name, refusing local items; verify the Unit key, Same target other group and Local target scenarios
+- [x] 3.2 Add `units` to the hub (versions keyed by number, strict decoding, sorted output) and `Store.Version`; verify a load/save round trip and the Version entry, Content kept and Source repository gone scenarios
+- [x] 3.3 Add `synced` (by component, then unit key) to `.fripouille.yml` read and write (default mode `managed`, warnings for unknown keys or modes); verify the Synced entry scenario and a round-trip test
 
 ## 4. Adopt
 

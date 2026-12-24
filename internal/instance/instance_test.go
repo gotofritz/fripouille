@@ -112,3 +112,71 @@ func TestWrite_refusesToOverwrite(t *testing.T) {
 		t.Error("Write() over an existing file: want an error")
 	}
 }
+
+func TestLoad_synced(t *testing.T) {
+	dir := project(t, "components: {}\nsynced:\n  .:\n    make/go/cli/test: { version: 3, path: Makefile }\n  ui:\n    make/typescript/spa/lint: { version: 1, path: Makefile, mode: local }\n")
+	f, warnings := instance.Load(dir)
+	if len(warnings) != 0 {
+		t.Fatalf("warnings = %v", warnings)
+	}
+	want := map[string]map[string]instance.Synced{
+		".":  {"make/go/cli/test": {Version: 3, Path: "Makefile", Mode: instance.Managed}},
+		"ui": {"make/typescript/spa/lint": {Version: 1, Path: "Makefile", Mode: instance.Local}},
+	}
+	if !reflect.DeepEqual(f.Synced, want) {
+		t.Errorf("Synced = %+v, want %+v", f.Synced, want)
+	}
+}
+
+func TestLoad_syncedProblems(t *testing.T) {
+	for name, content := range map[string]string{
+		"unknown mode": "synced:\n  .:\n    make/go/cli/test: { version: 3, path: Makefile, mode: sometimes }\n",
+		"unknown key":  "synced:\n  .:\n    make/go/cli/test: { version: 3, pth: Makefile }\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, warnings := instance.Load(project(t, content))
+			if len(warnings) == 0 {
+				t.Error("no warning")
+			}
+		})
+	}
+}
+
+func TestSetSynced(t *testing.T) {
+	dir := t.TempDir()
+	if err := instance.Write(dir, map[string]string{".": "cli"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range []int{1, 2} {
+		if err := instance.SetSynced(dir, ".", "make/go/cli/test", instance.Synced{Version: v, Path: "Makefile"}); err != nil {
+			t.Fatalf("SetSynced() error = %v", err)
+		}
+	}
+	if err := instance.SetSynced(dir, "ui", "make/typescript/spa/lint", instance.Synced{Version: 1, Path: "Makefile", Mode: instance.Seeded}); err != nil {
+		t.Fatal(err)
+	}
+	f, warnings := instance.Load(dir)
+	if len(warnings) != 0 {
+		t.Fatalf("warnings = %v", warnings)
+	}
+	if got := f.Synced["."]["make/go/cli/test"]; got.Version != 2 || got.Mode != instance.Managed {
+		t.Errorf("synced . = %+v, want version 2, managed", got)
+	}
+	if got := f.Synced["ui"]["make/typescript/spa/lint"]; got.Mode != instance.Seeded {
+		t.Errorf("synced ui = %+v", got)
+	}
+	if f.Components["."] != "cli" {
+		t.Errorf("components lost: %v", f.Components)
+	}
+	data, _ := os.ReadFile(filepath.Join(dir, instance.FileName))
+	if !strings.HasPrefix(string(data), "# Created by frip") {
+		t.Errorf("comment lost:\n%s", data)
+	}
+	if err := instance.SetSynced(t.TempDir(), ".", "k", instance.Synced{Version: 1}); err == nil {
+		t.Error("SetSynced() without an instance file: want an error")
+	}
+	bad := project(t, "components: [\n")
+	if err := instance.SetSynced(bad, ".", "k", instance.Synced{Version: 1}); err == nil {
+		t.Error("SetSynced() on invalid YAML: want an error")
+	}
+}

@@ -159,3 +159,53 @@ func TestMatches(t *testing.T) {
 		t.Error("language and function row matched wrongly")
 	}
 }
+
+func TestGroup(t *testing.T) {
+	tests := []struct {
+		langs []string
+		fn    string
+		want  string
+	}{
+		{[]string{"go"}, "cli", "go/cli"},
+		{[]string{"typescript", "python"}, "spa", "python+typescript/spa"},
+		{nil, "", "none/unknown"},
+	}
+	for _, tt := range tests {
+		if got := strand.Group(tt.langs, tt.fn); got != tt.want {
+			t.Errorf("Group(%v, %q) = %q, want %q", tt.langs, tt.fn, got, tt.want)
+		}
+	}
+}
+
+func TestUnitKey(t *testing.T) {
+	mk := strand.All()[0]
+	tests := []struct {
+		name   string
+		langs  []string
+		fn     string
+		item   string
+		want   string
+		wantOK bool
+	}{
+		{"go cli test", []string{"go"}, "cli", "test", "make/go/cli/test", true},
+		{"other group", []string{"typescript"}, "browser-extension", "test", "make/typescript/browser-extension/test", true},
+		{"local target", []string{"go"}, "cli", "seed-db", "", false},
+		{"install only for compiled", []string{"typescript"}, "spa", "install", "", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := strand.UnitKey(mk, tt.langs, tt.fn, tt.item)
+			if got != tt.want || ok != tt.wantOK {
+				t.Errorf("UnitKey() = %q, %v; want %q, %v", got, ok, tt.want, tt.wantOK)
+			}
+		})
+	}
+	if _, ok := strand.UnitKey(plain{}, []string{"go"}, "cli", "x"); ok {
+		t.Error("a strand without required items has no units")
+	}
+}
+
+type plain struct{}
+
+func (plain) Name() string         { return "plain" }
+func (plain) Includes(string) bool { return true }

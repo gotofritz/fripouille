@@ -200,3 +200,39 @@ func TestRoot_unknownHome(t *testing.T) {
 		t.Error("RootDir() with no home: want an error")
 	}
 }
+
+func TestUnits(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hub.yml")
+	h := hub.Hub{Units: map[string]hub.Unit{
+		"make/go/cli/test": {Versions: map[int]hub.Version{
+			1: {From: "timbuktu", Commit: "1c0ffee", Path: "Makefile", Fingerprint: "sha256:c210"},
+			2: {From: "fripouille", Commit: "a939817", Path: "mk/go.mk", Fingerprint: "sha256:77de"},
+		}},
+	}}
+	if err := hub.Save(path, h); err != nil {
+		t.Fatal(err)
+	}
+	got, err := hub.Load(path)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if !reflect.DeepEqual(got.Units, h.Units) {
+		t.Errorf("units = %+v, want %+v", got.Units, h.Units)
+	}
+	if n := got.Units["make/go/cli/test"].Latest(); n != 2 {
+		t.Errorf("Latest() = %d, want 2", n)
+	}
+	if n := (hub.Unit{}).Latest(); n != 0 {
+		t.Errorf("Latest() of no versions = %d, want 0", n)
+	}
+	data, _ := os.ReadFile(path)
+	if !strings.Contains(string(data), "units:") || strings.Index(string(data), "1:") > strings.Index(string(data), "2:") {
+		t.Errorf("units not written in order:\n%s", data)
+	}
+	if err := hub.Save(path, hub.Hub{}); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(path); strings.Contains(string(data), "units") {
+		t.Errorf("empty units written:\n%s", data)
+	}
+}

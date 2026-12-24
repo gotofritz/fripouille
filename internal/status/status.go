@@ -355,17 +355,7 @@ func (b *builder) component(inst, dir, comp string, info report.Component, paths
 }
 
 func groupKey(c report.Component) string {
-	langs := append([]string(nil), c.Languages...)
-	sort.Strings(langs)
-	l := strings.Join(langs, "+")
-	if l == "" {
-		l = "none"
-	}
-	fn := c.Function
-	if fn == "" {
-		fn = stack.Unknown
-	}
-	return l + "/" + fn
+	return strand.Group(c.Languages, c.Function)
 }
 
 func (b *builder) group(strandName, key string) *groupAcc {

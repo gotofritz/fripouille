@@ -27,6 +27,30 @@ type Hub struct {
 	Instances map[string]Instance `yaml:"instances"`
 	// Ignored lists absolute paths of repositories discover leaves out.
 	Ignored []string `yaml:"ignored"`
+	// Units maps a unit key to its canonical versions.
+	Units map[string]Unit `yaml:"units,omitempty"`
+}
+
+// Unit is a unit's canonical versions, numbered from 1.
+type Unit struct {
+	Versions map[int]Version `yaml:"versions"`
+}
+
+// Version records where a version came from. Its content is in the store.
+type Version struct {
+	From        string `yaml:"from"`
+	Commit      string `yaml:"commit"`
+	Path        string `yaml:"path"`
+	Fingerprint string `yaml:"fingerprint"`
+}
+
+// Latest is the highest version number, 0 when there is none.
+func (u Unit) Latest() int {
+	n := 0
+	for v := range u.Versions {
+		n = max(n, v)
+	}
+	return n
 }
 
 // Instance is a repository frip knows.
