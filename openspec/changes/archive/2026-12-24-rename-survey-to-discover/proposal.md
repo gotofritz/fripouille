@@ -31,6 +31,13 @@ means one set of canonical version numbers later, so `--config` goes.
 - **BREAKING** `--config` is removed. The config file is read-only to frip;
   the ignored list lives in the hub, not in the config's `ignore`.
 
+- **One ignore list**, the hub's `ignored`. **BREAKING:** `ignore` is
+  removed from the config, and an old config fails with an error pointing
+  to the hub. Entries are absolute or `~/` paths with gitignore-style
+  wildcards, matched against absolute folder paths, so they hold for any
+  `--root`. They apply to discover and to component detection. The user can
+  edit the list by hand, for example to undo an "ignore".
+
 ### Decisions
 
 1. Ignoring a repository writes the hub, never the hand-edited config.
@@ -51,9 +58,11 @@ means one set of canonical version numbers later, so `--config` goes.
 
 ### Modified Capabilities
 
+- `stack`: files are left out by the hub's `ignored` list.
 - `survey`: every requirement moves to `discover`; the capability is
   retired.
-- `config`: `--config` is removed and the config is never written.
+- `config`: `--config` and `ignore` are removed, and the config is never
+  written.
 
 ## Impact
 

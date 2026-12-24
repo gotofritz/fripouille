@@ -79,10 +79,10 @@ A direct child of the root with no project root inside it within the search dept
 - **THEN** `skipped` contains `notes` with a reason naming `main` and the depth, and frip exits with status 0
 
 ### Requirement: Ignored and hidden directories
-frip SHALL NOT enter directories matched by a `ignore` pattern (relative to the root), hidden directories (name starting with `.`) while looking for project roots, or symbolic links to directories.
+frip SHALL NOT enter directories matched by an entry of the hub's `ignored` list, hidden directories (name starting with `.`) while looking for project roots, or symbolic links to directories. An ignored directory SHALL NOT be reported as a project or listed as skipped.
 
 #### Scenario: Ignored folder
-- **WHEN** `ignore` is `[archive/]` and the root contains `archive/old/.git`
+- **WHEN** the hub's `ignored` has `~/work/archive` and the root `~/work` contains `archive/old/.git`
 - **THEN** `archive` is neither a project nor listed as skipped
 
 #### Scenario: Symlinked folder
@@ -152,14 +152,14 @@ When the `git` executable is not available, frip SHALL still report projects fou
 - **THEN** the report lists `a` and `b` with empty git facts, and exactly one warning is written to standard error
 
 ### Requirement: Known and new repositories
-A project SHALL be `known` when it has a `.fripouille.yml` at its root, and `new` otherwise. Projects whose path is on the hub's ignored list SHALL NOT be reported.
+A project SHALL be `known` when it has a `.fripouille.yml` at its root, and `new` otherwise. Projects whose folder matches the hub's `ignored` list SHALL NOT be reported. Answering "ignore" for a new project SHALL add its absolute path to that list.
 
 #### Scenario: Mixed tree
 - **WHEN** the root holds `a` with `.fripouille.yml` and `b` without
 - **THEN** `a` has status `known` and `b` has status `new`
 
 #### Scenario: Ignored repository
-- **WHEN** `b` is on the hub's ignored list
+- **WHEN** `b`'s path is on the hub's `ignored` list
 - **THEN** `b` is neither in `by_project` nor in `skipped`
 
 ### Requirement: Registering new repositories

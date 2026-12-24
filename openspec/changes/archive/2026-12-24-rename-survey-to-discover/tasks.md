@@ -29,6 +29,17 @@ skill). Apply after `add-stack-detection` is archived.
 - [x] 4.2 Update `README.md` (discover, hub, `.fripouille.yml`, no `--config`) and `AGENTS.md` Architecture (`scan`, `hub`, discover's limited writes); verify both match the code
 - [x] 4.3 Run `make check-ci` and verify it passes
 
+## 5. One ignore list: config
+
+- [x] 5.1 Reject `ignore` in the config with an error naming the file and the hub's `ignored` list; verify the Old ignore setting, Defaults and All settings given scenarios
+
+## 6. One ignore list: hub
+
+- [x] 6.1 Build a matcher from the hub's `ignored` entries (`~/` expanded, anchored at `/`, wildcards) in `scan`, matching absolute slash paths; verify the Wildcard entry and Independent of the root scenarios and a Windows-style path case
+- [x] 6.2 Use it in discover (no entering, not reported, not skipped) and in component detection, with and without git; verify the Ignored folder, Ignored repository and Ignored folder inside a project scenarios
+- [x] 6.3 Keep hand-edited entries and save only on change; verify the Undo an ignore and Hand edit kept scenarios
+- [x] 6.4 Update `README.md` (no `ignore` in the config; the hub's `ignored` list) and run `make check-ci`
+
 ## Workflow follow-up
 
 - Archive the change (`/openspec-archive-change`) in the same PR, then mark the PR ready for review.
