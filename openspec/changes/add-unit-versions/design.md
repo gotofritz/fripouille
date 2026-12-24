@@ -31,11 +31,11 @@ components and fingerprints. See `proposal.md` for why.
 ### The store
 
 ```text
-~/.config/fripouille/          written by the user, never by frip
-  fripouille.yml
+~/.config/fripouille/          written by the user, never by frip; optional
+  fripouille.yml               store, root_subpath, max_depth
 ~/.local/share/fripouille/     the store: a git repo, written and committed by frip
   .git/
-  hub.yml                      instances, ignored, units (versions + provenance)
+  hub.yml                      root, instances, ignored, units (versions + provenance)
   units/
     make/cli/mk/go.mk/
       1                        content of version 1, byte for byte
@@ -81,20 +81,29 @@ root PersistentPreRunE: command is not init/version/help
     no <store>/hub.yml -> error "no frip store at <dir>: run frip init"
 
 frip init
-    offered store = config.store | default;  offered root = config.root | cwd
+    offered store = config.store | default
+    offered root  = hub.root of that store | old config root | cwd
     tty: ask both (enter = offered)  | flags --store/--root | --yes | else error
     store dir:
-        has .git and hub.yml          -> use as is
+        has .git and hub.yml          -> use it; root differs -> set hub.root, Store.Commit
         missing or empty              -> git init; hub = old ~/.config hub.yml | empty
-                                         Store.Commit("init"); remove old hub.yml
+                                         hub.root = root; Store.Commit("init"); remove old hub.yml
         anything else                 -> error naming the folder
     config:
-        missing -> write "store: <dir>\nroot: <dir>\n" (paths as typed, ~/ kept)
-        exists  -> unchanged; print lines to change if store/root differ
+        missing, default store -> not written
+        missing, moved store   -> write "store: <dir>\n" (as typed, ~/ kept)
+        exists                 -> unchanged; print the store: line if it differs,
+                                  and "delete the root: line" if it has one
+
+root for discover and status: --root | hub.root (~/ expanded) | cwd
 ```
 
 The config is written with plain text, not by marshalling, so `~/` stays
-as typed and the file reads like a hand-written one. The store is created
+as typed and the file reads like a hand-written one. The hub's `root` is
+kept as typed too (`~/work`), and expanded only when read, like the
+`ignored` entries. `config.Load` refuses `root` the way it refuses
+`ignore`; `init` reads the old value from the raw file instead, so it can
+offer it. The store is created
 before the config is written: if writing the config fails, the user can
 run `init` again, and it finds the store and uses it.
 
@@ -120,6 +129,7 @@ any two versions.
 ### Hub shape
 
 ```yaml
+root: ~/work
 instances: { ... }
 ignored: [ ... ]
 units:
@@ -170,6 +180,10 @@ synced < latest -> `behind`; else `current`.
   `unknown` to `cli`) → the old key's versions remain; status shows the
   file as `untracked` under the new key. Moving them is issue #18, likely
   part of `frip doctor` (issue #14). Documented, not automated.
+- [The root and ignored paths are per machine, yet sit in a store that
+  may be shared] → both use `~/` paths, so machines with the same layout
+  share them as is; `frip init` on a machine with another layout sets its
+  root, and that change shows up as a commit in the store.
 - [Two machines, two stores] → this is out of scope: one user, one
   machine. Because the store is a git repository, the user can add a
   remote and push or pull it by hand, and conflicts then show up as git

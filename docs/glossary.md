@@ -9,7 +9,7 @@ page only fixes the vocabulary.
 
 | Term | Meaning |
 |---|---|
-| **root** | the folder frip looks under for projects: `--root`, else `root` in the config, else the current folder |
+| **root** | the folder frip looks under for projects: `--root`, else `root` in the config, else the current folder. Moves to the hub's `root` [`add-unit-versions`] |
 | **config** | `~/.config/fripouille/fripouille.yml` (or under `$XDG_CONFIG_HOME`): settings the user writes by hand. frip only reads it |
 | **hub** | frip's own record on this machine, `hub.yml`: the instances it knows and the `ignored` list, and later the unit versions. Written by frip, editable by hand |
 | **store** | the git repository frip owns, `~/.local/share/fripouille` by default, holding the hub and every unit version's content. Created by `frip init` [`add-unit-versions`] |

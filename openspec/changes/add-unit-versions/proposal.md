@@ -32,9 +32,15 @@ that the user writes by hand.
   - It creates the store (a git repo with an empty, committed `hub.yml`).
     If the chosen folder is already a store, for example one cloned from
     another machine, it uses that store unchanged.
-  - When no config exists, it writes one holding only `store` and `root`.
-    It never changes an existing config: it prints the lines to change
-    instead.
+  - It records the root in the hub. It writes a config only when the
+    store is not in its default place, holding just `store`. It never
+    changes an existing config: it prints the lines to change instead.
+- **The root moves from the config to the hub**, next to the `ignored`
+  list, since both say where frip looks. The config keeps only `store`,
+  `root_subpath` and `max_depth`, so with the default store frip needs no
+  config at all. `--root` still overrides the hub's root for one run. A
+  config that still has `root` is refused with an error that points to
+  `frip init`, which offers that root and records it in the hub.
 - **The store is required.** Every command except `init`, `version` and
   `help` stops and says to run `frip init` when the store has no
   `hub.yml`. A missing config is still fine: frip then looks for the store
@@ -77,8 +83,13 @@ that the user writes by hand.
    config, and frip commits the store, so the two never mix.
 6. `init` is part of this change rather than its own, because its main
    job is creating the store.
-7. Only `init` writes the config, and only when no config exists, so frip
-   never rewrites a file the user has edited.
+7. Only `init` writes the config, and only when no config exists and the
+   store is moved, so frip never rewrites a file the user has edited.
+8. The root lives in the hub, not the config: the root and the ignored
+   list both say where frip looks, and keeping them together means a
+   machine with the default store needs no config. Both hold absolute or
+   `~/` paths, so a store shared between machines assumes the same folder
+   layout on each.
 
 ## Capabilities
 
@@ -94,9 +105,11 @@ that the user writes by hand.
 
 ### Modified Capabilities
 
-- `hub`: the hub lives in the store, and an old `hub.yml` is moved there.
-- `config`: a new optional `store` setting. `init` may create the config
-  file.
+- `hub`: the hub lives in the store, holds the `root`, and an old
+  `hub.yml` is moved there.
+- `config`: a new optional `store` setting; `root` is removed and an old
+  one is refused. `init` may create the config file.
+- `discover`: without `--root`, the root comes from the hub.
 - `status`: version state per strand file.
 
 ## Impact

@@ -5,17 +5,18 @@ skill). Apply after `add-make-strand` is archived.
 
 ## 1. Store
 
-- [ ] 1.1 Add `store` to the config (expanded like `root`); verify the Store with home folder scenario
-- [ ] 1.2 Resolve the store folder (config, `XDG_DATA_HOME`, default) and refuse one that is or holds the config folder; verify the three Store location scenarios
-- [ ] 1.3 Add `internal/store`: create (`git init` plus an empty committed hub), refuse a dirty store, write and commit with a fixed author, restore on failure; verify the Every change committed and Hand-edited store scenarios and a failed-commit test
-- [ ] 1.4 Keep the hub in the store and switch `discover` to `Store.Commit`; verify the First run and Registration committed scenarios and that the discover tests still pass
-- [ ] 1.5 Check for the store before every command except `init`, `version` and `help`; verify the Not initialised and No config, default store scenarios
+- [ ] 1.1 Add `store` to the config, and refuse `root` like `ignore`; verify the Store with home folder, Relative store, Defaults, All settings given and Old root setting scenarios
+- [ ] 1.2 Add `root` to the hub (`~/` or absolute, relative refused) and take discover's and status's root from `--root`, else the hub, else the current folder; verify the Hub root and Discover root folder scenarios
+- [ ] 1.3 Resolve the store folder (config, `XDG_DATA_HOME`, default) and refuse one that is or holds the config folder; verify the three Store location scenarios
+- [ ] 1.4 Add `internal/store`: create (`git init` plus a committed hub holding the root), refuse a dirty store, write and commit with a fixed author, restore on failure; verify the Every change committed and Hand-edited store scenarios and a failed-commit test
+- [ ] 1.5 Keep the hub in the store and switch `discover` to `Store.Commit`; verify the First run and Registration committed scenarios and that the discover tests still pass
+- [ ] 1.6 Check for the store before every command except `init`, `version` and `help`; verify the Not initialised and No config, default store scenarios
 
 ## 2. Init
 
-- [ ] 2.1 Offer and ask for the store and root on a terminal, or take `--store`, `--root` or `--yes` without one; verify the three Init asks scenarios with a scripted prompter
-- [ ] 2.2 Create a new store, use an existing one, refuse a folder in use, and bring in an earlier `hub.yml`; verify the New store, Existing store, Folder in use and Hub from an earlier version scenarios
-- [ ] 2.3 Write the config only when there is none, printing the lines to change otherwise; verify the First config and Existing config kept scenarios
+- [ ] 2.1 Offer (hub root, else old config root, else current folder) and ask for the store and root on a terminal, or take `--store`, `--root` or `--yes` without one; verify the Init asks and Init without a terminal scenarios with a scripted prompter
+- [ ] 2.2 Create a new store with the root in its hub, use an existing one (setting a new root), refuse a folder in use, and bring in an earlier `hub.yml`; verify the New store, Existing store, Existing store new root, Folder in use and Hub from an earlier version scenarios
+- [ ] 2.3 Write the config only when there is none and the store is moved, printing the lines to change otherwise; verify the Default store no config, Moved store no config and Existing config kept scenarios
 
 ## 3. Model
 
