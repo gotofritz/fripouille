@@ -177,6 +177,28 @@ When standard input and standard error are terminals, `frip discover` SHALL ask,
 - **WHEN** the user answers "skip" for new project `b`
 - **THEN** nothing is written and `b` stays `new`
 
+### Requirement: No file in a repository with uncommitted changes
+`frip discover` SHALL NOT create `.fripouille.yml` in a project where git reports uncommitted changes (modified, staged or untracked files that are not ignored). On a terminal it SHALL say so and ask whether to retry, after the user has dealt with the changes, or skip; without a terminal it SHALL skip that project with a warning naming it. A project without git SHALL NOT be checked.
+
+#### Scenario: Dirty repository, retry
+- **WHEN** the user answers "create" for new project `b`, `b` has a modified tracked file, the user commits it and answers "retry"
+- **THEN** `b/.fripouille.yml` is created and `b` is reported as `created`
+
+#### Scenario: Dirty repository, skip
+- **WHEN** the user answers "create" for `b`, `b` has uncommitted changes, and the user answers "skip"
+- **THEN** no file is written in `b` and `b` stays `new`
+
+#### Scenario: Dirty repository without a terminal
+- **WHEN** the user runs `frip discover --create` without a terminal and `b` has uncommitted changes
+- **THEN** no file is written in `b`, a warning names `b`, and the other new projects are created
+
+### Requirement: Created repositories need the user
+After registering, `frip discover` SHALL end its standard error output with the list of projects where it created `.fripouille.yml`, each with its path and a reminder that the file is uncommitted and needs the user's review and commit. Nothing SHALL be printed for this when no file was created.
+
+#### Scenario: Action list
+- **WHEN** `frip discover` creates `.fripouille.yml` in `b` and `c`
+- **THEN** the last lines on standard error list `b` and `c` with their paths and say each file needs reviewing and committing
+
 ### Requirement: Discover without a terminal
 When standard input or standard error is not a terminal, `frip discover` SHALL NOT prompt. Without flags it SHALL treat every new project as skipped and list each on standard error with the command that would register it, and exit with status 0. `--create` SHALL create `.fripouille.yml` for every new project, and `--ignore` SHALL add every new project to the hub's ignored list; the two flags SHALL NOT be combined.
 
@@ -186,7 +208,7 @@ When standard input or standard error is not a terminal, `frip discover` SHALL N
 
 #### Scenario: Create all
 - **WHEN** the user runs `frip discover --create` without a terminal and `b` and `c` are new
-- **THEN** both get a `.fripouille.yml` and are reported as `created`
+- **THEN** both get a `.fripouille.yml` (unless one has uncommitted changes) and are reported as `created`
 
 #### Scenario: Conflicting flags
 - **WHEN** the user runs `frip discover --create --ignore`

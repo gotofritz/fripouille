@@ -20,6 +20,11 @@ means one set of canonical version numbers later, so `--config` goes.
   **ignore** it, or **skip**. Without a terminal it never prompts: it lists
   new projects with a hint and exits 0, or applies `--create` / `--ignore`
   to all of them.
+- `discover` never creates `.fripouille.yml` in a repo with uncommitted
+  changes: on a terminal it asks retry or skip, without one it skips with a
+  warning.
+- The run ends with the list of repos that got a new `.fripouille.yml` and
+  need the user to review and commit it.
 - Known projects get a one-line summary of their `.fripouille.yml`.
 - New **hub** file, `~/.config/fripouille/hub.yml` next to the config,
   written only by frip: registered `instances` and the `ignored` list.
@@ -30,7 +35,8 @@ means one set of canonical version numbers later, so `--config` goes.
 
 1. Ignoring a repository writes the hub, never the hand-edited config.
 2. `discover` creates `.fripouille.yml` but never commits it; the user
-   reviews and commits.
+   reviews and commits. Creating branches and PRs per repo would be the
+   ideal, but is a later change.
 3. Instances whose folder disappeared are reported, not removed. Repair is
    for a later `frip doctor`.
 

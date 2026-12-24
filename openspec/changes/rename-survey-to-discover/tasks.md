@@ -18,6 +18,8 @@ skill). Apply after `add-stack-detection` is archived.
 - [ ] 3.1 Mark projects `known` or `new` and drop hub-ignored ones from the report; verify the Known and new repositories scenarios
 - [ ] 3.2 Write `.fripouille.yml` from detected components in `internal/instance` (with `unknown` meaning undeclared on read); verify a round-trip test
 - [ ] 3.3 Add the prompter interface, terminal detection and the flag-driven non-interactive mode, rejecting `--create` with `--ignore`; verify the Registering new repositories and Discover without a terminal scenarios with a scripted prompter
+- [ ] 3.6 Refuse to create in a repository with uncommitted changes (read-only `gitx` status query), asking retry or skip on a terminal and skipping with a warning without one; verify the three Dirty repository scenarios
+- [ ] 3.7 End standard error with the list of created repositories needing review and commit; verify the Action list scenario and that nothing is printed when nothing was created
 - [ ] 3.4 Record known and created projects in the hub and warn about missing instance paths; verify the Hub registration scenarios
 - [ ] 3.5 Print the one-line summary per known project; verify the Summary line scenario
 

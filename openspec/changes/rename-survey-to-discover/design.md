@@ -51,11 +51,14 @@ scan.Run (read-only) --> report, new projects
          v
 for each new project (name order):
     decide: prompt (tty) | --create | --ignore | skip (no tty)
-    create -> instance.Write(.fripouille.yml)      status = created
+    create -> dirty? (git status --porcelain, read-only)
+                yes -> prompt retry | skip  (no tty: skip + warning)
+              instance.Write(.fripouille.yml)      status = created
     ignore -> hub.Ignored += path
 hub.Instances += known + created
 hub.Save (atomic: temp file in same dir + rename)
 report.Write(stdout)
+stderr: list of created repos needing review + commit
 ```
 
 Keeping the scan read-only keeps the existing read-only snapshot test
