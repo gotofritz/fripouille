@@ -54,3 +54,19 @@ func TestAdopt(t *testing.T) {
 		t.Error("unknown component: want an error")
 	}
 }
+
+func TestAdopt_thenStatus(t *testing.T) {
+	e := newEnv(t)
+	dir := filepath.Join(e.root, "api")
+	instanceRepo(t, dir, "test:\n\tgo test ./...\n")
+	if _, err := runAdopt(t, dir, "test"); err != nil {
+		t.Fatal(err)
+	}
+	stdout, _, err := runStatus(t, dir, "--root", e.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stdout, "unit: make/go/cli/test") || !strings.Contains(stdout, "state: current") {
+		t.Errorf("status does not show the adopted unit as current:\n%s", stdout)
+	}
+}

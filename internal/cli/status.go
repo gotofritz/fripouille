@@ -55,6 +55,7 @@ func newStatusCmd(getwd func() (string, error)) *cobra.Command {
 				Config:  su.cfg,
 				Git:     gitx.NewRunner(),
 				Ignored: h.Ignored,
+				Units:   h.Units,
 				Strands: strands,
 			})
 			if err != nil {

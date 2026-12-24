@@ -36,27 +36,47 @@
                 "help": {
                   "file": "Makefile",
                   "kind": "required",
-                  "fingerprint": "sha256:eac1ff3d50095e7d"
+                  "fingerprint": "sha256:eac1ff3d50095e7d",
+                  "unit": "make/go/cli/help",
+                  "version": {
+                    "state": "untracked"
+                  }
                 },
                 "install": {
                   "file": "Makefile",
                   "kind": "required",
-                  "fingerprint": "sha256:e2e8c84310fc3dfe"
+                  "fingerprint": "sha256:e2e8c84310fc3dfe",
+                  "unit": "make/go/cli/install",
+                  "version": {
+                    "state": "untracked"
+                  }
                 },
                 "lint": {
                   "file": "Makefile",
                   "kind": "required",
-                  "fingerprint": "sha256:4fc29fb27020b80d"
+                  "fingerprint": "sha256:4fc29fb27020b80d",
+                  "unit": "make/go/cli/lint",
+                  "version": {
+                    "state": "untracked"
+                  }
                 },
                 "qa": {
                   "file": "Makefile",
                   "kind": "required",
-                  "fingerprint": "sha256:4a5c503fe57281fa"
+                  "fingerprint": "sha256:4a5c503fe57281fa",
+                  "unit": "make/go/cli/qa",
+                  "version": {
+                    "state": "untracked"
+                  }
                 },
                 "test": {
                   "file": "Makefile",
                   "kind": "required",
-                  "fingerprint": "sha256:57d3973f34968810"
+                  "fingerprint": "sha256:57d3973f34968810",
+                  "unit": "make/go/cli/test",
+                  "version": {
+                    "state": "untracked"
+                  }
                 }
               }
             }
@@ -90,27 +110,47 @@
                 "help": {
                   "file": "Makefile",
                   "kind": "required",
-                  "fingerprint": "sha256:eac1ff3d50095e7d"
+                  "fingerprint": "sha256:eac1ff3d50095e7d",
+                  "unit": "make/go/cli/help",
+                  "version": {
+                    "state": "untracked"
+                  }
                 },
                 "install": {
                   "file": "Makefile",
                   "kind": "required",
-                  "fingerprint": "sha256:e2e8c84310fc3dfe"
+                  "fingerprint": "sha256:e2e8c84310fc3dfe",
+                  "unit": "make/go/cli/install",
+                  "version": {
+                    "state": "untracked"
+                  }
                 },
                 "lint": {
                   "file": "Makefile",
                   "kind": "required",
-                  "fingerprint": "sha256:4fc29fb27020b80d"
+                  "fingerprint": "sha256:4fc29fb27020b80d",
+                  "unit": "make/go/cli/lint",
+                  "version": {
+                    "state": "untracked"
+                  }
                 },
                 "qa": {
                   "file": "Makefile",
                   "kind": "required",
-                  "fingerprint": "sha256:4a5c503fe57281fa"
+                  "fingerprint": "sha256:4a5c503fe57281fa",
+                  "unit": "make/go/cli/qa",
+                  "version": {
+                    "state": "untracked"
+                  }
                 },
                 "test": {
                   "file": "Makefile",
                   "kind": "required",
-                  "fingerprint": "sha256:57d3973f34968810"
+                  "fingerprint": "sha256:57d3973f34968810",
+                  "unit": "make/go/cli/test",
+                  "version": {
+                    "state": "untracked"
+                  }
                 }
               }
             }

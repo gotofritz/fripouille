@@ -17,6 +17,8 @@ import (
 	"github.com/gotofritz/fripouille/internal/config"
 	"github.com/gotofritz/fripouille/internal/fingerprint"
 	"github.com/gotofritz/fripouille/internal/gitx"
+	"github.com/gotofritz/fripouille/internal/hub"
+	"github.com/gotofritz/fripouille/internal/instance"
 	"github.com/gotofritz/fripouille/internal/report"
 	"github.com/gotofritz/fripouille/internal/scan"
 	"github.com/gotofritz/fripouille/internal/stack"
@@ -34,6 +36,8 @@ type Options struct {
 	Git    *gitx.Runner
 	// Ignored is the hub's ignored list.
 	Ignored []string
+	// Units are the hub's unit versions, for version states.
+	Units map[string]hub.Unit
 	// Strands are the strands to report; every strand when empty.
 	Strands []strand.Strand
 	// Now gives the report time; time.Now when nil.
@@ -90,11 +94,49 @@ type File struct {
 	Fingerprint string `yaml:"fingerprint" json:"fingerprint"`
 }
 
-// Target is an item of a strand file: kind is required or local.
+// Target is an item of a strand file: kind is required or local. A
+// required target is a unit, with a version state.
 type Target struct {
-	File        string `yaml:"file" json:"file"`
-	Kind        string `yaml:"kind" json:"kind"`
-	Fingerprint string `yaml:"fingerprint" json:"fingerprint"`
+	File        string   `yaml:"file" json:"file"`
+	Kind        string   `yaml:"kind" json:"kind"`
+	Fingerprint string   `yaml:"fingerprint" json:"fingerprint"`
+	Unit        string   `yaml:"unit,omitempty" json:"unit,omitempty"`
+	Version     *Version `yaml:"version,omitempty" json:"version,omitempty"`
+}
+
+// Version is a unit's state in a component, with the synced and latest
+// version numbers that apply (0 when they do not).
+type Version struct {
+	State  string `yaml:"state" json:"state"`
+	Synced int    `yaml:"synced,omitempty" json:"synced,omitempty"`
+	Latest int    `yaml:"latest,omitempty" json:"latest,omitempty"`
+}
+
+// Version states.
+const (
+	StateCurrent   = "current"
+	StateBehind    = "behind"
+	StateModified  = "modified"
+	StateUnsynced  = "unsynced"
+	StateUntracked = "untracked"
+)
+
+// versionState compares a target's fingerprint with its unit's versions
+// and the component's synced entry.
+func versionState(unit hub.Unit, synced instance.Synced, hasSynced bool, fp string) *Version {
+	latest := unit.Latest()
+	switch {
+	case latest == 0:
+		return &Version{State: StateUntracked}
+	case !hasSynced:
+		return &Version{State: StateUnsynced, Latest: latest}
+	case unit.Versions[synced.Version].Fingerprint != fp:
+		return &Version{State: StateModified, Synced: synced.Version, Latest: latest}
+	case synced.Version < latest:
+		return &Version{State: StateBehind, Synced: synced.Version, Latest: latest}
+	default:
+		return &Version{State: StateCurrent, Synced: synced.Version, Latest: latest}
+	}
 }
 
 // Target kinds.
@@ -169,9 +211,11 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 		ByInstance: map[string]Instance{},
 		ByStrand:   map[string]StrandReport{},
 	}}
-	b := builder{ctx: ctx, git: opts.Git, groups: map[string]map[string]*groupAcc{}}
+	b := builder{ctx: ctx, git: opts.Git, units: opts.Units, groups: map[string]map[string]*groupAcc{}}
 	for _, name := range instances(sc, opts.Cwd) {
 		p := sc.Report.ByProject[name]
+		inst, _ := instance.Load(p.Path) // scan already reported its warnings
+		b.synced = inst.Synced
 		entry := Instance{Path: p.Path, GitHub: p.GitHub, Components: componentInfo(p.Components), Strands: map[string]*InstanceStrand{}}
 		for _, s := range strands {
 			entry.Strands[s.Name()] = b.instanceStrand(name, p, sc.Files[name], sc.HasGit[name], s)
@@ -238,6 +282,8 @@ func within(p, dir string) bool {
 type builder struct {
 	ctx      context.Context
 	git      *gitx.Runner
+	units    map[string]hub.Unit
+	synced   map[string]map[string]instance.Synced
 	warnings []string
 	// groups is keyed by strand name, then group key.
 	groups map[string]map[string]*groupAcc
@@ -348,6 +394,10 @@ func (b *builder) component(inst, dir, comp string, info report.Component, paths
 			continue
 		}
 		t.Kind = KindRequired
+		if key, ok := strand.UnitKey(s, info.Languages, info.Function, name); ok {
+			sy, has := b.synced[comp][key]
+			t.Unit, t.Version = key, versionState(b.units[key], sy, has, t.Fingerprint)
+		}
 		c.Targets[name] = t
 		add(acc.targets, name, t.Fingerprint, c.Files[t.File].LastCommit, member)
 	}
