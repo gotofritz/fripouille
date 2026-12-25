@@ -157,7 +157,9 @@ stay beside the shared one, so the user decides.
   methods: set a variable, set a secret
 - `internal/setup`: the plan and the steps, on the store, `gitx.Writer` and, for
   github, the two above as interfaces
-- `internal/strand`: an optional interface for a strand's starters, from plain data
+- `internal/strand`: the starters, as functions of plain data. An interface would
+  hide that the two have nothing in common: one needs the includes, the other the
+  settings on GitHub
 
 `status` keeps the read-only runner, so it still cannot change anything.
 

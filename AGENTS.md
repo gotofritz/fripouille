@@ -34,7 +34,8 @@ internal/config/    locate, load and validate fripouille.yml
 internal/ignore/    gitignore-style pattern matcher
 internal/discover/  find project roots under a root
 internal/gitx/      git runner (read-only: no shell, timeouts, fsmonitor and pager off) and a write-limited writer
-internal/ghx/       gh runner: read-only questions to GitHub (no shell, timeouts, no prompts)
+internal/ghx/       gh runner: read-only questions to GitHub (no shell, timeouts, no prompts) and a writer for variables and secrets
+internal/hcp/       the few HCP Terraform API requests frip setup github needs; never state
 internal/stack/     components and their languages, tools, function, from a path list
 internal/instance/  read and create a repository's own .fripouille.yml
 internal/hub/       load / save hub.yml: the root, known and ignored repositories, unit versions
@@ -45,11 +46,12 @@ internal/strand/    strands (kinds of config frip compares): make, its targets a
 internal/fingerprint/ content hash with line endings normalised
 internal/status/    orchestration: scan + strand + fingerprint + git dates + ghx -> status report
 internal/adopt/     orchestration: scan + strand + store -> a new unit version
+internal/setup/     orchestration: scan + store + strand + gitx writer, and for github ghx + hcp -> a strand a repository lacks
 internal/update/    orchestration: store + strand + gitx writer -> merged units on a new branch
 ```
 
-`scan`, `status`, `adopt`, `update` and `store` sit above the leaf packages (`status`
-and `adopt` use `scan`); the leaf packages do not depend on each other. Scan is read-only: it never writes under the root, never runs
+`scan`, `status`, `adopt`, `setup`, `update` and `store` sit above the leaf packages
+(`status`, `adopt` and `setup` use `scan`); the leaf packages do not depend on each other. Scan is read-only: it never writes under the root, never runs
 anything from a project, and calls git only through `gitx` for read-only
 queries. Writing is a separate step in `cli` (the `discover` command): it
 creates a new repository's `.fripouille.yml` only with the user's consent or
@@ -78,17 +80,28 @@ belong to the whole repository (`strand.RepositoryWide`), callers give it every
 file and use component `.`. `scan` lists the files of the top `.github/`, but
 component search does not look there. Strands whose units need
 something on GitHub implement `Needer`: the names of variables and secrets, and
-the workflow that applies the unit. `status` asks about them through `ghx`, the
-only package that uses the network; every other command stays offline. `ghx`
-runs the user's `gh` with `GET` requests only, never holds a token, and drops
-variable values. When it cannot ask, the setup is `unchecked` with a warning, and
-the report and exit status stay as they were. Components are compared within
+the workflow that applies the unit. `status` asks about them through `ghx`, whose
+`Runner` runs the user's `gh` with `GET` requests only. When it cannot ask, the
+setup is `unchecked` with a warning, and the report and exit status stay as they
+were. Components are compared within
 `<languages>/<function>` groups; units do not depend on the group.
+
+`setup` plans everything first, as steps with a text, and `Apply` runs them in order
+and stops at a failure. A step is left out of the plan when its result is there,
+so running it again finishes the rest. One function, `strand.Missing`, says which
+units are missing, for `status` and `setup`. Starters (`strand.Makefile`,
+`strand.SettingsFiles`) are pure functions of plain data.
+
+Only `status` and `setup github` use the network, through `ghx` and `hcp`; every
+other command stays offline. Only `setup github` changes anything there, through
+`ghx.Writer` (set a variable, set a secret) and `hcp`. No token is printed, written
+to a file, or put in an argument or an error: the HCP Terraform one goes to `gh` on
+standard input, and `gh` itself asks for the GitHub one.
 
 frip commits in two places only. The store (`internal/store`) runs
 `init`, `add`, `reset` and `commit`, inside the store only, after
 checking it is clean, with hooks off and a fixed `frip` author. In users'
-repositories, only `update` writes, and only through `gitx.Writer`, whose
+repositories, only `setup` and `update` write, and only through `gitx.Writer`, whose
 fixed methods make objects, a commit built in a temporary index, a new
 branch (refusing an existing one) and a new worktree: never a checkout, an
 index change, a working-file change or a push, with hooks off and a fixed

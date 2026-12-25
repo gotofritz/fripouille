@@ -29,6 +29,7 @@ it works, how to do the usual tasks, and what each command does.
   - [frip init](#frip-init)
   - [frip discover](#frip-discover)
   - [frip status](#frip-status)
+  - [frip setup](#frip-setup)
   - [frip adopt](#frip-adopt)
   - [frip update](#frip-update)
   - [frip doctor](#frip-doctor)
@@ -60,13 +61,14 @@ settings kept as Terraform. Agent instructions are planned [TBD].
 
 Three things to know before you start:
 
-- **frip does not touch your work in progress.** Updates go to a new branch for
-  you to review. Your checked-out branch, index and files stay as they are.
+- **frip does not touch your work in progress.** What it adds or updates goes to
+  a new branch for you to review. Your checked-out branch, index and files stay as
+  they are.
 - **frip never pushes.** You push and open the pull requests. The network is used
-  by `frip status` only, to read whether the
-  [GitHub settings](#github-settings) work.
+  for the [GitHub settings](#github-settings) only: `frip status` reads whether
+  they work, and `frip setup github` sets up what they need, once you agree.
 - **frip never runs anything from your repositories.** It reads files and calls
-  `git`, and [`gh`](https://cli.github.com) for that one check.
+  `git`, and [`gh`](https://cli.github.com) for the GitHub settings.
 
 ### What frip expects
 
@@ -120,7 +122,7 @@ flowchart LR
 
     frip -- "discover, status: read" --> root
     api -- "adopt: committed files" --> frip
-    frip -- "update: new branch" --> worker
+    frip -- "setup, update: new branch" --> worker
     frip <-- "what frip knows" --> hub
     frip <-- "versions" --> units
 ```
@@ -288,25 +290,32 @@ Do this once, to go from a folder of unrelated repositories to one frip knows.
 
 ### Bring a repository onto the shared includes
 
-`frip update` only updates units a repository already has, so the first copy is
-made by hand. [TBD] frip will offer to add missing units itself
-([#16](https://github.com/gotofritz/fripouille/issues/16)).
+`frip update` only updates units a repository already has. `frip setup make`
+gives it the ones it is missing.
 
-1. **Find the latest version** of each unit, then copy it from the store. With
-   the default store, and version 2 of `make/go` and 1 of `make/common`:
+1. **Run it in the repository.** It takes the latest versions from the store and
+   puts them on a new branch, with their versions recorded in `.fripouille.yml`:
 
-   ```bash
-   ls ~/.local/share/fripouille/units/make/go    # 1 2
+   ```text
+   $ cd ~/work/worker && frip setup make
+   worker: this will
+     add make/common version 1 and make/go version 2 on the new branch frip/setup-make
 
-   cd ~/work/worker
-   mkdir -p mk
-   cp -R ~/.local/share/fripouille/units/make/common/1/. mk/
-   cp -R ~/.local/share/fripouille/units/make/go/2/. mk/
+   Makefile is yours, so frip leaves it alone. Add these lines to it, and take out the targets the includes now have:
+
+   include mk/common.mk
+   include mk/go.mk
+
+   Go ahead? [y/N] y
+   created branch frip/setup-make: look at it, then push it and open a pull request
    ```
 
-2. **Trim the Makefile.** Add the settings and `include` lines, and delete the
-   targets that now come from the includes. Keep the ones that are the
-   repository's own:
+   A repository without a `Makefile` gets one too, with those lines and a
+   commented line for each setting an include cannot do without.
+
+2. **Trim the Makefile**, on that branch. Add the settings and `include` lines,
+   and delete the targets that now come from the includes. Keep the ones that are
+   the repository's own:
 
    ```make
    BIN := worker
@@ -318,22 +327,13 @@ made by hand. [TBD] frip will offer to add missing units itself
 3. **Check that it works**, for example with `make help` and `make qa`. If you
    renamed or dropped a target, look for its old name in CI and the docs.
 
-4. **Commit, then record the versions.** The files match the latest version, so
-   `adopt` makes no new one: it only notes in `.fripouille.yml` which version
-   the repository has.
+4. **Commit, push and merge.** There is nothing to `adopt`: the versions are
+   recorded already.
 
-   ```bash
-   git add Makefile mk
-   git commit -m "build: use the shared makefiles"
-   frip adopt make common
-   frip adopt make go
-   git add .fripouille.yml
-   git commit -m "chore: track the shared makefiles with frip"
-   ```
-
-If the repository already has a `mk/go.mk` that differs from the store's, `adopt`
-refuses and says to update first. Copy the latest version over it as in step 1,
-and redo your changes on top once the version is recorded.
+If the repository already has a `mk/go.mk`, frip leaves it alone and says so. When
+it is the same as the store's latest version, `frip adopt make go` records it.
+When it differs, `adopt` refuses: delete your copy and commit that, run
+`frip setup make`, and redo your changes on top.
 
 ### Improve something once and copy it everywhere
 
@@ -427,9 +427,10 @@ If the new version removed helper files, delete them by hand: `cp` does not.
    make a first commit.
 2. Run `frip discover` and answer `c` to register it. Check the function in
    `.fripouille.yml`, and commit the file.
-3. Follow [Bring a repository onto the shared includes](#bring-a-repository-onto-the-shared-includes).
-   With no old targets to move, it is only the copy, a short `Makefile` and
-   `frip adopt`.
+3. Run `frip setup make`. With no old targets to move, all that is left is to give
+   the settings the new `Makefile` asks for, such as `BIN`.
+4. If the repository is on GitHub and public, run `frip setup github` too, for its
+   [GitHub settings](#github-settings).
 
 From then on `frip update` keeps it current, like the others.
 
@@ -579,6 +580,7 @@ until the store exists, and tell you to run `frip init`.
 | [`frip init`](#frip-init) | set frip up on this machine | the store, sometimes the config |
 | [`frip discover`](#frip-discover) | find repositories and register new ones | the hub, and new `.fripouille.yml` files you agree to |
 | [`frip status`](#frip-status) | show how the repositories compare | nothing |
+| [`frip setup`](#frip-setup) | give a repository the units it is missing | a new branch in the repository; for GitHub settings, also a workspace in HCP Terraform, and Actions variables and secrets |
 | [`frip adopt`](#frip-adopt) | make a repository's unit the next version | the store, the repository's `.fripouille.yml` |
 | [`frip update`](#frip-update) | bring repositories to the latest versions | a new branch in each repository |
 | [`frip doctor`](#frip-doctor) | show where frip's files are | nothing |
@@ -754,6 +756,33 @@ The summary is made to be piped to `yq`: see
 
 [TBD] A to-do view, and a `frip check` for CI
 ([#20](https://github.com/gotofritz/fripouille/issues/20)).
+
+### `frip setup`
+
+`frip setup <strand>` gives the repository you are in a strand:
+
+```bash
+cd ~/work/worker && frip setup make    # the component you are in
+frip setup make --component ui         # another component
+frip setup github                      # the GitHub settings, and what they need
+```
+
+It adds the units the repository is missing, in the store's latest version, and a
+first version of the files that are its own when there are none: the `Makefile`,
+or `infra/main.tf` and `infra/imports.tf`. All of it is one commit on a new branch,
+`frip/setup-make` or `frip/setup-github`, made as [`frip update`](#frip-update)
+makes its own: nothing you have checked out changes, and nothing is pushed.
+
+On a terminal frip lists everything it will do, including the files it replaces, and
+asks once. Without a terminal it only prints the list, unless you pass `--yes`.
+What is there already is left alone, so you can run it again at any time. Units
+under `not_needed`, and ones that are there but not recorded, are left alone too.
+
+If the branch already exists, frip adds no files. Merge the branch, or delete it to
+start again.
+
+What `frip setup github` does outside the repository, and its options, is under
+[GitHub settings](#github-settings). `frip setup make` does not use the network.
 
 ### `frip adopt`
 
@@ -978,22 +1007,36 @@ Actions permissions. Any other `.tf` file is the repository's own too.
   newer provider, run
   `terraform providers lock -platform=darwin_arm64 -platform=linux_amd64`.
 
-To give a repository its settings, copy the latest version from the store, write
-the two files that are its own, and record the version once the copy is
-committed:
+To give a repository its settings, sign in once with `gh auth login` and
+`terraform login`, and run `frip setup github` in the repository:
 
-```bash
-cd ~/work/worker
-cp -R ~/.local/share/fripouille/units/github/settings/1/. .
-$EDITOR infra/main.tf infra/imports.tf
-git add infra .github && git commit -m "ci: keep the GitHub settings as Terraform"
-frip adopt github settings    # records version 1
+```text
+$ cd ~/work/worker && frip setup github
+me/worker: this will
+  create the HCP Terraform workspace worker-workspace in me
+  set the variables TF_CLOUD_ORGANIZATION and TF_WORKSPACE
+  create an HCP Terraform token and save it as the secret TF_API_TOKEN
+  ask you for a GitHub token and save it as the secret TF_GITHUB_TOKEN
+  add github/settings version 1 on the new branch frip/setup-github
+    with a first infra/imports.tf and infra/main.tf
+Go ahead? [y/N]
 ```
 
-`infra/README.md` has the HCP Terraform workspace, tokens and variables it
-needs before the first plan, and [`frip status`](#frip-status) says whether they
-are there and work. [TBD] frip will set those up
-([#42](https://github.com/gotofritz/fripouille/issues/42)).
+- **One step is yours.** GitHub lets no program create a token, so frip opens its
+  form, filled in. You choose the repository, generate the token, and paste it when
+  `gh` asks. frip never sees it.
+- **`main.tf` starts from what GitHub has now**, so the plan on the pull request
+  shows only what the house rules change. If the settings are already in Terraform
+  files of yours, frip prints `main.tf` and `imports.tf` for you to merge instead.
+- **If something fails**, run the command again. It does what is left.
+- `--org` and `--workspace` choose other names in HCP Terraform. frip refuses a
+  workspace that holds another repository's state.
+- **Both tokens last 366 days**, the longest GitHub allows.
+  `frip setup github --renew` replaces them, and says where to delete the old ones.
+
+Then push the branch and open a pull request. The merge applies the settings, and
+[`frip status`](#frip-status) says whether they work. `infra/README.md` has the
+same setup step by step, to do or check by hand.
 
 ## Glossary
 
