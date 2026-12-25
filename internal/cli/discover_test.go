@@ -26,7 +26,7 @@ func surveyTree(t *testing.T) string {
 		t.Fatal(err)
 	}
 	cmd := exec.Command("git", "-C", repoDir, "init", "-q")
-	cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_COUNT=0")
+	cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("git init: %v\n%s", err, out)
 	}
@@ -46,7 +46,13 @@ func TestMain(m *testing.M) {
 		"XDG_DATA_HOME":       filepath.Join(dir, "data"),
 		"GIT_CONFIG_GLOBAL":   os.DevNull,
 		"GIT_CONFIG_NOSYSTEM": "1",
-		"GIT_CONFIG_COUNT":    "0",
+		"GIT_CONFIG_COUNT":    "2",
+		// No background maintenance after a commit: it could write under
+		// .git while a test compares the tree before and after.
+		"GIT_CONFIG_KEY_0":   "maintenance.auto",
+		"GIT_CONFIG_VALUE_0": "false",
+		"GIT_CONFIG_KEY_1":   "gc.auto",
+		"GIT_CONFIG_VALUE_1": "0",
 	} {
 		if err := os.Setenv(k, v); err != nil {
 			panic(err)

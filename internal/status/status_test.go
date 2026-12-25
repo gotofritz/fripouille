@@ -22,7 +22,11 @@ import (
 var update = flag.Bool("update", false, "rewrite golden files")
 
 func TestMain(m *testing.M) {
-	for k, v := range map[string]string{"GIT_CONFIG_GLOBAL": os.DevNull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_COUNT": "0"} {
+	for k, v := range map[string]string{"GIT_CONFIG_GLOBAL": os.DevNull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_COUNT": "2",
+		// No background maintenance after a commit: it could write under
+		// .git while a test compares the tree before and after.
+		"GIT_CONFIG_KEY_0": "maintenance.auto", "GIT_CONFIG_VALUE_0": "false",
+		"GIT_CONFIG_KEY_1": "gc.auto", "GIT_CONFIG_VALUE_1": "0"} {
 		if err := os.Setenv(k, v); err != nil {
 			panic(err)
 		}
@@ -412,6 +416,11 @@ func TestRun_noContentAndStable(t *testing.T) {
 		golden(t, "testdata/status."+format, out.Bytes())
 	}
 	if after := snapshot(t, root); !reflect.DeepEqual(before, after) {
+		for p := range after {
+			if before[p] != after[p] {
+				t.Errorf("changed: %s", p)
+			}
+		}
 		t.Error("status changed files under the root")
 	}
 	if err := status.Write(&bytes.Buffer{}, status.Report{}, "xml"); err == nil {
