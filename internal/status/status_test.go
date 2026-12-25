@@ -628,12 +628,13 @@ func TestSummarize_behindAndModified(t *testing.T) {
 		Strands: map[string]*status.InstanceStrand{"make": {Components: map[string]status.Component{
 			"ui": {Includes: map[string]status.Include{
 				"common":     {Version: status.Version{State: status.StateBehind, Synced: 3, Latest: 4}},
+				"go":         {Version: status.Version{State: status.StateModified, Synced: 1, Latest: 2}},
 				"typescript": {Version: status.Version{State: status.StateModified, Synced: 2, Latest: 2}},
 				"x":          {Version: status.Version{State: status.StateCurrent, Synced: 1, Latest: 1}},
 			}},
 		}}},
 	}}}
-	want := []string{"make ui: include common is behind (synced 3, latest 4)", "make ui: include typescript is modified (synced 2)"}
+	want := []string{"make ui: include common is behind (synced 3, latest 4)", "make ui: include go is modified (synced 1, latest 2)", "make ui: include typescript is modified (synced 2, latest 2)"}
 	if got := status.Summarize(rep).ByInstance["a"].Issues; !reflect.DeepEqual(got, want) {
 		t.Errorf("issues = %q, want %q", got, want)
 	}

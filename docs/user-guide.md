@@ -359,8 +359,9 @@ Say you improve the `lint` target in `api`, and want it in every Go repository.
      - 'make .: include go is behind (synced 1, latest 2)'
    ```
 
-   A repository that has edits of its own shows as `modified` instead of
-   `behind`. `frip update` covers it all the same.
+   A repository that has edits of its own shows as `modified` instead, as in
+   `include go is modified (synced 1, latest 2)`. When the latest version is
+   newer, `frip update` covers it all the same.
 
 4. **Update them.** Outside a repository, `frip update` covers all of them. It
    shows each diff and asks before creating a branch:
