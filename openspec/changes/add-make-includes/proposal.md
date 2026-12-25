@@ -38,8 +38,9 @@ replaced as a whole without touching a repository's own targets.
   - lists targets a repository defines a second time next to the include
     (`overrides`), instead of warning about them
   - lists the shared includes a component should have and does not
-  - reports **retired names**: `check-ci` is now `qa`, so a component with
-    `check-ci` is told to rename it, not that `qa` is missing
+- A repository can add its own checks to a shared target with a line that
+  has prerequisites and no recipe (`qa: scenarios`). That is not an
+  override.
 - fripouille's own Makefile moves to this layout, as the first source to
   adopt from, and its `check-ci` becomes `qa`.
 
@@ -48,8 +49,9 @@ replaced as a whole without touching a repository's own targets.
 1. Units are keyed by language, not by language and function: every Go
    project shares the same Go targets. Function-specific includes can be
    added when a second function needs different targets.
-2. Renaming is enforced: a retired name is reported even when the new name
-   exists too, so aliases do not count as done.
+2. frip holds no table of old names. Renaming `check-ci` to `qa` happens
+   once per repository, when it moves onto the includes, and belongs to
+   that work (issue #21). Until then `qa` is reported missing, as today.
 3. Nothing is converted. Anything adopted as a single target is left
    behind and has to be adopted again as an include (see design.md,
    Migration).
@@ -74,7 +76,7 @@ replaced as a whole without touching a repository's own targets.
 ### Modified Capabilities
 
 - `strand-make`: shared includes and helper files, the `shared` kind,
-  overrides, retired target names.
+  overrides, additions to a shared target.
 - `versions`: a make unit is a shared include; a version can hold several
   files.
 - `adopt`: adopts an include instead of a target.
@@ -83,8 +85,8 @@ replaced as a whole without touching a repository's own targets.
 
 ## Impact
 
-- `internal/strand`: finds shared includes in a file list, and gains the
-  table of retired names. `UnitKey` no longer depends on the group.
+- `internal/strand`: finds shared includes in a file list, and tells an
+  addition to a target from an override. `UnitKey` no longer depends on the group.
 - `internal/store`: a version is a folder of files instead of one file.
 - `internal/adopt`, `internal/status`, `internal/instance`, `internal/cli`:
   follow the new unit.

@@ -54,6 +54,11 @@ Settings go above the `include` lines so the include can give defaults with
 `?=`, and own targets go below, so that a repository's own copy of a shared
 target wins in make. That matches how `status` reports an override.
 
+A shared `qa` has prerequisites and no recipe, so a repository extends it
+with `qa: scenarios` in its own `Makefile`: make joins the prerequisites of
+both lines. `status` treats a line without a recipe as an addition, not an
+override, because the shared part still applies.
+
 A unit's files are found from their paths alone, so there is no manifest to
 keep in step. *Alternative:* list helper files in a comment inside the
 include. Rejected: it can go stale, and a forgotten file would only show up
@@ -124,7 +129,6 @@ timbuktu:
             test: { file: mk/go.mk, kind: shared, fingerprint: "sha256:..." }
             lint: { file: Makefile, kind: required, fingerprint: "sha256:..." }
           overrides: { lint: go }
-          renames: { check-ci: qa }
           missing: []
 ```
 
@@ -150,8 +154,8 @@ place. CI job names stay, since the ruleset in `infra/` lists them.
   supported yet; issue #22. Repositories with one language per Makefile
   come first.
 - [`check-ci` is mentioned outside Makefiles, and in luthor it is the name
-  of a required check] → frip reports the rename only. Changing the
-  mentions is part of issue #21.
+  of a required check] → frip reports `qa` missing, and no more. Renaming the
+  target and its mentions is part of issue #21.
 - [A repository edits a shared include directly] → that is how
   improvements are made. `status` says `modified`, and `adopt` or a later
   update settles it.

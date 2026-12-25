@@ -20,16 +20,16 @@ A target reported from a shared include SHALL have the kind `shared`, whether or
 - **WHEN** go cli component `api` defines no `qa` in its `Makefile` and has `mk/go.mk`, which defines `qa`
 - **THEN** `qa` is listed with kind `shared` and is not missing
 
-### Requirement: Retired target names
-frip SHALL hold, in its code, a table of retired target names, each with the name that replaces it. The first table SHALL replace `check-ci` with `qa`. A component that defines a retired name outside a shared include SHALL be reported with the rename to make, whether or not it also defines the new name. While the retired name is there, the new name SHALL NOT be reported missing.
+### Requirement: Additions to a shared target
+A target line that has prerequisites and no recipe, for a target that a shared include of the same component defines, SHALL be read as an addition to that target. The target SHALL be reported from the shared include with the kind `shared`, with no override and no warning.
 
-#### Scenario: Old name only
-- **WHEN** go cli component `timbuktu/.` defines `check-ci` and no `qa`
-- **THEN** `frip status` reports the rename of `check-ci` to `qa` for it, and does not report `qa` missing
+#### Scenario: Repository adds a check to a shared target
+- **WHEN** a component's `mk/go.mk` defines `qa` and its `Makefile` has the line `qa: scenarios` with no recipe
+- **THEN** `qa` is reported from `mk/go.mk` with kind `shared`, and is not listed as an override
 
-#### Scenario: Alias kept
-- **WHEN** a component defines both `qa` and `check-ci`
-- **THEN** the rename of `check-ci` to `qa` is still reported
+#### Scenario: Line with a recipe
+- **WHEN** a component's `mk/go.mk` defines `qa` and its `Makefile` has `qa: scenarios` followed by a recipe
+- **THEN** `qa` is reported from `Makefile` and listed as an override
 
 ## MODIFIED Requirements
 
@@ -52,7 +52,7 @@ The targets of a component SHALL be gathered from all its Makefiles, including `
 frip SHALL hold, in its code, a table of required targets, each row naming a target and the languages and functions it applies to, or `any`. A component SHALL require every target whose row matches one of its languages and its function. The table SHALL require `help`, `qa`, `lint` and `test` for every component, and `install` for go, rust and swift ones. Targets with no matching row SHALL be `local`, unless they come from a shared include.
 
 #### Scenario: Missing required target
-- **WHEN** go cli component `api` has `help`, `lint` and `test` but no `qa`, no `check-ci` and no `install`
+- **WHEN** go cli component `api` has `help`, `lint` and `test` but no `qa` and no `install`
 - **THEN** `frip status` reports `qa` and `install` as missing for `api/.`
 
 #### Scenario: Language-specific target

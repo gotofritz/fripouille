@@ -5,7 +5,7 @@ Every task is test first (`red -> green -> refactor`, see the `tdd` skill).
 ## 1. Units in the make strand (`internal/strand`)
 
 - [ ] 1.1 Find shared includes and their helper files in a component's file list, and key them `make/<name>`; verify with table tests for the Shared includes and Unit identity scenarios
-- [ ] 1.2 Add the retired names table and the renames it gives for a set of targets; verify the Retired target names scenarios
+- [ ] 1.2 Tell a target line without a recipe from a definition with one; verify with table tests, including a recipe on the same line (`qa: ; cmd`), a recipe after a blank line and an empty recipe
 - [ ] 1.3 Say which includes a component's languages and files call for; verify the Missing shared includes scenarios at strand level
 
 ## 2. Versions with several files (`internal/store`, `internal/fingerprint`, `internal/instance`)
@@ -23,9 +23,9 @@ Every task is test first (`red -> green -> refactor`, see the `tdd` skill).
 ## 4. Status (`internal/status`)
 
 - [ ] 4.1 Report includes with unit, fingerprint and version state, and drop units from targets; verify the Unit versions in status scenarios and the YAML and JSON golden files
-- [ ] 4.2 Report the `shared` kind and overrides; verify the Targets of a component, Targets from a shared include and Required targets scenarios
-- [ ] 4.3 Report renames and missing includes; verify the Retired target names and Missing shared includes scenarios
-- [ ] 4.4 Update the status section of `README.md`, `docs/glossary.md` (unit, shared include, override, retired name, adopt) and `AGENTS.md` Architecture; verify none of them still calls a target a unit
+- [ ] 4.2 Report the `shared` kind and overrides, and leave out additions; verify the Targets of a component, Targets from a shared include and Required targets scenarios
+- [ ] 4.3 Report missing includes; verify the Missing shared includes scenarios
+- [ ] 4.4 Update the status section of `README.md`, `docs/glossary.md` (unit, shared include, override, adopt) and `AGENTS.md` Architecture; verify none of them still calls a target a unit
 
 ## 5. fripouille's own Makefile
 
