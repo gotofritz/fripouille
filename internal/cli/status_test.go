@@ -41,13 +41,24 @@ func TestStatus(t *testing.T) {
 	if err != nil {
 		t.Fatalf("status error = %v", err)
 	}
-	for _, want := range []string{"status_at:", "strands:\n  - make", "  api:", "  worker:", "go/cli:"} {
+	for _, want := range []string{"status_at:", "strands:\n  - make", "  api:", "  worker:", "new:\n  fresh: ", "issues:"} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("stdout lacks %q:\n%s", want, stdout)
 		}
 	}
-	if strings.Contains(stdout, "fresh") {
-		t.Error("a repository without .fripouille.yml is reported")
+	for _, unwanted := range []string{"go/cli:", "fingerprint", "last_commit"} {
+		if strings.Contains(stdout, unwanted) {
+			t.Errorf("the summary holds %q:\n%s", unwanted, stdout)
+		}
+	}
+	verbose, _, err := runStatus(t, e.root, "--root", e.root, "--verbose")
+	if err != nil {
+		t.Fatalf("status --verbose error = %v", err)
+	}
+	for _, want := range []string{"go/cli:", "fingerprint:", "last_commit:", "new:\n  fresh: "} {
+		if !strings.Contains(verbose, want) {
+			t.Errorf("verbose lacks %q:\n%s", want, verbose)
+		}
 	}
 	if !strings.Contains(stderr, "warning: api/.: target test is defined in Makefile and Makefile") {
 		t.Errorf("stderr lacks the duplicate target warning:\n%s", stderr)
