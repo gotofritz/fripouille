@@ -52,5 +52,6 @@ page only fixes the vocabulary.
 | **version** | a unit's canonical content, numbered 1, 2, 3, ... per unit, kept in the store. Linear: no branches |
 | **synced** | in the instance file, the version of each unit the repository last received or adopted |
 | **mode** | how a unit is kept in a repository: `managed` (updated), `seeded` (written once) or `local` (never touched) |
+| **doctor** | `frip doctor`: print the config, store, root and supported strands; runs without a store |
 | **adopt** | `frip adopt <strand> <item>`: make a repository's committed item (a make target) the next version of its unit |
 | **update** | bring a repository's managed units to the latest versions with a 3-way merge, on a new branch [`add-update`] |
