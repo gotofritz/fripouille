@@ -9,6 +9,7 @@ it works, how to do the usual tasks, and what each command does.
 
 - [Introduction](#introduction)
   - [The main idea](#the-main-idea)
+  - [What frip expects](#what-frip-expects)
   - [Architecture](#architecture)
   - [How an improvement travels](#how-an-improvement-travels)
 - [Before you start](#before-you-start)
@@ -63,6 +64,35 @@ Three things to know before you start:
   requests.
 - **frip never runs anything from your repositories.** It reads files and calls
   `git`.
+
+### What frip expects
+
+frip makes a few assumptions about how you work:
+
+- **Your repositories live under one folder**, the root, such as `~/work`. They
+  can sit directly in it or a level or two down, as in `~/work/clientA/api`
+  (`max_depth` in [the config](#the-config) sets how far frip looks).
+- **Each project is a git repository.** If you keep worktrees side by side, as
+  in `~/work/api/main` and `~/work/api/feature-x`, name the main one in
+  `root_subpath`, also in the config.
+- **Each part of a repository has its manifest in its own folder**: `go.mod`,
+  `package.json`, `pyproject.toml` and so on. That is how frip knows what is
+  there. One part at the top of the repository is fine, and so are several, such
+  as `server/` and `ui/`.
+- **make is the build tool.** It is the only one frip compares and keeps in sync,
+  at least for now. You can still use pnpm, uv, cargo or anything else: the make
+  targets call them, so that `make test` means the same thing in every
+  repository.
+- **Every Makefile has the same basic targets**: `help`, `lint`, `test` and
+  `qa`, plus `install` for Go, Rust and Swift. frip reports the ones that are
+  missing.
+- **What is shared lives in `mk/`**, and what is the repository's own stays in
+  its `Makefile`. See [Shared includes](#shared-includes).
+
+Your repositories do not have to look like this on the first day. A repository
+without a Makefile can still be registered, and
+[Onboard a folder of repositories](#onboard-a-folder-of-repositories) takes you
+there step by step.
 
 ### Architecture
 

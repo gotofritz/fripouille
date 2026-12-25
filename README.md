@@ -7,7 +7,8 @@ keeps numbered versions of the parts they share. Improve a shared part in one
 repository, and frip brings the others up to date, each on a new branch for you
 to review. It never pushes and never touches your work in progress.
 
-It is at an early stage: Makefiles are the only thing it handles so far.
+It is at an early stage. It expects your repositories to live under one folder
+and to use make, the only build tool it handles for now.
 
 ## Example
 
