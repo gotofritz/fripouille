@@ -121,7 +121,7 @@ func issues(strandName string, is *InstanceStrand) []string {
 			case StateBehind:
 				out = append(out, fmt.Sprintf("%sinclude %s is behind (synced %d, latest %d)", prefix, name, v.Synced, v.Latest))
 			case StateModified:
-				out = append(out, fmt.Sprintf("%sinclude %s is modified (synced %d)", prefix, name, v.Synced))
+				out = append(out, fmt.Sprintf("%sinclude %s is modified (synced %d, latest %d)", prefix, name, v.Synced, v.Latest))
 			case StateUnsynced:
 				out = append(out, fmt.Sprintf("%sinclude %s is unsynced (latest %d)", prefix, name, v.Latest))
 			}
