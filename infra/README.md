@@ -1,17 +1,26 @@
 # GitHub settings
 
 The repository's settings on GitHub, kept as Terraform. Change a setting here,
-not on GitHub. `main.tf` has one `module` block per repository; the house rules
-are in `modules/repository/`:
+not on GitHub.
+
+- `main.tf` and `imports.tf` are this repository's own: its name, description
+  and required checks, and anything only it needs
+- everything else here, and `.github/workflows/terraform.yml`, is the same in
+  every repository and managed by
+  frip as `github/settings`: do not edit it for one repository
+
+The house rules are in `modules/repository/`:
 
 - `main` is the default branch, and changes only through a pull request whose
   checks pass
 - squash merges only, and a branch is deleted once merged
 - no `claude/…` branches: creating one or pushing to one is refused, deleting
-  one is allowed. `.claude/hooks/check-branch-name.sh` enforces the same rule
-  locally
+  one is allowed
+- secret scanning and push protection are on
 
-Copied from `terraform/github/` in [griot](https://github.com/gotofritz/griot).
+The repository must be public: on GitHub's free plan a private one has no
+rulesets. The plan fails on a private repository. Visibility is never changed
+from here, and neither is GitHub Pages.
 
 ## Apply
 
@@ -55,5 +64,6 @@ After the first apply nobody, the owner included, pushes to `main` directly.
 ## What it does not cover
 
 Terraform leaves these as they are: Actions permissions, secrets and variables;
-Dependabot alerts; secret scanning; environments, webhooks, deploy keys,
-collaborators and Pages; labels (`main.tf` sets none).
+Dependabot alerts; environments, webhooks, deploy keys and collaborators;
+visibility and Pages; labels, unless `main.tf` sets some. A repository that
+needs one of them adds its own resource to `main.tf`.
