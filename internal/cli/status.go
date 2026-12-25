@@ -14,6 +14,7 @@ import (
 // newStatusCmd builds the status command; getwd gives the working folder.
 func newStatusCmd(getwd func() (string, error)) *cobra.Command {
 	var root, format string
+	var verbose bool
 	all := strand.All()
 	selected := make([]bool, len(all))
 	cmd := &cobra.Command{
@@ -50,13 +51,14 @@ func newStatusCmd(getwd func() (string, error)) *cobra.Command {
 				}
 			}
 			res, err := status.Run(cmd.Context(), status.Options{
-				Root:    rootDir,
-				Cwd:     cwd,
-				Config:  su.cfg,
-				Git:     gitx.NewRunner(),
-				Ignored: h.Ignored,
-				Units:   h.Units,
-				Strands: strands,
+				Root:      rootDir,
+				Cwd:       cwd,
+				Config:    su.cfg,
+				Git:       gitx.NewRunner(),
+				Ignored:   h.Ignored,
+				Units:     h.Units,
+				Instances: h.Instances,
+				Strands:   strands,
 			})
 			if err != nil {
 				return err
@@ -66,11 +68,15 @@ func newStatusCmd(getwd func() (string, error)) *cobra.Command {
 					return err
 				}
 			}
-			return status.Write(cmd.OutOrStdout(), res.Report, format)
+			if verbose {
+				return status.Write(cmd.OutOrStdout(), res.Report, format)
+			}
+			return status.Write(cmd.OutOrStdout(), status.Summarize(res.Report), format)
 		},
 	}
 	cmd.Flags().StringVar(&root, "root", "", "folder to look in (default: root from config, else the current folder)")
 	cmd.Flags().StringVar(&format, "format", "yaml", "output format: yaml or json")
+	cmd.Flags().BoolVarP(&verbose, "verbose", "v", false, "report every file and target, with dates, fingerprints and variants")
 	for i, s := range all {
 		cmd.Flags().BoolVar(&selected[i], s.Name(), false, "report the "+s.Name()+" strand (default: every strand)")
 	}

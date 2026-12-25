@@ -80,7 +80,7 @@ func TestAdopt_thenStatus(t *testing.T) {
 	if _, err := runAdopt(t, dir, "make", "go"); err != nil {
 		t.Fatal(err)
 	}
-	stdout, _, err := runStatus(t, dir, "--root", e.root)
+	stdout, _, err := runStatus(t, dir, "--root", e.root, "--verbose")
 	if err != nil {
 		t.Fatal(err)
 	}
