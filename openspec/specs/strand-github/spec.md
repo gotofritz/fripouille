@@ -51,7 +51,7 @@ The github strand SHALL read files as plain text. No frip command that uses it S
 
 #### Scenario: Remote state
 - **WHEN** an instance's `infra/versions.tf` has a `cloud` block
-- **THEN** `frip status` lists the file without making a network request
+- **THEN** `frip status` lists the file without contacting HCP Terraform
 
 ### Requirement: settings unit
 The github strand SHALL have one unit, `github/settings`, made of these files of an instance, by path from its top folder: every file under `infra/modules/repository/`, and `infra/versions.tf`, `infra/.terraform.lock.hcl`, `infra/.gitignore`, `infra/README.md` and `.github/workflows/terraform.yml`. An instance SHALL have the unit when it has `infra/modules/repository/main.tf`. Every other Terraform file SHALL be the repository's own.
@@ -78,3 +78,10 @@ The github strand SHALL have one unit, `github/settings`, made of these files of
 #### Scenario: Private repository
 - **WHEN** the hub has a version of the unit and `events-calendar`'s `.fripouille.yml` has `not_needed: { .: [github/settings] }`
 - **THEN** `settings` is not listed as missing from `events-calendar`
+
+### Requirement: What the settings unit needs on GitHub
+The github strand SHALL state what `github/settings` needs on GitHub to work: the Actions variables `TF_CLOUD_ORGANIZATION` and `TF_WORKSPACE`, the Actions secrets `TF_API_TOKEN` and `TF_GITHUB_TOKEN`, all on the repository, and a successful run of `terraform.yml` started by a push.
+
+#### Scenario: Names used by the workflow
+- **WHEN** the unit's `.github/workflows/terraform.yml` is read
+- **THEN** the variables and secrets it uses are the four the strand states

@@ -70,21 +70,23 @@ report still has the run.
 
 ### Through `gh`
 
-`gh` is already signed in, handles its own token, and works with GitHub
-Enterprise. A new leaf package, `internal/ghx`, runs it as `gitx` runs git: no
-shell, a timeout, no prompts, and only `GET` requests to fixed paths.
+`gh` is already signed in and handles its own token. Only github.com is asked,
+the one host frip knows repositories on. A new leaf package, `internal/ghx`, runs
+it as `gitx` runs git: no shell, a timeout, no prompts, and only `GET` requests to
+fixed paths.
 
 *Alternative:* Go's HTTP client with `gh auth token`. Rejected: frip would hold a
 token.
 
 Repositories are asked at the same time, each request with a time limit of 10
 seconds. When `gh` is missing, signed out or offline, one warning covers all
-of them. When one repository is refused, the warning names it.
+of them: there is one for each reason, naming the repositories. A workflow GitHub
+does not know has not reached the default branch, so it counts as no run.
 
 ### Where the names live
 
 The strand says which variables, secrets and workflow a unit needs, through a
-small optional interface like `Itemizer`. `status` knows no Terraform name, so
+small optional interface, `Needer`, like `Itemizer`. `status` knows no Terraform name, so
 the next unit that needs a secret only lists it.
 
 ## Risks / Trade-offs
@@ -95,5 +97,5 @@ the next unit that needs a secret only lists it.
   files and the same state on GitHub.
 - [Variables come with their values] → frip reads the names and drops the rest;
   a test looks for a value in the output.
-- [Tests must not reach GitHub] → they use a fake `gh` program, as tests of a
-  missing git do.
+- [Tests must not reach GitHub] → they use a fake `gh`: a copy of the test
+  binary, so they run on Windows too.

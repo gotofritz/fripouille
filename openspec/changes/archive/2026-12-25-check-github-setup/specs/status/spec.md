@@ -18,7 +18,7 @@ When the github strand is reported, `frip status` SHALL ask GitHub, for each ins
 - **THEN** frip makes no request about `yarkie`
 
 ### Requirement: Setup states
-The verbose report SHALL give, for each instance checked, `setup` under its github strand: a `state`, the `missing_variables` and `missing_secrets` by name, and the last run's result, date and link. The state SHALL be `incomplete` (a name is missing), else `failing` (the last run failed), `never_applied` (no run), or `working`; and `unchecked` when GitHub could not be asked. In the summary every state but `working` and `unchecked` SHALL be an issue.
+The verbose report SHALL give, for each instance checked, `setup` in the unit's entry: a `state`, the `missing_variables` and `missing_secrets` by name, and the last run's result, date and link. The state SHALL be `incomplete` (a name is missing), else `failing` (the last run failed), `never_applied` (no run), or `working`; and `unchecked` when GitHub could not be asked. In the summary every state but `working` and `unchecked` SHALL be an issue.
 
 #### Scenario: Secrets missing
 - **WHEN** `griot` has the unit and both variables, and neither secret

@@ -24,7 +24,7 @@ workflow. A token that expires months later fails just as quietly.
     - 'github .: applying the settings failed on 2027-03-02: https://github.com/...'
   ```
 
-- The verbose report has the details under `setup`.
+- The verbose report has the details under the unit's `setup`.
 - It asks GitHub through the user's own `gh`, so frip never sees a token. Without
   `gh`, a login or a network, status still prints its whole report, with one
   warning that the setup was not checked.
