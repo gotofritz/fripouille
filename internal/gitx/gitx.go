@@ -5,9 +5,11 @@ package gitx
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -223,4 +225,72 @@ func (r *Runner) Head(ctx context.Context, dir string) (string, error) {
 		return "", err
 	}
 	return strings.TrimSpace(out), nil
+}
+
+// CommittedFiles lists the files under dir's folder prefix at HEAD
+// (slash-separated, relative to dir), sorted.
+func (r *Runner) CommittedFiles(ctx context.Context, dir, prefix string) ([]string, error) {
+	out, err := r.Run(ctx, dir, "ls-tree", "-r", "-z", "--name-only", "HEAD", "--", prefix)
+	if err != nil {
+		return nil, err
+	}
+	var files []string
+	for _, f := range strings.Split(out, "\x00") {
+		if f != "" {
+			files = append(files, f)
+		}
+	}
+	sort.Strings(files)
+	return files, nil
+}
+
+// Diff returns a unified diff from old to new, labelled with path; nil
+// content means the file does not exist on that side. Equal content gives
+// "". It runs git diff --no-index on temporary files, outside every
+// repository.
+func (r *Runner) Diff(ctx context.Context, path string, old, new []byte) (string, error) {
+	tmp, err := os.MkdirTemp("", "frip-diff")
+	if err != nil {
+		return "", fmt.Errorf("diff: %w", err)
+	}
+	defer os.RemoveAll(tmp) //nolint:errcheck // best-effort cleanup of a temp folder
+	// A missing side is an empty file, relabelled /dev/null below, so no
+	// platform's null device has to work with git diff.
+	names := [2]string{"old", "new"}
+	for i, data := range [][]byte{old, new} {
+		if err := os.WriteFile(filepath.Join(tmp, names[i]), data, 0o600); err != nil {
+			return "", fmt.Errorf("diff: %w", err)
+		}
+	}
+	from, to := "a/"+path, "b/"+path
+	if old == nil {
+		from = "/dev/null"
+	}
+	if new == nil {
+		to = "/dev/null"
+	}
+	ctx, cancel := context.WithTimeout(ctx, r.Timeout)
+	defer cancel()
+	out, err := r.Command(ctx, tmp, "diff", "--no-index", "--no-color", "--no-ext-diff", "--", names[0], names[1]).Output()
+	var exit *exec.ExitError
+	if err != nil && (!errors.As(err, &exit) || exit.ExitCode() != 1) {
+		return "", fmt.Errorf("diff %s: %w", path, err)
+	}
+	var b strings.Builder
+	header := true // only the lines before the first hunk are relabelled
+	for _, line := range strings.SplitAfter(string(out), "\n") {
+		switch {
+		case !header:
+		case strings.HasPrefix(line, "@@"):
+			header = false
+		case strings.HasPrefix(line, "diff --git "):
+			line = "diff --git a/" + path + " b/" + path + "\n"
+		case strings.HasPrefix(line, "--- "):
+			line = "--- " + from + "\n"
+		case strings.HasPrefix(line, "+++ "):
+			line = "+++ " + to + "\n"
+		}
+		b.WriteString(line)
+	}
+	return b.String(), nil
 }

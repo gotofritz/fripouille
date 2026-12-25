@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/spf13/cobra"
 )
@@ -34,6 +35,12 @@ func New() *cobra.Command {
 	root.AddCommand(newStatusCmd(os.Getwd))
 	root.AddCommand(newAdoptCmd(os.Getwd))
 	root.AddCommand(newDoctorCmd())
+	root.AddCommand(newUpdateCmd(updateDeps{
+		confirmer: newTerminalConfirmer,
+		terminal:  func(in io.Reader, errOut io.Writer) bool { return isTerminal(in) && isTerminal(errOut) },
+		getwd:     os.Getwd,
+		now:       time.Now,
+	}))
 	root.AddCommand(newInitCmd(initDeps{
 		asker:    newTerminalAsker,
 		terminal: func(in io.Reader, errOut io.Writer) bool { return isTerminal(in) && isTerminal(errOut) },
