@@ -224,3 +224,20 @@ func (r *Runner) Head(ctx context.Context, dir string) (string, error) {
 	}
 	return strings.TrimSpace(out), nil
 }
+
+// CommittedFiles lists the files under dir's folder prefix at HEAD
+// (slash-separated, relative to dir), sorted.
+func (r *Runner) CommittedFiles(ctx context.Context, dir, prefix string) ([]string, error) {
+	out, err := r.Run(ctx, dir, "ls-tree", "-r", "-z", "--name-only", "HEAD", "--", prefix)
+	if err != nil {
+		return nil, err
+	}
+	var files []string
+	for _, f := range strings.Split(out, "\x00") {
+		if f != "" {
+			files = append(files, f)
+		}
+	}
+	sort.Strings(files)
+	return files, nil
+}
