@@ -63,10 +63,16 @@ func Load(dir string) (File, []string) {
 	if errors.Is(err, fs.ErrNotExist) {
 		return f, nil
 	}
-	f.Exists = true
 	if err != nil {
+		f.Exists = true
 		return f, []string{fmt.Sprintf("%s: %v", FileName, err)}
 	}
+	return Parse(data)
+}
+
+// Parse reads the content of an instance file, as Load does.
+func Parse(data []byte) (File, []string) {
+	f := File{Exists: true, Components: map[string]string{}, Synced: map[string]map[string]Synced{}}
 	var raw rawFile
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
@@ -115,9 +121,27 @@ func SetSynced(dir, comp, key string, s Synced) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", FileName, err)
 	}
+	out, err := WithSynced(data, comp, key, s)
+	if err != nil {
+		return err
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, out, 0o644); err != nil { //nolint:gosec // a repository file, meant to be readable
+		return fmt.Errorf("%s: %w", FileName, err)
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		_ = os.Remove(tmp) //nolint:errcheck // the rename error is the one to report
+		return fmt.Errorf("%s: %w", FileName, err)
+	}
+	return nil
+}
+
+// WithSynced returns the instance file content data with s recorded for
+// unit key of component comp, keeping the rest and its comments.
+func WithSynced(data []byte, comp, key string, s Synced) ([]byte, error) {
 	var doc yaml.Node
 	if err := yaml.Unmarshal(data, &doc); err != nil {
-		return fmt.Errorf("%s: %w", FileName, err)
+		return nil, fmt.Errorf("%s: %w", FileName, err)
 	}
 	if doc.Kind == 0 {
 		doc = yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{{Kind: yaml.MappingNode}}}
@@ -127,7 +151,7 @@ func SetSynced(dir, comp, key string, s Synced) error {
 	}
 	var entry yaml.Node
 	if err := entry.Encode(s); err != nil {
-		return fmt.Errorf("%s: %w", FileName, err)
+		return nil, fmt.Errorf("%s: %w", FileName, err)
 	}
 	entry.Style = yaml.FlowStyle
 	synced := child(doc.Content[0], "synced")
@@ -137,20 +161,12 @@ func SetSynced(dir, comp, key string, s Synced) error {
 	enc := yaml.NewEncoder(&buf)
 	enc.SetIndent(2)
 	if err := enc.Encode(&doc); err != nil {
-		return fmt.Errorf("%s: %w", FileName, err)
+		return nil, fmt.Errorf("%s: %w", FileName, err)
 	}
 	if err := enc.Close(); err != nil {
-		return fmt.Errorf("%s: %w", FileName, err)
+		return nil, fmt.Errorf("%s: %w", FileName, err)
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, buf.Bytes(), 0o644); err != nil { //nolint:gosec // a repository file, meant to be readable
-		return fmt.Errorf("%s: %w", FileName, err)
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		_ = os.Remove(tmp) //nolint:errcheck // the rename error is the one to report
-		return fmt.Errorf("%s: %w", FileName, err)
-	}
-	return nil
+	return buf.Bytes(), nil
 }
 
 // child returns the mapping under key in m, adding an empty block one.

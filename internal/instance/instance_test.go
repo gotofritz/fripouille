@@ -180,3 +180,25 @@ func TestSetSynced(t *testing.T) {
 		t.Error("SetSynced() on invalid YAML: want an error")
 	}
 }
+
+func TestParseAndWithSynced(t *testing.T) {
+	data := []byte("# keep me\ncomponents:\n  .: { function: cli }\nsynced:\n  .:\n    make/go: { version: 3, path: mk/go.mk }\n")
+	f, warnings := instance.Parse(data)
+	if len(warnings) != 0 || f.Synced["."]["make/go"].Version != 3 || !f.Exists {
+		t.Fatalf("Parse() = %+v, %v", f, warnings)
+	}
+	out, err := instance.WithSynced(data, ".", "make/go", instance.Synced{Version: 4, Path: "mk/go.mk"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, _ = instance.Parse(out)
+	if f.Synced["."]["make/go"].Version != 4 || f.Components["."] != "cli" || !strings.HasPrefix(string(out), "# keep me") {
+		t.Errorf("WithSynced() =\n%s", out)
+	}
+	if _, err := instance.WithSynced([]byte("[\n"), ".", "k", instance.Synced{}); err == nil {
+		t.Error("WithSynced on broken YAML succeeded")
+	}
+	if _, w := instance.Parse([]byte("[\n")); len(w) == 0 {
+		t.Error("Parse on broken YAML gave no warning")
+	}
+}
