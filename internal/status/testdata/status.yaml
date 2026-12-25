@@ -14,6 +14,9 @@ by_instance:
     strands:
       make:
         last_commit: "2026-11-28"
+        missing_includes:
+          .:
+            - go
         components:
           .:
             files:
@@ -29,37 +32,22 @@ by_instance:
                 file: Makefile
                 kind: required
                 fingerprint: sha256:eac1ff3d50095e7d
-                unit: make/go/cli/help
-                version:
-                  state: untracked
               install:
                 file: Makefile
                 kind: required
                 fingerprint: sha256:e2e8c84310fc3dfe
-                unit: make/go/cli/install
-                version:
-                  state: untracked
               lint:
                 file: Makefile
                 kind: required
                 fingerprint: sha256:4fc29fb27020b80d
-                unit: make/go/cli/lint
-                version:
-                  state: untracked
               qa:
                 file: Makefile
                 kind: required
                 fingerprint: sha256:4a5c503fe57281fa
-                unit: make/go/cli/qa
-                version:
-                  state: untracked
               test:
                 file: Makefile
                 kind: required
                 fingerprint: sha256:57d3973f34968810
-                unit: make/go/cli/test
-                version:
-                  state: untracked
   worker:
     path: /home/me/work/worker
     github: ""
@@ -76,43 +64,32 @@ by_instance:
             files:
               Makefile:
                 last_commit: "2026-11-28"
-                fingerprint: sha256:a8ea5b260d589935
+                fingerprint: sha256:1c73a866810cb2dd
+              mk/go.mk:
+                last_commit: "2026-11-28"
+                fingerprint: sha256:6989be5fb8aa685a
+            includes:
+              go:
+                unit: make/go
+                fingerprint: sha256:27bef56ed133d7f5
+                version:
+                  state: unsynced
+                  latest: 1
             targets:
-              help:
-                file: Makefile
-                kind: required
-                fingerprint: sha256:eac1ff3d50095e7d
-                unit: make/go/cli/help
-                version:
-                  state: untracked
-              install:
-                file: Makefile
-                kind: required
-                fingerprint: sha256:e2e8c84310fc3dfe
-                unit: make/go/cli/install
-                version:
-                  state: untracked
               lint:
                 file: Makefile
                 kind: required
-                fingerprint: sha256:4fc29fb27020b80d
-                unit: make/go/cli/lint
-                version:
-                  state: untracked
-              qa:
-                file: Makefile
-                kind: required
-                fingerprint: sha256:4a5c503fe57281fa
-                unit: make/go/cli/qa
-                version:
-                  state: untracked
+                fingerprint: sha256:fa60a87ce16b3038
               test:
-                file: Makefile
-                kind: required
+                file: mk/go.mk
+                kind: shared
                 fingerprint: sha256:57d3973f34968810
-                unit: make/go/cli/test
-                version:
-                  state: untracked
+            overrides:
+              lint: go
+            missing:
+              - help
+              - install
+              - qa
 by_strand:
   make:
     without: []
@@ -120,11 +97,16 @@ by_strand:
       go/cli:
         files:
           Makefile:
+            - fingerprint: sha256:1c73a866810cb2dd
+              last_commit: "2026-11-28"
+              in:
+                - worker/.
             - fingerprint: sha256:771eec55e08c9269
               last_commit: "2026-11-28"
               in:
                 - api/.
-            - fingerprint: sha256:a8ea5b260d589935
+          mk/go.mk:
+            - fingerprint: sha256:6989be5fb8aa685a
               last_commit: "2026-11-28"
               in:
                 - worker/.
@@ -134,28 +116,35 @@ by_strand:
               last_commit: "2026-11-28"
               in:
                 - api/.
-                - worker/.
           install:
             - fingerprint: sha256:e2e8c84310fc3dfe
               last_commit: "2026-11-28"
               in:
                 - api/.
-                - worker/.
           lint:
             - fingerprint: sha256:4fc29fb27020b80d
               last_commit: "2026-11-28"
               in:
                 - api/.
+            - fingerprint: sha256:fa60a87ce16b3038
+              last_commit: "2026-11-28"
+              in:
                 - worker/.
           qa:
             - fingerprint: sha256:4a5c503fe57281fa
               last_commit: "2026-11-28"
               in:
                 - api/.
-                - worker/.
           test:
             - fingerprint: sha256:57d3973f34968810
               last_commit: "2026-11-28"
               in:
                 - api/.
                 - worker/.
+        missing:
+          help:
+            - worker/.
+          install:
+            - worker/.
+          qa:
+            - worker/.

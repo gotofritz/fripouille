@@ -177,35 +177,114 @@ func TestGroup(t *testing.T) {
 	}
 }
 
-func TestUnitKey(t *testing.T) {
-	mk := strand.All()[0]
+func TestMake_additions(t *testing.T) {
 	tests := []struct {
-		name   string
-		langs  []string
-		fn     string
-		item   string
-		want   string
-		wantOK bool
+		name, content string
+		want          bool
 	}{
-		{"go cli test", []string{"go"}, "cli", "test", "make/go/cli/test", true},
-		{"other group", []string{"typescript"}, "browser-extension", "test", "make/typescript/browser-extension/test", true},
-		{"local target", []string{"go"}, "cli", "seed-db", "", false},
-		{"install only for compiled", []string{"typescript"}, "spa", "install", "", false},
+		{"prerequisites only", "qa: scenarios\n", true},
+		{"continued prerequisites", "qa: scenarios \\\n  specs\n", true},
+		{"help comment", "qa: scenarios ## Everything; before a PR\n", true},
+		{"followed by another rule", "qa: scenarios\nlint:\n\tgo vet\n", true},
+		{"recipe", "qa: scenarios\n\techo\n", false},
+		{"recipe on the same line", "qa: scenarios ; echo\n", false},
+		{"recipe on a continued line", "qa: scenarios \\\n  specs ; echo\n", false},
+		{"empty recipe", "qa: scenarios ;\n", false},
+		{"recipe after a blank line", "qa: scenarios\n\n\techo\n", false},
+		{"recipe after a comment", "qa: scenarios\n# why\n\techo\n", false},
+		{"no prerequisites", "qa: ## Everything before a PR\n", false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, ok := strand.UnitKey(mk, tt.langs, tt.fn, tt.item)
-			if got != tt.want || ok != tt.wantOK {
-				t.Errorf("UnitKey() = %q, %v; want %q, %v", got, ok, tt.want, tt.wantOK)
+			got := makeStrand(t).(strand.Itemizer).Items(tt.content)
+			if len(got) == 0 || got[0].Name != "qa" || got[0].Addition != tt.want {
+				t.Errorf("Items() = %+v, want qa with Addition %v", got, tt.want)
 			}
 		})
 	}
-	if _, ok := strand.UnitKey(plain{}, []string{"go"}, "cli", "x"); ok {
-		t.Error("a strand without required items has no units")
+}
+
+func unitizer(t *testing.T) strand.Unitizer {
+	t.Helper()
+	u, ok := makeStrand(t).(strand.Unitizer)
+	if !ok {
+		t.Fatal("make strand is not a Unitizer")
+	}
+	return u
+}
+
+var known = []string{"go", "python", "typescript"}
+
+func TestMake_units(t *testing.T) {
+	tests := []struct {
+		name  string
+		files []string
+		want  []strand.Unit
+	}{
+		{
+			"include with helper files",
+			[]string{"Makefile", "mk/go/check-coverage.sh", "mk/release.mk", "mk/go.mk", "mk/go/lib/x.sh", "mk/golang.sh"},
+			[]strand.Unit{{Name: "go", Main: "mk/go.mk", Files: []string{"mk/go.mk", "mk/go/check-coverage.sh", "mk/go/lib/x.sh"}}},
+		},
+		{"folder without an include", []string{"mk/go/notes.sh"}, nil},
+		{"only directly under mk", []string{"go.mk", "tools/mk/go.mk", "mk/sub/go.mk"}, nil},
+		{
+			"several, sorted",
+			[]string{"mk/python.mk", "mk/common.mk"},
+			[]strand.Unit{
+				{Name: "common", Main: "mk/common.mk", Files: []string{"mk/common.mk"}},
+				{Name: "python", Main: "mk/python.mk", Files: []string{"mk/python.mk"}},
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := unitizer(t).Units(tt.files, known); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("Units() = %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+	u := strand.Unit{Name: "go", Main: "mk/go.mk"}
+	if got := u.Rel("mk/go/x.sh"); got != "go/x.sh" {
+		t.Errorf("Rel() = %q, want go/x.sh", got)
 	}
 }
 
-type plain struct{}
+func TestMake_expected(t *testing.T) {
+	tests := []struct {
+		name      string
+		languages []string
+		files     []string
+		want      []string
+	}{
+		{"go with a Makefile", []string{"go"}, []string{"Makefile", "main.go"}, []string{"common", "go"}},
+		{"no Makefile", []string{"terraform"}, []string{"main.tf"}, []string{"terraform"}},
+		{"Makefile further down is not its own", nil, []string{"docs/Makefile"}, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := unitizer(t).Expected(tt.languages, tt.files); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("Expected() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
 
-func (plain) Name() string         { return "plain" }
-func (plain) Includes(string) bool { return true }
+func TestUnitKey(t *testing.T) {
+	if got := strand.UnitKey(makeStrand(t), "go"); got != "make/go" {
+		t.Errorf("UnitKey() = %q, want make/go", got)
+	}
+	tests := map[string]bool{
+		"make/go":          true,
+		"make/common":      true,
+		"make/release":     false,
+		"make/go/cli/test": false,
+		"make":             false,
+		"agents/go":        false,
+	}
+	for key, want := range tests {
+		if got := strand.IsUnitKey(key, known); got != want {
+			t.Errorf("IsUnitKey(%q) = %v, want %v", key, got, want)
+		}
+	}
+}

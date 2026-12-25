@@ -25,3 +25,31 @@ func TestOf(t *testing.T) {
 		t.Error("a lone CR was treated as a line ending")
 	}
 }
+
+func TestOfFiles(t *testing.T) {
+	files := func(kv ...string) map[string][]byte {
+		m := map[string][]byte{}
+		for i := 0; i < len(kv); i += 2 {
+			m[kv[i]] = []byte(kv[i+1])
+		}
+		return m
+	}
+	base := fingerprint.OfFiles(files("go.mk", "a\nb\n", "go/x.sh", "c\n"))
+	if !strings.HasPrefix(base, "sha256:") || len(base) != len("sha256:")+16 {
+		t.Errorf("OfFiles() = %q", base)
+	}
+	if got := fingerprint.OfFiles(files("go/x.sh", "c\r\n", "go.mk", "a\r\nb\r\n")); got != base {
+		t.Error("CRLF changed the fingerprint")
+	}
+	for name, other := range map[string]map[string][]byte{
+		"helper changed": files("go.mk", "a\nb\n", "go/x.sh", "d\n"),
+		"helper removed": files("go.mk", "a\nb\n"),
+		"helper added":   files("go.mk", "a\nb\n", "go/x.sh", "c\n", "go/y.sh", ""),
+		"helper renamed": files("go.mk", "a\nb\n", "go/y.sh", "c\n"),
+		"content moved":  files("go.mk", "a\n", "go/x.sh", "b\nc\n"),
+	} {
+		if fingerprint.OfFiles(other) == base {
+			t.Errorf("%s: same fingerprint", name)
+		}
+	}
+}

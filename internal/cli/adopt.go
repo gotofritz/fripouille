@@ -14,9 +14,9 @@ import (
 func newAdoptCmd(getwd func() (string, error)) *cobra.Command {
 	var component string
 	cmd := &cobra.Command{
-		Use:     "adopt <strand> <item>",
-		Short:   "Make this repository's committed item, such as a make target, the next canonical version of its unit",
-		Example: "  frip adopt make test",
+		Use:     "adopt <strand> <name>",
+		Short:   "Make this repository's committed unit, such as the shared include mk/go.mk, its next canonical version",
+		Example: "  frip adopt make go",
 		Args:    cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := findStrand(args[0])
@@ -32,7 +32,7 @@ func newAdoptCmd(getwd func() (string, error)) *cobra.Command {
 				return fmt.Errorf("working folder: %w", err)
 			}
 			res, err := adopt.Run(cmd.Context(), adopt.Options{
-				Cwd: cwd, Component: component, Strand: s, Target: args[1],
+				Cwd: cwd, Component: component, Strand: s, Name: args[1],
 				Config: su.cfg, Git: su.store.Git(), Store: su.store,
 			})
 			if err != nil {

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/gotofritz/fripouille/internal/instance"
 	"github.com/gotofritz/fripouille/internal/report"
 	"github.com/gotofritz/fripouille/internal/stack"
+	"github.com/gotofritz/fripouille/internal/strand"
 )
 
 // Options configures a scan.
@@ -117,6 +119,7 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 		for _, w := range warnings {
 			res.Warnings = append(res.Warnings, p.Name+": "+w)
 		}
+		res.Warnings = append(res.Warnings, notUnits(p.Name, inst)...)
 		comps, warnings := components(stack.Find(files, stack.Options{MaxDepth: opts.Config.MaxDepth}), inst, p.Name)
 		res.Warnings = append(res.Warnings, warnings...)
 		entry.Components = comps
@@ -126,6 +129,21 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 		res.Report.ByProject[p.Name] = entry
 	}
 	return res, nil
+}
+
+// notUnits warns about synced keys no strand has a unit for, such as the
+// single targets that were units once.
+func notUnits(project string, inst instance.File) []string {
+	var out []string
+	for _, units := range inst.Synced {
+		for key := range units {
+			if !strand.IsUnitKey(key, stack.Languages()) {
+				out = append(out, fmt.Sprintf("%s: %s: synced: %s is not a unit", project, instance.FileName, key))
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // ignoredMatcher turns the hub's ignored entries into a matcher of absolute

@@ -241,31 +241,100 @@ func TestRun_componentsWithoutStrandFiles(t *testing.T) {
 	}
 }
 
+func component(t *testing.T, res status.Result, inst, comp string) status.Component {
+	t.Helper()
+	mk := res.Report.ByInstance[inst].Strands["make"]
+	if mk == nil {
+		t.Fatalf("%s has no make strand", inst)
+	}
+	return mk.Components[comp]
+}
+
 func TestRun_targets(t *testing.T) {
 	root := t.TempDir()
 	dir := filepath.Join(root, "api")
-	write(t, filepath.Join(dir, "mk", "go.mk"), "test:\n\tgo test ./...\nlint:\n\tgolangci-lint run\n")
-	goCLI(t, dir, "include mk/go.mk\n\nhelp:\n\t@echo help\n\ntest:\n\techo shadow\n\nseed-db:\n\tgo run ./seed\n")
+	write(t, filepath.Join(dir, "mk", "go.mk"), "qa: lint test\ntest:\n\tgo test ./...\nlint:\n\tgolangci-lint run\nvet:\n\tgo vet\n")
+	write(t, filepath.Join(dir, "mk", "release.mk"), "release:\n\tgoreleaser\n")
+	goCLI(t, dir, "include mk/go.mk\n\nhelp:\n\t@echo help\n\nlint: vet\n\techo own\n\nqa: scenarios\n\nseed-db:\n\tgo run ./seed\n\nrelease:\n\techo\n")
 
 	res := run(t, status.Options{Root: root})
-	c := res.Report.ByInstance["api"].Strands["make"].Components["."]
-	want := map[string]status.Target{}
+	c := component(t, res, "api", ".")
+	got := map[string]status.Target{}
 	for name, tg := range c.Targets {
-		want[name] = status.Target{File: tg.File, Kind: tg.Kind}
+		got[name] = status.Target{File: tg.File, Kind: tg.Kind}
 	}
-	if !reflect.DeepEqual(want, map[string]status.Target{
+	if !reflect.DeepEqual(got, map[string]status.Target{
 		"help":    {File: "Makefile", Kind: "required"},
-		"test":    {File: "Makefile", Kind: "required"},
-		"lint":    {File: "mk/go.mk", Kind: "required"},
+		"lint":    {File: "Makefile", Kind: "required"},
+		"qa":      {File: "mk/go.mk", Kind: "shared"},
+		"test":    {File: "mk/go.mk", Kind: "shared"},
+		"vet":     {File: "mk/go.mk", Kind: "shared"},
 		"seed-db": {File: "Makefile", Kind: "local"},
+		"release": {File: "Makefile", Kind: "local"},
 	}) {
-		t.Errorf("targets = %+v", want)
+		t.Errorf("targets = %+v", got)
 	}
-	if !reflect.DeepEqual(c.Missing, []string{"install", "qa"}) {
-		t.Errorf("missing = %v, want [install qa]", c.Missing)
+	if !reflect.DeepEqual(c.Missing, []string{"install"}) {
+		t.Errorf("missing = %v, want [install]", c.Missing)
 	}
-	if !hasWarning(res.Warnings, "test", "Makefile", "mk/go.mk") {
-		t.Errorf("no warning for test defined twice: %q", res.Warnings)
+	if !reflect.DeepEqual(c.Overrides, map[string]string{"lint": "go"}) {
+		t.Errorf("overrides = %v, want lint: go", c.Overrides)
+	}
+	if len(res.Warnings) != 1 || !hasWarning(res.Warnings, "release", "Makefile", "mk/release.mk") {
+		t.Errorf("warnings = %q, want only release defined twice", res.Warnings)
+	}
+}
+
+func TestRun_sameTargetInTwoIncludes(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "api")
+	write(t, filepath.Join(dir, "mk", "common.mk"), "help:\n\techo a\n")
+	write(t, filepath.Join(dir, "mk", "go.mk"), "help:\n\techo b\n")
+	goCLI(t, dir, "include mk/common.mk mk/go.mk\n")
+	res := run(t, status.Options{Root: root})
+	if got := component(t, res, "api", ".").Targets["help"]; got.File != "mk/common.mk" || got.Kind != "shared" {
+		t.Errorf("help = %+v, want it from mk/common.mk", got)
+	}
+	if !hasWarning(res.Warnings, "help", "mk/common.mk", "mk/go.mk") {
+		t.Errorf("warnings = %q, want help defined twice", res.Warnings)
+	}
+}
+
+func TestRun_missingIncludes(t *testing.T) {
+	root := t.TempDir()
+	goCLI(t, filepath.Join(root, "podcast-creator"), goMakefile)
+
+	luthor := filepath.Join(root, "luthor")
+	write(t, filepath.Join(luthor, ".fripouille.yml"), "components: {}\n")
+	write(t, filepath.Join(luthor, "Package.swift"), "")
+	write(t, filepath.Join(luthor, "Makefile"), goMakefile)
+	write(t, filepath.Join(luthor, "infra", "main.tf"), "")
+	commit(t, luthor)
+
+	nutrisho := filepath.Join(root, "nutrisho")
+	write(t, filepath.Join(nutrisho, ".fripouille.yml"), "components: {}\n")
+	write(t, filepath.Join(nutrisho, "Makefile"), goMakefile)
+	write(t, filepath.Join(nutrisho, "mk", "python.mk"), "test:\n\tpytest\n")
+	write(t, filepath.Join(nutrisho, "server", "pyproject.toml"), "")
+	write(t, filepath.Join(nutrisho, "tools", "go.mod"), "")
+	commit(t, nutrisho)
+
+	one := hub.Unit{Versions: map[int]hub.Version{1: {Fingerprint: "x"}}}
+	missing := func(units map[string]hub.Unit, name string) map[string][]string {
+		return run(t, status.Options{Root: root, Units: units}).Report.ByInstance[name].Strands["make"].MissingIncludes
+	}
+	units := map[string]hub.Unit{"make/common": one, "make/go": one, "make/python": one}
+	for name, want := range map[string]map[string][]string{
+		"podcast-creator": {".": {"common", "go"}},
+		"luthor":          {".": {"common"}}, // nobody has written terraform or swift
+		"nutrisho":        {".": {"common"}, "tools": {"go"}},
+	} {
+		if got := missing(units, name); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s missing includes = %v, want %v", name, got, want)
+		}
+	}
+	if got := missing(nil, "podcast-creator"); len(got) != 0 {
+		t.Errorf("empty hub: missing includes = %v, want none", got)
 	}
 }
 
@@ -319,11 +388,14 @@ func TestRun_missingByStrand(t *testing.T) {
 func TestRun_noContentAndStable(t *testing.T) {
 	root := t.TempDir()
 	goCLI(t, filepath.Join(root, "api"), "TOKEN := abc123\n"+goMakefile+"deploy:\n\tcurl -H 'Authorization: abc123'\n")
-	goCLI(t, filepath.Join(root, "worker"), goMakefile)
+	worker := filepath.Join(root, "worker")
+	write(t, filepath.Join(worker, "mk", "go.mk"), "test:\n\tgo test ./...\nlint:\n\tgolangci-lint run\n")
+	goCLI(t, worker, "include mk/go.mk\nlint:\n\techo own\n")
+	units := map[string]hub.Unit{"make/go": {Versions: map[int]hub.Version{1: {Fingerprint: "sha256:other"}}}}
 	before := snapshot(t, root)
 
 	for _, format := range []string{"yaml", "json"} {
-		res := run(t, status.Options{Root: root})
+		res := run(t, status.Options{Root: root, Units: units})
 		res.Report.Root = "/home/me/work"
 		for name, in := range res.Report.ByInstance {
 			in.Path = "/home/me/work/" + name
@@ -409,47 +481,61 @@ func sortStrings(s []string) {
 }
 
 func TestRun_versionStates(t *testing.T) {
-	root := t.TempDir()
-	mf := "help:\n\t@echo help\n\nlint:\n\tgolangci-lint run\n\ntest:\n\tgo test ./...\n\nqa: lint test\n\ninstall:\n\tgo install .\n\nseed-db:\n\tgo run ./seed\n"
-	dir := filepath.Join(root, "api")
-	goCLI(t, dir, mf)
-	syncedYAML := "components: {}\nsynced:\n  .:\n" +
-		"    make/go/cli/test: { version: 3, path: Makefile }\n" +
-		"    make/go/cli/lint: { version: 4, path: Makefile }\n" +
-		"    make/go/cli/help: { version: 2, path: Makefile }\n"
-	write(t, filepath.Join(dir, ".fripouille.yml"), syncedYAML)
-
-	items := map[string]string{}
-	for _, it := range strand.All()[0].(strand.Itemizer).Items(mf) {
-		items[it.Name] = fingerprint.Of(it.Text)
-	}
-	v := func(fp string) hub.Version { return hub.Version{Fingerprint: fp} }
-	units := map[string]hub.Unit{
-		// test: synced to 3, unchanged since, latest 4 -> behind
-		"make/go/cli/test": {Versions: map[int]hub.Version{3: v(items["test"]), 4: v("sha256:other")}},
-		// lint: synced to 4, changed since -> modified
-		"make/go/cli/lint": {Versions: map[int]hub.Version{4: v("sha256:older")}},
-		// help: synced to the latest, unchanged -> current
-		"make/go/cli/help": {Versions: map[int]hub.Version{1: v("x"), 2: v(items["help"])}},
-		// qa: versions, no synced entry -> unsynced
-		"make/go/cli/qa": {Versions: map[int]hub.Version{1: v("x")}},
-	}
-	res := run(t, status.Options{Root: root, Units: units})
-	targets := res.Report.ByInstance["api"].Strands["make"].Components["."].Targets
-	want := map[string]*status.Version{
-		"test":    {State: "behind", Synced: 3, Latest: 4},
-		"lint":    {State: "modified", Synced: 4, Latest: 4},
-		"help":    {State: "current", Synced: 2, Latest: 2},
-		"qa":      {State: "unsynced", Latest: 1},
-		"install": {State: "untracked"},
-	}
-	for name, w := range want {
-		got := targets[name]
-		if got.Unit != "make/go/cli/"+name || !reflect.DeepEqual(got.Version, w) {
-			t.Errorf("%s: unit %q, version %+v; want %+v", name, got.Unit, got.Version, w)
+	const mk, cover = "test:\n\tgo test ./...\n", "echo 85\n"
+	fp := fingerprint.OfFiles(map[string][]byte{"go.mk": []byte(mk), "go/cover.sh": []byte(cover)})
+	versions := func(fps ...string) map[string]hub.Unit {
+		u := hub.Unit{Versions: map[int]hub.Version{}}
+		for i, f := range fps {
+			u.Versions[i+1] = hub.Version{Fingerprint: f}
 		}
+		return map[string]hub.Unit{"make/go": u}
 	}
-	if got := targets["seed-db"]; got.Unit != "" || got.Version != nil {
-		t.Errorf("local target seed-db has unit %q, version %+v", got.Unit, got.Version)
+	tests := []struct {
+		name   string
+		synced string
+		units  map[string]hub.Unit
+		want   status.Version
+	}{
+		{"current", "2", versions("x", fp), status.Version{State: "current", Synced: 2, Latest: 2}},
+		{"behind", "1", versions(fp, "x"), status.Version{State: "behind", Synced: 1, Latest: 2}},
+		{"modified", "2", versions(fp, "x"), status.Version{State: "modified", Synced: 2, Latest: 2}},
+		{"unsynced", "", versions("x"), status.Version{State: "unsynced", Latest: 1}},
+		{"untracked", "", nil, status.Version{State: "untracked"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			root := t.TempDir()
+			dir := filepath.Join(root, "api")
+			write(t, filepath.Join(dir, "mk", "go.mk"), mk)
+			write(t, filepath.Join(dir, "mk", "go", "cover.sh"), cover)
+			goCLI(t, dir, "include mk/go.mk\n")
+			if tt.synced != "" {
+				write(t, filepath.Join(dir, ".fripouille.yml"), "components: {}\nsynced:\n  .:\n    make/go: { version: "+tt.synced+", path: mk/go.mk }\n")
+			}
+			c := component(t, run(t, status.Options{Root: root, Units: tt.units}), "api", ".")
+			want := map[string]status.Include{"go": {Unit: "make/go", Fingerprint: fp, Version: tt.want}}
+			if !reflect.DeepEqual(c.Includes, want) {
+				t.Errorf("includes = %+v, want %+v", c.Includes, want)
+			}
+		})
+	}
+}
+
+func TestRun_deletedHelperFile(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "api")
+	write(t, filepath.Join(dir, "mk", "go.mk"), "test:\n\tgo test\n")
+	write(t, filepath.Join(dir, "mk", "go", "cover.sh"), "echo\n")
+	goCLI(t, dir, "include mk/go.mk\n")
+	if err := os.Remove(filepath.Join(dir, "mk", "go", "cover.sh")); err != nil {
+		t.Fatal(err)
+	}
+	res := run(t, status.Options{Root: root})
+	want := fingerprint.OfFiles(map[string][]byte{"go.mk": []byte("test:\n\tgo test\n")})
+	if got := component(t, res, "api", ".").Includes["go"].Fingerprint; got != want {
+		t.Errorf("fingerprint = %q, want the one without the helper file, %q", got, want)
+	}
+	if len(res.Warnings) != 0 {
+		t.Errorf("warnings = %q, want none", res.Warnings)
 	}
 }

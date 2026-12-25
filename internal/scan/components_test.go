@@ -185,3 +185,18 @@ func TestRun_knownAndNew(t *testing.T) {
 		}
 	}
 }
+
+func TestRun_syncedKeyThatIsNoUnit(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "api")
+	write(t, filepath.Join(dir, ".fripouille.yml"), "components:\n  .: { function: library }\nsynced:\n  .:\n    make/go/cli/test: { version: 1, path: Makefile }\n    make/go: { version: 3, path: mk/go.mk }\n")
+	write(t, filepath.Join(dir, "go.mod"), "module x\n")
+	repo(t, dir, "")
+	res := run(t, scan.Options{Root: root, Config: config.Config{MaxDepth: 2}})
+	if len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], "make/go/cli/test") || !strings.Contains(res.Warnings[0], "not a unit") {
+		t.Errorf("warnings = %q, want one saying make/go/cli/test is not a unit", res.Warnings)
+	}
+	if got := components(t, res, "api")["."].Function; got != "library" {
+		t.Errorf("function = %q, want the rest of the file used", got)
+	}
+}
