@@ -41,7 +41,7 @@ func TestStatus(t *testing.T) {
 	if err != nil {
 		t.Fatalf("status error = %v", err)
 	}
-	for _, want := range []string{"status_at:", "strands:\n  - make", "  api:", "  worker:", "new:\n  fresh: ", "issues:"} {
+	for _, want := range []string{"status_at:", "strands:\n  - github\n  - make", "  api:", "  worker:", "new:\n  fresh: ", "issues:"} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("stdout lacks %q:\n%s", want, stdout)
 		}

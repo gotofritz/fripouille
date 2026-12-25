@@ -200,3 +200,29 @@ func TestRun_syncedKeyThatIsNoUnit(t *testing.T) {
 		t.Errorf("function = %q, want the rest of the file used", got)
 	}
 }
+
+func TestRun_githubFolder(t *testing.T) {
+	for _, name := range []string{"with git", "without git"} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			dir := filepath.Join(root, "a", "main")
+			write(t, filepath.Join(dir, "go.mod"), "")
+			write(t, filepath.Join(dir, ".github", "workflows", "ci.yml"), "")
+			write(t, filepath.Join(dir, ".github", "x", "package.json"), "{}")
+			write(t, filepath.Join(dir, ".github", ".cache", "y.yml"), "")
+			write(t, filepath.Join(dir, "lib", ".github", "workflows", "ci.yml"), "")
+			if name == "with git" {
+				git(t, dir, "init", "-q")
+				git(t, dir, "add", ".")
+				git(t, dir, "commit", "-q", "-m", "init")
+			}
+			res := run(t, scan.Options{Root: root, Config: config.Config{MaxDepth: 2, RootSubpath: "main"}})
+			if want := []string{".github/workflows/ci.yml", ".github/x/package.json", "go.mod"}; !reflect.DeepEqual(res.Files["a"], want) {
+				t.Errorf("files = %v, want %v", res.Files["a"], want)
+			}
+			if comps := components(t, res, "a"); len(comps) != 1 {
+				t.Errorf("components = %v, want only .", comps)
+			}
+		})
+	}
+}

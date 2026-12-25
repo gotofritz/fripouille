@@ -56,7 +56,7 @@ func (r Required) Matches(languages []string, function string) bool {
 
 // All returns every strand, sorted by name, as a new slice on each call.
 func All() []Strand {
-	all := []Strand{makeStrand{}}
+	all := []Strand{githubStrand{}, makeStrand{}}
 	sort.Slice(all, func(i, j int) bool { return all[i].Name() < all[j].Name() })
 	return all
 }
@@ -148,6 +148,18 @@ type Unitizer interface {
 	// Expected lists, sorted, the units a component with these languages
 	// and files should have.
 	Expected(languages, files []string) []string
+	// Main is the path of the file that makes the unit called name exist.
+	Main(name string) string
+	// NotUnit says that name is not a unit, and which names are.
+	NotUnit(name string, languages []string) string
+}
+
+// RepositoryWide reports whether s's units belong to a whole repository:
+// their files are looked for in all of it, whatever its components, and
+// they are recorded under component ".".
+func RepositoryWide(s Strand) bool {
+	r, ok := s.(interface{ RepositoryWide() bool })
+	return ok && r.RepositoryWide()
 }
 
 // UnitKey returns the key of a strand's unit: "<strand>/<name>".

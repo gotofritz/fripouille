@@ -215,3 +215,14 @@ func TestHub_missingStore(t *testing.T) {
 		t.Error("Commit() to a missing store: want an error")
 	}
 }
+
+func TestCommit_ignoredFiles(t *testing.T) {
+	s := newStore(t)
+	files := map[string][]byte{"units/github/settings/1/infra/.gitignore": []byte("*.hcl\n"), "units/github/settings/1/infra/x.hcl": []byte("x\n")}
+	if err := s.Commit(context.Background(), "v1", hub.Hub{Root: "/w"}, files); err != nil {
+		t.Fatal(err)
+	}
+	if got := git(t, s.Dir(), "ls-files", "units"); !strings.Contains(got, "infra/x.hcl") {
+		t.Errorf("committed = %q, want the file the unit's own .gitignore matches too", got)
+	}
+}

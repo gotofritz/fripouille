@@ -36,7 +36,7 @@ The github strand SHALL include, from the instance's top folder only: `.yml` and
 - **THEN** that file is not listed
 
 ### Requirement: Terraform files
-The github strand SHALL include every file ending in `.tf` or `.tfvars` and every `.terraform.lock.hcl`, anywhere in the instance outside the folders `frip status` skips, and every file of the `settings` unit.
+The github strand SHALL include every file ending in `.tf` or `.tfvars` and every `.terraform.lock.hcl`, anywhere in the instance outside the folders `frip status` skips, and every file at a path of the `settings` unit.
 
 #### Scenario: Configuration in infra
 - **WHEN** an instance has `infra/main.tf` and `infra/.terraform.lock.hcl`

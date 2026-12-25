@@ -14,8 +14,8 @@ func TestAll(t *testing.T) {
 	for _, s := range all {
 		names = append(names, s.Name())
 	}
-	if !reflect.DeepEqual(names, []string{"make"}) {
-		t.Errorf("All() names = %v, want [make]", names)
+	if !reflect.DeepEqual(names, []string{"github", "make"}) {
+		t.Errorf("All() names = %v, want [github make]", names)
 	}
 	all[0] = nil
 	if strand.All()[0] == nil {

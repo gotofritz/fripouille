@@ -126,10 +126,10 @@ func TestRun_scope(t *testing.T) {
 func TestRun_strandSelection(t *testing.T) {
 	root := t.TempDir()
 	goCLI(t, filepath.Join(root, "a"), goMakefile)
-	if got := run(t, status.Options{Root: root}).Report.Strands; !reflect.DeepEqual(got, []string{"make"}) {
+	if got := run(t, status.Options{Root: root}).Report.Strands; !reflect.DeepEqual(got, []string{"github", "make"}) {
 		t.Errorf("no selection: strands = %v, want every strand", got)
 	}
-	sel := []strand.Strand{strand.All()[0]}
+	sel := []strand.Strand{strand.All()[1]}
 	if got := run(t, status.Options{Root: root, Strands: sel}).Report.Strands; !reflect.DeepEqual(got, []string{"make"}) {
 		t.Errorf("--make: strands = %v", got)
 	}

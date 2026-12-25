@@ -2,6 +2,7 @@
   "root": "/home/me/work",
   "status_at": "2026-12-24T09:00:00Z",
   "strands": [
+    "github",
     "make"
   ],
   "by_instance": {
@@ -46,6 +47,9 @@
   "new": {},
   "missing": {},
   "by_strand": {
+    "github": {
+      "files": {}
+    },
     "make": {
       "files": {
         "Makefile": [

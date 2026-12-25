@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -33,7 +34,11 @@ type fileLister struct {
 	ignore   *ignore.Matcher
 }
 
-// files lists the files component search considers in project p: git's
+// githubFolder is the one hidden folder whose files are listed, at the top
+// of a project. Component search does not look in it.
+const githubFolder = ".github"
+
+// files lists the files frip considers in project p: git's
 // view when the project has git, a bounded walk otherwise.
 func (l fileLister) files(ctx context.Context, p discover.Project) ([]string, []string) {
 	var warnings []string
@@ -57,17 +62,22 @@ func (l fileLister) files(ctx context.Context, p discover.Project) ([]string, []
 	return keep(files, p.Path, l.ignore), warnings
 }
 
-// keep drops files in hidden folders and files the ignored list matches.
+// keep drops files in hidden folders, other than .github at the top, and files the ignored list matches.
 // dir is the project's absolute path.
 func keep(files []string, dir string, m *ignore.Matcher) []string {
 	out := []string{}
 	for _, f := range files {
-		if inHiddenFolder(f) || m.MatchAbs(filepath.Join(dir, filepath.FromSlash(f)), false) {
+		if inHiddenFolder(strings.TrimPrefix(f, githubFolder+"/")) || m.MatchAbs(filepath.Join(dir, filepath.FromSlash(f)), false) {
 			continue
 		}
 		out = append(out, f)
 	}
 	return out
+}
+
+// outsideGithub drops the files of the top .github folder.
+func outsideGithub(files []string) []string {
+	return slices.DeleteFunc(slices.Clone(files), func(f string) bool { return strings.HasPrefix(f, githubFolder+"/") })
 }
 
 func inHiddenFolder(file string) bool {
@@ -81,8 +91,8 @@ func inHiddenFolder(file string) bool {
 }
 
 // walkFiles lists regular files under dir down to maxDepth levels, without
-// following symbolic links and skipping hidden, dependency and build folders
-// and nested repositories.
+// following symbolic links and skipping hidden folders (other than .github at the top),
+// dependency and build folders, and nested repositories.
 func walkFiles(dir string, maxDepth int) ([]string, error) {
 	skip := skippedFolders()
 	var files []string
@@ -97,6 +107,9 @@ func walkFiles(dir string, maxDepth int) ([]string, error) {
 		rel = filepath.ToSlash(rel)
 		if d.IsDir() {
 			if rel == "." {
+				return nil
+			}
+			if rel == githubFolder {
 				return nil
 			}
 			if strings.HasPrefix(d.Name(), ".") || skip[d.Name()] || strings.Count(rel, "/")+1 >= maxDepth || hasGitDir(p) {

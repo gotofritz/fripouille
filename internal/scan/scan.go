@@ -46,8 +46,9 @@ const (
 type Result struct {
 	Report   report.Report
 	Warnings []string
-	// Files lists, by project name, the files component search considered:
-	// slash-separated, relative to the project.
+	// Files lists, by project name, the files component search considered
+	// and those in the top .github folder: slash-separated, relative to the
+	// project.
 	Files map[string][]string
 	// HasGit says, by project name, whether git facts and dates can be read.
 	HasGit map[string]bool
@@ -120,7 +121,7 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 			res.Warnings = append(res.Warnings, p.Name+": "+w)
 		}
 		res.Warnings = append(res.Warnings, notUnits(p.Name, inst)...)
-		comps, warnings := components(stack.Find(files, stack.Options{MaxDepth: opts.Config.MaxDepth}), inst, p.Name)
+		comps, warnings := components(stack.Find(outsideGithub(files), stack.Options{MaxDepth: opts.Config.MaxDepth}), inst, p.Name)
 		res.Warnings = append(res.Warnings, warnings...)
 		entry.Components = comps
 		if inst.Exists {

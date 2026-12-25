@@ -97,8 +97,19 @@ func newEnv(t *testing.T) env {
 
 func (e env) adopt(t *testing.T, cwd, name, component string) (adopt.Result, error) {
 	t.Helper()
+	return e.adoptFrom(t, "make", cwd, name, component)
+}
+
+func (e env) adoptFrom(t *testing.T, strandName, cwd, name, component string) (adopt.Result, error) {
+	t.Helper()
+	var s strand.Strand
+	for _, each := range strand.All() {
+		if each.Name() == strandName {
+			s = each
+		}
+	}
 	return adopt.Run(context.Background(), adopt.Options{
-		Cwd: cwd, Strand: strand.All()[0], Name: name, Component: component,
+		Cwd: cwd, Strand: s, Name: name, Component: component,
 		Config: config.Config{MaxDepth: 2}, Git: gitx.NewRunner(), Store: e.store,
 	})
 }

@@ -157,11 +157,17 @@ func (makeStrand) UnitNames(languages []string) []string {
 	return names
 }
 
+func (makeStrand) Main(name string) string { return path.Join(includeFolder, name+".mk") }
+
+func (makeStrand) NotUnit(name string, languages []string) string {
+	return name + " is not a shared include: they are named common or after a language (" + strings.Join(languages, ", ") + ")"
+}
+
 func (m makeStrand) Units(files, languages []string) []Unit {
 	var units []Unit
 	for _, name := range m.UnitNames(languages) {
 		helpers := path.Join(includeFolder, name)
-		u := Unit{Name: name, Main: helpers + ".mk", Base: includeFolder}
+		u := Unit{Name: name, Main: m.Main(name), Base: includeFolder}
 		if !contains(files, u.Main) {
 			continue
 		}
