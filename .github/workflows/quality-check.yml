@@ -7,8 +7,32 @@ on:
     branches: [main]
 
 jobs:
+  # As in ci.yml, which explains it.
+  changes:
+    name: Detect code changes (quality)
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # a pull request is checked out merged: HEAD^1 is main
+
+      - name: Look for paths the Go checks read
+        id: diff
+        run: |
+          bash .github/scripts/test-code-changed.sh
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            bash .github/scripts/code-changed.sh "$(git rev-parse HEAD^1)" | tee -a "$GITHUB_OUTPUT"
+          else
+            echo "code=true" | tee -a "$GITHUB_OUTPUT"
+          fi
+
   lint:
     name: Lint
+    needs: changes
+    # Runs unless the change is known to be safe, so also if `changes` failed.
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
 
     steps:
@@ -33,6 +57,9 @@ jobs:
 
   coverage:
     name: Test Coverage
+    needs: changes
+    # Runs unless the change is known to be safe, so also if `changes` failed.
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
 
     steps:

@@ -1,9 +1,8 @@
 # Glossary
 
-The words frip, its specs and its code use, with one meaning each. Where a
-term names something not built yet, the change that adds it is given in
-brackets. Specs (`openspec/specs/`) are the authority on behaviour; this
-page only fixes the vocabulary.
+The words frip, its specs and its code use, with one meaning each. The specs
+(`openspec/specs/`) are the authority on behaviour; this page only fixes the
+vocabulary.
 
 ## Places
 

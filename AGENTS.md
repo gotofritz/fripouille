@@ -10,6 +10,9 @@
   proposed and not built yet
 - Not by default: `openspec/changes/archive/` holds every built change, with
   its reasoning. Read it only when asked why something is the way it is
+- Not by default: `docs/user-guide.md` is long. When what a user sees changes,
+  find the section about it with `grep -n '^#' docs/user-guide.md`, and read and
+  update only that
 
 ## Project Rules
 
@@ -173,7 +176,7 @@ Prioritize:
 
 - [Conventional Commits](https://www.conventionalcommits.org/) — enforced by
   `cz check` on the `commit-msg` pre-commit stage. The type also decides the
-  release (see README)
+  release (see `docs/developer-guide.md`)
 - Small, atomic commits
 - Imperative present tense
 - Subject ≤ 72 chars
@@ -220,8 +223,8 @@ instead of creating a new one.
 
 `mk/common.mk` and `mk/go.mk` are shared includes: other repositories get
 their content through frip, so nothing in them may name this one. What only
-fripouille needs goes in `Makefile`. The rules are in the README, under
-Shared includes.
+fripouille needs goes in `Makefile`. The rules are in `docs/user-guide.md`,
+under Shared includes (read only that section).
 
 ## GitHub settings
 
@@ -229,7 +232,11 @@ The repository's settings are Terraform in `infra/` (state in HCP Terraform):
 change a setting there, not on GitHub. A PR that touches it gets a plan from
 the `Terraform` workflow; the merge to `main` applies it. The checks a PR waits
 for are listed by job name in `infra/main.tf`: rename or add a job in both
-places.
+places. A new job in `ci.yml` goes in the `needs` of its `CI passed` job instead.
+
+A PR that changes only documents, specs or `infra/` skips the Go checks. What
+counts is the list in `.github/scripts/code-changed.sh`: add a path there only
+if no check reads it.
 
 ## Files frip writes into repositories
 
