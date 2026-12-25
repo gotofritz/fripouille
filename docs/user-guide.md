@@ -62,10 +62,11 @@ Three things to know before you start:
 
 - **frip does not touch your work in progress.** Updates go to a new branch for
   you to review. Your checked-out branch, index and files stay as they are.
-- **frip never pushes, and never uses the network.** You push and open the pull
-  requests.
+- **frip never pushes.** You push and open the pull requests. The network is used
+  by `frip status` only, to read whether the
+  [GitHub settings](#github-settings) work.
 - **frip never runs anything from your repositories.** It reads files and calls
-  `git`.
+  `git`, and [`gh`](https://cli.github.com) for that one check.
 
 ### What frip expects
 
@@ -91,7 +92,9 @@ frip makes a few assumptions about how you work:
 - **What is shared lives in `mk/`**, and what is the repository's own stays in
   its `Makefile`. See [Shared includes](#shared-includes).
 - **GitHub settings are Terraform in `infra/`**, if you want them in sync, and
-  the repository is public. See [GitHub settings](#github-settings).
+  the repository is public. See [GitHub settings](#github-settings). To have
+  `frip status` check them on GitHub, install `gh` and sign in with
+  `gh auth login`.
 
 Your repositories do not have to look like this on the first day. A repository
 without a Makefile can still be registered, and
@@ -680,7 +683,7 @@ frip discover | yq '.by_project | with_entries(select(.value.status == "new")) |
 
 `frip status` looks at the instances under the root (repositories with a
 `.fripouille.yml`, or only the current one when run inside it). It never
-shows file content and never writes anything.
+shows file content and never writes anything, on your machine or on GitHub.
 
 ```bash
 frip status                    # the summary, YAML on stdout
@@ -692,7 +695,8 @@ frip status --github           # one strand only
 By default it prints a summary: each instance's path, GitHub repository and
 components (languages, function and the strands they have files in), with
 an `issues` list of what needs attention: missing required targets,
-missing units, and units that are behind, modified or unsynced. `new` lists repositories under the root with no
+missing units, units that are behind, modified or unsynced, and GitHub settings
+that do not work. `new` lists repositories under the root with no
 `.fripouille.yml` yet, and `missing` the known ones whose folder is gone.
 `by_strand` lists each file and target with the components it is in.
 
@@ -728,6 +732,22 @@ request and issue templates in `.github/`. It also reads Terraform files
 runs `terraform`. Its one unit, `github/settings`, belongs to the whole
 repository: it is listed under component `.`, and every repository should have
 it or say that it does not need it.
+
+That unit also needs two variables and two secrets on GitHub, and a workflow run
+that applies it. For each repository that has the unit, `frip status` asks GitHub
+about them through `gh`, and puts the answer in the unit's `setup`:
+
+| `state` | Meaning | In `issues` |
+|---|---|---|
+| `working` | the names are there, and the last run after a push passed | |
+| `incomplete` | a variable or secret is missing | the names |
+| `failing` | the last run failed: an expired token, for example | its date and link |
+| `never_applied` | no run has finished yet | yes |
+| `unchecked` | GitHub could not be asked | no, a warning says why |
+
+Without `gh`, a login or a network, the rest of the report is still complete.
+A token that expires is noticed at the next run, so look at the date under
+`last_run` too. `frip status --make` does not use the network.
 
 The summary is made to be piped to `yq`: see
 [Ask questions with yq](#ask-questions-with-yq).
@@ -799,7 +819,7 @@ It writes nothing and runs before `frip init`:
 config:  none (defaults)
 store:   ~/.local/share/fripouille
 root:    ~/work
-strands: make
+strands: github, make
 ```
 
 It exits with a non-zero status when something is wrong, such as no store
@@ -971,7 +991,8 @@ frip adopt github settings    # records version 1
 ```
 
 `infra/README.md` has the HCP Terraform workspace, tokens and variables it
-needs before the first plan. [TBD] frip will set those up
+needs before the first plan, and [`frip status`](#frip-status) says whether they
+are there and work. [TBD] frip will set those up
 ([#42](https://github.com/gotofritz/fripouille/issues/42)).
 
 ## Glossary

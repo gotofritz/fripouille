@@ -52,6 +52,7 @@ vocabulary.
 | **local target** | a target that is neither shared nor required: listed, never compared |
 | **unit** | the piece of a strand that is versioned as a whole, keyed `<strand>/<name>`; for make, a shared include with its helper files (`make/go`); for github, the **settings unit**. A single target, a `Makefile` and other `.mk` files are never units |
 | **settings unit** | `github/settings`: the Terraform module in `infra/` with a repository's GitHub settings, and the workflow that applies it. It belongs to the whole repository and is recorded under component `.`; `infra/main.tf` is the repository's own |
+| **setup** | what a unit needs on GitHub to work, besides its files: for the settings unit, two Actions variables, two secrets and a workflow run that applied it. `frip status` reports it as `working`, `incomplete`, `failing`, `never_applied` or `unchecked` |
 | **version** | a unit's canonical content, numbered 1, 2, 3, ... per unit, kept in the store. Linear: no branches |
 | **synced** | in the instance file, the version of each unit the repository last received or adopted |
 | **not needed** | in the instance file (`not_needed`), a unit a component does without on purpose, so it is not reported as missing |
