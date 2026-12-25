@@ -4,13 +4,15 @@
 
 - `README.md` — project overview
 - The Architecture section below
-- `docs/user-guide.md`, the Glossary section — the project's vocabulary; use
-  these terms, with these meanings, in specs, code and replies. The rest of the
-  guide is how to use the app: update it when what a user sees changes
+- `docs/glossary.md` — the project's vocabulary; use these terms, with these
+  meanings, in specs, code and replies
 - `openspec/specs/` — what the app does today; `openspec/changes/` — what is
   proposed and not built yet
 - Not by default: `openspec/changes/archive/` holds every built change, with
   its reasoning. Read it only when asked why something is the way it is
+- Not by default: `docs/user-guide.md` is long. When what a user sees changes,
+  find the section about it with `grep -n '^#' docs/user-guide.md`, and read and
+  update only that
 
 ## Project Rules
 
@@ -222,7 +224,7 @@ instead of creating a new one.
 `mk/common.mk` and `mk/go.mk` are shared includes: other repositories get
 their content through frip, so nothing in them may name this one. What only
 fripouille needs goes in `Makefile`. The rules are in `docs/user-guide.md`,
-under Shared includes.
+under Shared includes (read only that section).
 
 ## GitHub settings
 

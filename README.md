@@ -53,7 +53,8 @@ optional, but it is the easiest way to pick what you need out of frip's reports.
 ## Documentation
 
 - [User guide](docs/user-guide.md): how frip works, how to do the usual tasks,
-  every command, and the glossary
+  and every command
+- [Glossary](docs/glossary.md): the words frip uses
 - [Contributing](CONTRIBUTING.md) [TBC]
 - [Developer guide](docs/developer-guide.md) [TBC]
 
