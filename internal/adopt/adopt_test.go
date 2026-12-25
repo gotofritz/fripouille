@@ -142,6 +142,30 @@ func TestFirstVersion(t *testing.T) {
 	}
 }
 
+// The hub names a repository by its path below the root, a scan of the
+// repository alone by its folder.
+func TestRepositoryBelowASubfolder(t *testing.T) {
+	e := newEnv(t)
+	dir := filepath.Join(e.root, "gen", "zeta-app")
+	goCLI(t, dir)
+	h := hub.Hub{Instances: map[string]hub.Instance{"gen/zeta-app": {Path: dir}}}
+	if err := e.store.Commit(context.Background(), "discover", h, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := e.adopt(t, dir, "go", "")
+	if err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+	if res.Instance != "gen/zeta-app" || res.Version != 1 {
+		t.Errorf("Result = %+v", res)
+	}
+	h, _ = e.store.Hub()
+	if got := h.Units[unitGo].Versions[1].From; got != "gen/zeta-app" {
+		t.Errorf("version 1 from = %q", got)
+	}
+}
+
 func TestComponentFromFolder(t *testing.T) {
 	e := newEnv(t)
 	dir := filepath.Join(e.root, "nutrisho")
