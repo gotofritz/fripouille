@@ -223,7 +223,7 @@ func planUnit(ctx context.Context, opts Options, w *gitx.Writer, h hub.Hub, dir,
 		}
 	}
 	if unit == nil {
-		return nil, nil, fmt.Sprintf("%s is gone", path.Join(comp, s.Path))
+		return nil, nil, fmt.Sprintf("%s is gone", path.Join(comp, uz.Main(unitName)))
 	}
 	ours := map[string][]byte{}
 	for _, f := range unit.Files {
