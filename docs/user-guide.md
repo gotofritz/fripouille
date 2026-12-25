@@ -23,6 +23,7 @@ it works, how to do the usual tasks, and what each command does.
   - [Seed a new repository](#seed-a-new-repository)
   - [Ask questions with yq](#ask-questions-with-yq)
   - [Leave a repository out](#leave-a-repository-out)
+  - [Stop managing a repository](#stop-managing-a-repository)
   - [Back up the store, or use it on another machine](#back-up-the-store-or-use-it-on-another-machine)
 - [Commands](#commands)
   - [frip init](#frip-init)
@@ -498,6 +499,45 @@ $ cd ~/work/docs && frip discover > /dev/null
 ```
 
 If the entry has wildcards, everything else it matches comes back too.
+
+### Stop managing a repository
+
+For a repository frip already knows, such as `docs`:
+
+1. **Delete its `.fripouille.yml`** and commit that:
+
+   ```bash
+   cd ~/work/docs
+   git rm .fripouille.yml
+   git commit -m "chore: stop managing this repository with frip"
+   ```
+
+2. **Tell frip to ignore it.** The repository now counts as new, so answer `i`.
+   If you skip this step, frip asks about it on every `frip discover`.
+
+   ```text
+   $ frip discover > /dev/null
+   docs is new (components: none). [c]reate .fripouille.yml, [i]gnore, [s]kip? i
+   ```
+
+3. **Delete its entry from the hub**, and commit the hub. `frip update` and
+   `frip status` already leave the repository alone, but if you later move or
+   delete its folder, frip would report it as missing.
+
+   ```bash
+   cd ~/.local/share/fripouille
+   yq -i 'del(.instances.docs)' hub.yml
+   git commit -am "remove docs"
+   ```
+
+   Put a name with a dash, dot or slash in quotes:
+   `del(.instances."my-docs")`.
+
+The repository keeps its `mk/` files, which still work: they just stop getting
+updates. Versions adopted from it stay in the store.
+
+[TBD] Doing this in one step
+([#39](https://github.com/gotofritz/fripouille/issues/39)).
 
 ### Back up the store, or use it on another machine
 

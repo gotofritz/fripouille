@@ -27,6 +27,9 @@ CI runs the tests on Linux and Windows for every pull request, and on macOS
 after merge to `main` (free macOS runners can queue for a day), so keep them
 platform-neutral:
 build paths with `filepath.Join`, and do not hardcode one system's error text.
+A pull request that changes only documents, specs or `infra/` skips the Go
+checks; `.github/scripts/code-changed.sh` has the list. After the merge
+everything runs, because a release is made from whatever is on `main`.
 
 ## Releasing
 
