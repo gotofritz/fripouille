@@ -47,7 +47,7 @@ The github strand SHALL include every file ending in `.tf` or `.tfvars` and ever
 - **THEN** its `github` strand lists that file
 
 ### Requirement: Files are only read
-The github strand SHALL read files as plain text. No frip command that uses it SHALL run `terraform`, or contact a Terraform backend or registry.
+The github strand SHALL read files as plain text. No frip command SHALL run `terraform` or contact a Terraform registry, and only `frip setup github` SHALL contact HCP Terraform, never to read or change state.
 
 #### Scenario: Remote state
 - **WHEN** an instance's `infra/versions.tf` has a `cloud` block
