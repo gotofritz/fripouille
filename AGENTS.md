@@ -232,7 +232,11 @@ The repository's settings are Terraform in `infra/` (state in HCP Terraform):
 change a setting there, not on GitHub. A PR that touches it gets a plan from
 the `Terraform` workflow; the merge to `main` applies it. The checks a PR waits
 for are listed by job name in `infra/main.tf`: rename or add a job in both
-places.
+places. A new job in `ci.yml` goes in the `needs` of its `CI passed` job instead.
+
+A PR that changes only documents, specs or `infra/` skips the Go checks. What
+counts is the list in `.github/scripts/code-changed.sh`: add a path there only
+if no check reads it.
 
 ## Files frip writes into repositories
 
