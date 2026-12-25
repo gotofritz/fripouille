@@ -14,7 +14,7 @@ Every Go task is test first (`red -> green -> refactor`, see the `tdd` skill).
 - [x] 2.3 Add `--github` and describe the strand in the status section of `docs/user-guide.md`; verify the GitHub strand flag scenario with a CLI test
 
 - [x] 2.4 Read `not_needed` from `.fripouille.yml`, leave those units out of `missing_units` and the issues, list them in the verbose report, and warn about unknown and present ones; verify the Units a repository does not need, Units not needed in status and Missing shared includes scenarios, and that `adopt` and `update` keep the entries when they write the file
-- [ ] 2.5 Describe `not_needed` in the instance file section of `docs/user-guide.md` and in `docs/glossary.md`; verify that the documented example gives the documented report
+- [x] 2.5 Describe `not_needed` in the instance file section of `docs/user-guide.md` and in `docs/glossary.md`; verify that the documented example gives the documented report
 
 ## 3. Adopt
 
@@ -30,12 +30,12 @@ Every Go task is test first (`red -> green -> refactor`, see the `tdd` skill).
 - [x] 5.1 Change the module as in the design's table and drop `visibility` from `main.tf`; verify with `terraform fmt -check`, `terraform validate`, and a one-off `terraform test` with a mocked provider that a private repository fails the plan and a public one does not
 - [x] 5.2 Make `infra/README.md` and the comments in the unit's files name no repository; verify with a search for repository names in the unit's files
 - [x] 5.3 Check that the lock file has checksums for macOS (arm64) and Linux (amd64); verify by running `terraform providers lock` for both and finding no change left to commit
-- [ ] 5.4 Read the pull request's plan; verify that it changes only the squash title, secret scanning and push protection, and destroys nothing
+- [x] 5.4 Read the pull request's plan; verify that it changes only the squash title, secret scanning and push protection, and destroys nothing
 
 ## 6. Whole change
 
-- [ ] 6.1 Add the unit's rules to `docs/user-guide.md` (own files, public repositories only, how to move a repository), the terms to `docs/glossary.md`, and the strand to `AGENTS.md` Architecture and `README.md`; verify that none still says make is the only strand
-- [ ] 6.2 Run `make qa`, then adopt and update the unit between two scratch repositories with the built binary; verify that both work end to end
+- [x] 6.1 Add the unit's rules to `docs/user-guide.md` (own files, public repositories only, how to move a repository), the terms to `docs/glossary.md`, and the strand to `AGENTS.md` Architecture and `README.md`; verify that none still says make is the only strand
+- [x] 6.2 Run `make qa`, then adopt and update the unit between two scratch repositories with the built binary; verify that both work end to end
 
 ## Workflow follow-up
 

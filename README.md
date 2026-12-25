@@ -2,10 +2,10 @@
 
 `frip` helps one developer keep the tooling in their repositories in sync.
 
-It finds the repositories under a folder, shows how their Makefiles compare, and
-keeps numbered versions of the parts they share. Improve a shared part in one
-repository, and frip brings the others up to date, each on a new branch for you
-to review. It never pushes and never touches your work in progress.
+It finds the repositories under a folder, shows how their Makefiles and GitHub
+settings compare, and keeps numbered versions of the parts they share. Improve a
+shared part in one repository, and frip brings the others up to date, each on a
+new branch for you to review. It never pushes and never touches your work in progress.
 
 It is at an early stage. It expects your repositories to live under one folder
 and to use make, the only build tool it handles for now.
@@ -24,7 +24,7 @@ frip status | yq '.by_instance | with_entries(select(.value.issues)) | map_value
 
 ```yaml
 worker:
-  - 'make .: include go is behind (synced 1, latest 2)'
+  - 'make .: unit go is behind (synced 1, latest 2)'
 ```
 
 Then bring them up to date. frip shows each diff and asks first:
