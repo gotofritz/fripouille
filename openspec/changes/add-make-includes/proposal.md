@@ -42,7 +42,10 @@ replaced as a whole without touching a repository's own targets.
   has prerequisites and no recipe (`qa: scenarios`). That is not an
   override.
 - fripouille's own Makefile moves to this layout, as the first source to
-  adopt from, and its `check-ci` becomes `qa`.
+  adopt from, with the target names agreed for every repository:
+  `check-ci` becomes `qa`, made of `lint`, `build` and a new `test-cov`
+  (all tests, with the coverage minimum), and `check` and `coverage` go.
+  `qa` never changes a file.
 
 ### Decisions
 

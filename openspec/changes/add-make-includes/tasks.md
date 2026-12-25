@@ -30,9 +30,10 @@ Every task is test first (`red -> green -> refactor`, see the `tdd` skill).
 ## 5. fripouille's own Makefile
 
 - [ ] 5.1 Record `make -n` for every target, split the Makefile into `mk/common.mk`, `mk/go.mk` and `mk/go/`, and compare; verify every target prints the same commands apart from the script paths and `help`'s file list
-- [ ] 5.2 Rename `check-ci` to `qa` everywhere it is mentioned outside `openspec/changes/archive/`, and point CI at the moved scripts; verify with a search and a green CI run
-- [ ] 5.3 Describe the layout and the rules for an include in `README.md`; verify that `help`, `lint`, `test` and `qa` run with GNU make 3.81, or say in the PR that this was not possible
-- [ ] 5.4 Run `make qa` and verify it passes
+- [ ] 5.2 Split `test-cov` out of `check-ci`, make the gate `lint build test-cov` with no recipe, and remove `check` and `coverage`; verify that the gate still fails under the coverage minimum and leaves the working tree unchanged
+- [ ] 5.3 Rename `check-ci` to `qa` everywhere it is mentioned outside `openspec/changes/archive/`, and point CI at the moved scripts; verify with a search and a green CI run
+- [ ] 5.4 Describe the layout and the rules for an include in `README.md`; verify that `help`, `lint`, `test` and `qa` run with GNU make 3.81, or say in the PR that this was not possible
+- [ ] 5.5 Run `make qa` and verify it passes
 
 ## Workflow follow-up
 

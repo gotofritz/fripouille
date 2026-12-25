@@ -141,7 +141,11 @@ group, which shows the differences that remain outside the includes.
 ### fripouille first
 
 The change moves fripouille's own Makefile to the layout, so the first
-adoption has a real source. `check-ci` becomes `qa` there; the scripts move
+adoption has a real source. `check-ci` becomes `qa` there, with no recipe of
+its own (`qa: lint build test-cov`), so any repository can extend it.
+`check` goes because `make fmt qa` covers it, and `coverage` goes because the
+name means something else in the Python repositories: `test-cov` enforces the
+minimum, `coverage-html` opens the report. The scripts move
 from `scripts/` to `mk/go/`, and find the repository root from their new
 place. CI job names stay, since the ruleset in `infra/` lists them.
 
