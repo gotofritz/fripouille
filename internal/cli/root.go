@@ -31,6 +31,7 @@ func New() *cobra.Command {
 	root.AddCommand(newDiscoverCmd(discoverDeps{
 		prompter: newTerminalPrompter,
 		terminal: func(in io.Reader, errOut io.Writer) bool { return isTerminal(in) && isTerminal(errOut) },
+		getwd:    os.Getwd,
 	}))
 	root.AddCommand(newStatusCmd(os.Getwd))
 	root.AddCommand(newAdoptCmd(os.Getwd))

@@ -236,3 +236,15 @@ func TestUnits(t *testing.T) {
 		t.Errorf("empty units written:\n%s", data)
 	}
 }
+
+func TestUnignore(t *testing.T) {
+	h := hub.Hub{Ignored: []string{"~/work/a", "~/work/old-*"}}
+	h.Unignore("~/work/old-*")
+	if !reflect.DeepEqual(h.Ignored, []string{"~/work/a"}) {
+		t.Errorf("Ignored = %v", h.Ignored)
+	}
+	h.Unignore("~/work/none")
+	if len(h.Ignored) != 1 {
+		t.Errorf("removing an absent entry changed the list: %v", h.Ignored)
+	}
+}

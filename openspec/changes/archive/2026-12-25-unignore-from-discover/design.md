@@ -17,11 +17,14 @@ changes with `store.Commit` and `commitMessage(before, after)`.
 
 ## Decisions
 
-- **Match on the working folder, before the scan.** `hub.IgnoredBy(path)`
-  returns the first entry that matches the working folder (or a folder
-  above it), and `hub.Unignore(entry)` removes it. The question comes
+- **Match on the working folder, before the scan.** `scan.IgnoredBy(entries,
+  path)` returns the first entry that matches the working folder (or a
+  folder above it), with the same matcher the scan uses (`~/` expansion,
+  wildcards); it lives in `scan` because `hub` and `ignore` are leaf
+  packages that must not depend on each other. `hub.Unignore(entry)`
+  removes it. The question comes
   before the scan, so a yes makes the scan find the repository at once.
-- **The prompter gains `AskUnignore(entry, wildcard bool)`**, answered
+- **The prompter gains `AskUnignore(path, entry, wildcard bool)`**, answered
   y/N (empty is no). The wording for a wildcard entry adds that other
   folders it matches will be found again too.
 - **Commit with the rest.** The removal goes in the hub with this run's
