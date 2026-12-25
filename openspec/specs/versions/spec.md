@@ -9,7 +9,7 @@ it last received, so drift and updates can be stated exactly.
 ## Requirements
 
 ### Requirement: Unit identity
-A unit SHALL be a piece of a strand that frip versions as a whole, identified by the strand and the unit's name, written `<strand>/<name>`. For the make strand, the units SHALL be the shared includes. Neither the component's function nor the repository SHALL be part of the key. A single target, a `Makefile`, and a `.mk` file that is not a shared include SHALL NOT be units.
+A unit SHALL be a piece of a strand that frip versions as a whole, identified by the strand and the unit's name, written `<strand>/<name>`. The make units SHALL be the shared includes, each held by a component; no other target or Makefile SHALL be a unit. The only github unit SHALL be `github/settings`, held by component `.` for the whole instance. Neither function nor repository SHALL be part of the key.
 
 #### Scenario: Unit key
 - **WHEN** go cli component `api/.` and go library component `lib/.` both have `mk/go.mk`
@@ -24,14 +24,14 @@ A unit SHALL be a piece of a strand that frip versions as a whole, identified by
 - **THEN** neither is a unit
 
 ### Requirement: Canonical versions in the hub
-The hub SHALL hold a `units` map from unit key to numbered versions. Each version SHALL record the instance it came from, the commit, the path of the include in that repository, and the unit's fingerprint. Numbers SHALL start at 1 and increase by 1 per adopted version of that unit.
+The hub SHALL hold a `units` map from unit key to numbered versions. Each version SHALL record the instance it came from, the commit, the path of the unit's main file in that repository (for `make`, the include; for `github/settings`, `infra/modules/repository/main.tf`), and the unit's fingerprint. Numbers SHALL start at 1 and increase by 1 per adopted version of that unit.
 
 #### Scenario: Version entry
 - **WHEN** fripouille's `mk/go.mk` at commit `a939817` is adopted as the first version of `make/go`
 - **THEN** the hub has `make/go` version 1 with `from: fripouille`, `commit: a939817`, `path: mk/go.mk` and the unit's fingerprint
 
 ### Requirement: Version content in the store
-The content of each version SHALL be kept in the store in the folder `units/<unit key>/<number>/`, holding the include and its helper files under their paths relative to the component's `mk/` folder, byte for byte as adopted. It SHALL NOT be changed once written, and reading it SHALL NOT depend on the repository it came from.
+The content of each version SHALL be kept in the store in the folder `units/<unit key>/<number>/`, holding the unit's files byte for byte as adopted: a shared include and its helper files under their paths relative to the component's `mk/` folder, and `github/settings` under its paths from the instance's top folder. It SHALL NOT be changed once written, and reading it SHALL NOT depend on the repository it came from.
 
 #### Scenario: Content kept
 - **WHEN** version 1 of `make/go` was adopted from fripouille's `mk/go.mk` and `mk/go/check-coverage.sh`
@@ -41,8 +41,12 @@ The content of each version SHALL be kept in the store in the folder `units/<uni
 - **WHEN** fripouille, where version 1 came from, has been deleted
 - **THEN** version 1's content can still be read from the store
 
+#### Scenario: Unit of the whole repository
+- **WHEN** version 1 of `github/settings` was adopted
+- **THEN** the store has `units/github/settings/1/infra/versions.tf` and `units/github/settings/1/.github/workflows/terraform.yml`
+
 ### Requirement: Synced provenance
-A repository's `.fripouille.yml` SHALL accept a `synced` map from component path to a map from unit key to the `version` it last received or adopted, the `path` of the include, and a `mode` of `managed`, `seeded` or `local` (default `managed`). An unknown key, mode, or unit key that is not a unit of any strand SHALL be a warning, as for the rest of the file, and SHALL otherwise be ignored.
+A repository's `.fripouille.yml` SHALL accept a `synced` map from component path to a map from unit key to the `version` it last received or adopted, the `path` of the unit's main file, and a `mode` of `managed`, `seeded` or `local` (default `managed`). An unknown key, mode, or unit key that is not a unit of any strand SHALL be a warning, as for the rest of the file, and SHALL otherwise be ignored.
 
 #### Scenario: Synced entry
 - **WHEN** `.fripouille.yml` has `synced: { .: { make/go: { version: 3, path: mk/go.mk } } }`
@@ -53,7 +57,7 @@ A repository's `.fripouille.yml` SHALL accept a `synced` map from component path
 - **THEN** a warning names it as not a unit, and the rest of the file is used
 
 ### Requirement: Unit fingerprint
-A unit SHALL have one fingerprint, over the relative path and content of the include and all its helper files, with CRLF and LF line endings treated as equal. Adding, removing, renaming or changing a helper file SHALL change it.
+A unit SHALL have one fingerprint, over the path, as in the store, and content of every file of the unit, with CRLF and LF line endings treated as equal. Adding, removing, renaming or changing a file of the unit SHALL change it.
 
 #### Scenario: Helper file changed
 - **WHEN** two components have the same `mk/go.mk` but different `mk/go/check-coverage.sh`
@@ -62,3 +66,22 @@ A unit SHALL have one fingerprint, over the relative path and content of the inc
 #### Scenario: Same unit in two repositories
 - **WHEN** two components have the same include and helper files, one with CRLF line endings
 - **THEN** their `make/go` fingerprints are equal
+
+### Requirement: Units a repository does not need
+A repository's `.fripouille.yml` SHALL accept a `not_needed` map from component path to a list of unit keys, written by the user. It declares that the component does without those units on purpose. A key that is not a unit of any strand SHALL be a warning, and SHALL otherwise be ignored. No frip command SHALL add or remove entries. When the component holds a unit it declares as not needed, `frip status` SHALL warn, naming both, and report the unit as if it were not declared.
+
+#### Scenario: Declared
+- **WHEN** `.fripouille.yml` has `not_needed: { .: [github/settings] }`
+- **THEN** component `.` is recorded as not needing that unit
+
+#### Scenario: Declared and present
+- **WHEN** component `.` declares `make/go` as not needed and has `mk/go.mk`
+- **THEN** `frip status` warns that `make/go` is declared as not needed but is there, and reports its version state
+
+#### Scenario: Misspelt unit
+- **WHEN** `not_needed` lists `github/setings`
+- **THEN** a warning names it as not a unit, and the rest of the file is used
+
+#### Scenario: Changed mind
+- **WHEN** the user deletes the entry
+- **THEN** the next `frip status` lists the unit as missing again

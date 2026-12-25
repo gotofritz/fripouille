@@ -31,7 +31,7 @@ For each instance in scope, `frip update` SHALL update every `managed` unit in e
 - **THEN** `a`'s `mk/common.mk` and `mk/common/` are not changed
 
 ### Requirement: Three-way merge of a unit
-Each update SHALL merge every file of the unit, by its path relative to the component's `mk/` folder, from the synced version (base) to the latest version (theirs) over the component's committed files (ours). A file changed on one side only SHALL take that side. A file changed on both sides SHALL be merged line by line. A clean unit SHALL be applied as a whole and its `synced` version set to the latest.
+Each update SHALL merge every file of the unit, by its path in the store's version, from the synced version (base) to the latest version (theirs) over the component's committed files (ours). A file changed on one side only SHALL take that side. A file changed on both sides SHALL be merged line by line. A clean unit SHALL be applied as a whole and its `synced` version set to the latest.
 
 #### Scenario: Local edit survives
 - **WHEN** `a` changed the `lint` recipe in `mk/go.mk` since version 3, and version 4 changed the comment above `test`
@@ -60,7 +60,7 @@ When any file of a unit conflicts (the same lines changed on both sides, a file 
 - **THEN** the unit is reported as conflicting on `mk/go/old.sh` and nothing of it is changed
 
 ### Requirement: Include removed locally
-When a component no longer has the include file of a synced unit (`mk/<name>.mk`), `frip update` SHALL skip that unit with a warning naming the file, and continue with the others.
+When a component no longer has the main file of a synced unit (for `make`, `mk/<name>.mk`), `frip update` SHALL skip that unit with a warning naming the file, and continue with the others.
 
 #### Scenario: Include removed locally
 - **WHEN** `a/.` is synced to version 3 of `make/go` but `mk/go.mk` was deleted and committed
@@ -105,3 +105,14 @@ frip SHALL read the base and latest versions' content from the store, never from
 #### Scenario: Damaged store
 - **WHEN** the store's `units/make/go/3/` folder is missing
 - **THEN** that unit is skipped for every instance with a warning naming it and version 3, and other units are updated
+
+### Requirement: Update of the settings unit
+For `github/settings`, `frip update` SHALL write the unit's files at their paths from the instance's top folder, and SHALL NOT change `infra/main.tf`, `infra/imports.tf` or any other file outside the unit.
+
+#### Scenario: New version of the module and workflow
+- **WHEN** instance `a` is synced to version 1, has not edited the unit, and version 2 changes the module and the workflow
+- **THEN** the new branch has both changes in one commit, and `a`'s `infra/main.tf` is as it was
+
+#### Scenario: Conflict in the workflow
+- **WHEN** `a` and version 2 changed the same line of the workflow, and version 2 also changed the module
+- **THEN** neither is changed for `a`, and the conflict in `.github/workflows/terraform.yml` is reported
