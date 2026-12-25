@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -25,6 +26,7 @@ type discoverDeps struct {
 	prompter func(in io.Reader, out io.Writer) Prompter
 	// terminal reports whether to prompt, given the command's streams.
 	terminal func(in io.Reader, errOut io.Writer) bool
+	getwd    func() (string, error)
 }
 
 func newDiscoverCmd(deps discoverDeps) *cobra.Command {
@@ -55,6 +57,21 @@ func newDiscoverCmd(deps discoverDeps) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			tty := deps.terminal(cmd.InOrStdin(), cmd.ErrOrStderr())
+			if tty || create || ignoreNew {
+				// Check before any .fripouille.yml is written, so a store
+				// that cannot be committed to changes nothing.
+				if err := su.store.CheckClean(cmd.Context()); err != nil {
+					return err
+				}
+			}
+			var prompter Prompter
+			if tty {
+				prompter = deps.prompter(cmd.InOrStdin(), cmd.ErrOrStderr())
+			}
+			if err := offerUnignore(cmd.ErrOrStderr(), deps.getwd, rootDir, &h, prompter); err != nil {
+				return err
+			}
 			git := gitx.NewRunner()
 			res, err := scan.Run(cmd.Context(), scan.Options{
 				Root:    rootDir,
@@ -66,17 +83,9 @@ func newDiscoverCmd(deps discoverDeps) *cobra.Command {
 				return err
 			}
 			reg := registration{git: git, hub: &h, mode: Skip}
-			tty := deps.terminal(cmd.InOrStdin(), cmd.ErrOrStderr())
-			if tty || create || ignoreNew {
-				// Check before any .fripouille.yml is written, so a store
-				// that cannot be committed to changes nothing.
-				if err := su.store.CheckClean(cmd.Context()); err != nil {
-					return err
-				}
-			}
 			switch {
 			case tty:
-				reg.prompter = deps.prompter(cmd.InOrStdin(), cmd.ErrOrStderr())
+				reg.prompter = prompter
 			case create:
 				reg.mode = Create
 			case ignoreNew:
@@ -119,6 +128,36 @@ func newDiscoverCmd(deps discoverDeps) *cobra.Command {
 	return cmd
 }
 
+// offerUnignore says when the working folder is on the hub's ignored
+// list and, with a prompter, offers to remove the entry from h. It notes
+// when the folder is outside root, where the scan will not find it.
+func offerUnignore(errOut io.Writer, getwd func() (string, error), root string, h *hub.Hub, p Prompter) error {
+	cwd, err := getwd()
+	if err != nil {
+		return fmt.Errorf("working folder: %w", err)
+	}
+	entry, err := scan.IgnoredBy(h.Ignored, cwd)
+	if err != nil || entry == "" {
+		return err
+	}
+	if p == nil {
+		_, err := fmt.Fprintf(errOut, "%s is ignored by %q in the hub: run frip discover there on a terminal to stop ignoring it\n", cwd, entry)
+		return err
+	}
+	ok, err := p.AskUnignore(cwd, entry, strings.ContainsAny(entry, "*?["))
+	if err != nil || !ok {
+		return err
+	}
+	h.Unignore(entry)
+	if abs, err := filepath.Abs(root); err == nil {
+		if rel, err := filepath.Rel(abs, cwd); err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			_, err := fmt.Fprintf(errOut, "%s is outside the root %s, so discover does not look there\n", cwd, abs)
+			return err
+		}
+	}
+	return nil
+}
+
 // pickRoot chooses the root: --root when given, else the hub's root,
 // else the current folder (".").
 func pickRoot(flagRoot string, h hub.Hub) (string, error) {
@@ -134,7 +173,12 @@ func pickRoot(flagRoot string, h hub.Hub) (string, error) {
 
 // commitMessage names what discover changed in the hub.
 func commitMessage(before, after hub.Hub) string {
-	var registered, ignored []string
+	var registered, ignored, unignored []string
+	for _, p := range before.Ignored {
+		if !after.IsIgnored(p) {
+			unignored = append(unignored, p)
+		}
+	}
 	for name := range after.Instances {
 		if _, ok := before.Instances[name]; !ok {
 			registered = append(registered, name)
@@ -153,6 +197,10 @@ func commitMessage(before, after hub.Hub) string {
 	}
 	if len(ignored) > 0 {
 		parts = append(parts, "ignore "+strings.Join(ignored, ", "))
+	}
+	if len(unignored) > 0 {
+		sort.Strings(unignored)
+		parts = append(parts, "unignore "+strings.Join(unignored, ", "))
 	}
 	if len(parts) == 0 {
 		return "discover: update the hub"

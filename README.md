@@ -67,8 +67,10 @@ top of the store, and each change is committed there. A recorded repository
 whose folder is gone is reported, not removed.
 
 The hub also holds the one **ignore list**, `ignored`. Answering "ignore"
-adds the repository's path, and you can edit the list by hand, for example
-deleting an entry to undo an "ignore". Entries are absolute or `~/` paths
+adds the repository's path, and you can edit the list by hand. To undo an
+"ignore", run `frip discover` inside the ignored repository: on a terminal
+it names the matching entry and asks whether to remove it (a wildcard entry
+un-ignores everything else it matches too). Entries are absolute or `~/` paths
 and may use gitignore-style wildcards. A matching folder is left out with
 everything under it, whichever `--root` you use:
 

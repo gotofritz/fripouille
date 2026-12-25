@@ -148,6 +148,21 @@ func notUnits(project string, inst instance.File) []string {
 
 // ignoredMatcher turns the hub's ignored entries into a matcher of absolute
 // paths, expanding a leading "~/" to the home folder.
+// IgnoredBy returns the first entry of the hub's ignored list that matches
+// the absolute folder path or a folder above it, or "".
+func IgnoredBy(entries []string, path string) (string, error) {
+	for _, e := range entries {
+		m, err := ignoredMatcher([]string{e})
+		if err != nil {
+			return "", err
+		}
+		if m.MatchAbs(filepath.ToSlash(path), true) {
+			return e, nil
+		}
+	}
+	return "", nil
+}
+
 func ignoredMatcher(entries []string) (*ignore.Matcher, error) {
 	patterns := make([]string, 0, len(entries))
 	for _, e := range entries {

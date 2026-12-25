@@ -36,6 +36,9 @@ type Prompter interface {
 	Ask(project string, components []string) (Choice, error)
 	// AskDirty offers retry or skip for a project with uncommitted changes.
 	AskDirty(project string) (Choice, error)
+	// AskUnignore asks whether to remove the ignored entry that matches
+	// path; wildcard says the entry matches other folders too.
+	AskUnignore(path, entry string, wildcard bool) (bool, error)
 }
 
 // terminalPrompter reads one answer per line; anything unclear is asked
@@ -61,6 +64,15 @@ func (p *terminalPrompter) Ask(project string, components []string) (Choice, err
 func (p *terminalPrompter) AskDirty(project string) (Choice, error) {
 	q := fmt.Sprintf("%s has uncommitted changes. Deal with them, then [r]etry, or [s]kip? ", project)
 	return p.ask(q, map[string]Choice{"r": Retry, "retry": Retry})
+}
+
+func (p *terminalPrompter) AskUnignore(path, entry string, wildcard bool) (bool, error) {
+	q := fmt.Sprintf("%s is ignored by %q in the hub. Stop ignoring it? [y/N] ", path, entry)
+	if wildcard {
+		q = fmt.Sprintf("%s is ignored by %q in the hub. Removing that entry also stops ignoring every other folder it matches. Stop ignoring it? [y/N] ", path, entry)
+	}
+	c, err := p.ask(q, map[string]Choice{"y": Create, "yes": Create})
+	return c == Create, err
 }
 
 func (p *terminalPrompter) ask(question string, answers map[string]Choice) (Choice, error) {
