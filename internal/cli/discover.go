@@ -43,7 +43,7 @@ func newDiscoverCmd(deps discoverDeps) *cobra.Command {
 			if create && ignoreNew {
 				return errors.New("--create and --ignore cannot be combined")
 			}
-			su, err := loadSetup()
+			su, err := loadEnv()
 			if err != nil {
 				return err
 			}

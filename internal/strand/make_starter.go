@@ -76,3 +76,14 @@ func MissingIncludes(makefile string, names []string) []string {
 }
 
 var includeDirective = regexp.MustCompile(`^ *[-s]?include[ \t]+(.*)$`)
+
+// MakefileAmong is the name of the Makefile among a component's files, ""
+// when it has none.
+func MakefileAmong(files []string) string {
+	for _, name := range makefileNames() {
+		if contains(files, name) {
+			return name
+		}
+	}
+	return ""
+}
