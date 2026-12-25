@@ -226,3 +226,18 @@ func TestRun_githubFolder(t *testing.T) {
 		})
 	}
 }
+
+func TestRun_notNeededKeyThatIsNoUnit(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "api")
+	write(t, filepath.Join(dir, ".fripouille.yml"), "components:\n  .: { function: library }\nnot_needed:\n  .: [github/setings, github/settings]\n")
+	write(t, filepath.Join(dir, "go.mod"), "module x\n")
+	repo(t, dir, "")
+	res := run(t, scan.Options{Root: root, Config: config.Config{MaxDepth: 2}})
+	if len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], "not_needed: github/setings is not a unit") {
+		t.Errorf("warnings = %q, want one saying github/setings is not a unit", res.Warnings)
+	}
+	if got := components(t, res, "api")["."].Function; got != "library" {
+		t.Errorf("function = %q, want the rest of the file used", got)
+	}
+}

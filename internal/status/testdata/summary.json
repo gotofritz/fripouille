@@ -21,7 +21,7 @@
         }
       },
       "issues": [
-        "make .: missing include go"
+        "make .: missing unit go"
       ]
     },
     "worker": {
@@ -39,7 +39,7 @@
         }
       },
       "issues": [
-        "make .: include go is unsynced (latest 1)",
+        "make .: unit go is unsynced (latest 1)",
         "make .: missing targets help, install, qa"
       ]
     }

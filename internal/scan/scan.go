@@ -132,15 +132,23 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 	return res, nil
 }
 
-// notUnits warns about synced keys no strand has a unit for, such as the
-// single targets that were units once.
+// notUnits warns about synced and not_needed keys no strand has a unit for,
+// such as the single targets that were units once.
 func notUnits(project string, inst instance.File) []string {
 	var out []string
+	check := func(section, key string) {
+		if !strand.IsUnitKey(key, stack.Languages()) {
+			out = append(out, fmt.Sprintf("%s: %s: %s: %s is not a unit", project, instance.FileName, section, key))
+		}
+	}
 	for _, units := range inst.Synced {
 		for key := range units {
-			if !strand.IsUnitKey(key, stack.Languages()) {
-				out = append(out, fmt.Sprintf("%s: %s: synced: %s is not a unit", project, instance.FileName, key))
-			}
+			check("synced", key)
+		}
+	}
+	for _, keys := range inst.NotNeeded {
+		for _, key := range keys {
+			check("not_needed", key)
 		}
 	}
 	sort.Strings(out)

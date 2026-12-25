@@ -13,7 +13,7 @@ by_instance:
         function: cli
         strands: [make]
     issues:
-      - 'make .: missing include go'
+      - 'make .: missing unit go'
   worker:
     path: /home/me/work/worker
     github: ""
@@ -23,7 +23,7 @@ by_instance:
         function: cli
         strands: [make]
     issues:
-      - 'make .: include go is unsynced (latest 1)'
+      - 'make .: unit go is unsynced (latest 1)'
       - 'make .: missing targets help, install, qa'
 new: {}
 missing: {}

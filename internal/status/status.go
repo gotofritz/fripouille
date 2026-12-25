@@ -85,20 +85,20 @@ type ComponentInfo struct {
 type InstanceStrand struct {
 	// LastCommit is the newest last_commit of the strand's files.
 	LastCommit string `yaml:"last_commit" json:"last_commit"`
-	// MissingIncludes lists, by component, the shared includes the hub has
+	// MissingUnits lists, by component, the shared includes the hub has
 	// versions of and the component should have. It is not part of
 	// Component because a component without strand files has no entry.
-	MissingIncludes map[string][]string  `yaml:"missing_includes,omitempty" json:"missing_includes,omitempty"`
-	Components      map[string]Component `yaml:"components" json:"components"`
+	MissingUnits map[string][]string  `yaml:"missing_units,omitempty" json:"missing_units,omitempty"`
+	Components   map[string]Component `yaml:"components" json:"components"`
 }
 
 // Component is one component's files for a strand, keyed by path relative
 // to the component. Targets and Missing are set for strands made of items,
 // Includes for strands with units.
 type Component struct {
-	Files    map[string]File    `yaml:"files" json:"files"`
-	Includes map[string]Include `yaml:"includes,omitempty" json:"includes,omitempty"`
-	Targets  map[string]Target  `yaml:"targets,omitempty" json:"targets,omitempty"`
+	Files   map[string]File   `yaml:"files" json:"files"`
+	Units   map[string]Unit   `yaml:"units,omitempty" json:"units,omitempty"`
+	Targets map[string]Target `yaml:"targets,omitempty" json:"targets,omitempty"`
 	// Overrides maps a target the component defines itself to the shared
 	// include that also defines it.
 	Overrides map[string]string `yaml:"overrides,omitempty" json:"overrides,omitempty"`
@@ -113,8 +113,8 @@ type File struct {
 
 // Include is a shared include: a unit, with its version state. The
 // fingerprint covers its helper files too.
-type Include struct {
-	Unit        string  `yaml:"unit" json:"unit"`
+type Unit struct {
+	Key         string  `yaml:"unit" json:"unit"`
 	Fingerprint string  `yaml:"fingerprint" json:"fingerprint"`
 	Version     Version `yaml:"version" json:"version"`
 }
@@ -401,20 +401,20 @@ func (b *builder) instanceStrand(name string, p report.Project, files []string, 
 		}
 		out.Components[comp] = c
 	}
-	out.MissingIncludes = b.missingIncludes(s, p.Components, out.Components, owned)
+	out.MissingUnits = b.missingUnits(s, p.Components, out.Components, owned)
 	return out
 }
 
-// missingIncludes lists, by component, the units it should have, that the
+// missingUnits lists, by component, the units it should have, that the
 // hub has versions of, and that neither it nor a folder above it holds.
-func (b *builder) missingIncludes(s strand.Strand, comps map[string]report.Component, have map[string]Component, owned map[string][]string) map[string][]string {
+func (b *builder) missingUnits(s strand.Strand, comps map[string]report.Component, have map[string]Component, owned map[string][]string) map[string][]string {
 	uz, ok := s.(strand.Unitizer)
 	if !ok {
 		return nil
 	}
 	held := func(comp, name string) bool {
 		for d := comp; ; d = path.Dir(d) {
-			if _, ok := have[d].Includes[name]; ok {
+			if _, ok := have[d].Units[name]; ok {
 				return true
 			}
 			if d == "." {
@@ -435,9 +435,9 @@ func (b *builder) missingIncludes(s strand.Strand, comps map[string]report.Compo
 	return out
 }
 
-// includes reports the units among a component's files.
-func (b *builder) includes(dir, comp string, s strand.Strand, uz strand.Unitizer, files []string) map[string]Include {
-	out := map[string]Include{}
+// unitsOf reports the units among a component's files.
+func (b *builder) unitsOf(dir, comp string, s strand.Strand, uz strand.Unitizer, files []string) map[string]Unit {
+	out := map[string]Unit{}
 	for _, u := range uz.Units(files, stack.Languages()) {
 		content := map[string][]byte{}
 		for _, f := range u.Files {
@@ -449,7 +449,7 @@ func (b *builder) includes(dir, comp string, s strand.Strand, uz strand.Unitizer
 		}
 		key, fp := strand.UnitKey(s, u.Name), fingerprint.OfFiles(content)
 		sy, has := b.synced[comp][key]
-		out[u.Name] = Include{Unit: key, Fingerprint: fp, Version: versionState(b.units[key], sy, has, fp)}
+		out[u.Name] = Unit{Key: key, Fingerprint: fp, Version: versionState(b.units[key], sy, has, fp)}
 	}
 	return out
 }
@@ -512,7 +512,7 @@ func (b *builder) component(inst, dir, comp string, info report.Component, paths
 	c := Component{Files: map[string]File{}}
 	includeOf := map[string]string{} // main file -> include name
 	if uz, ok := s.(strand.Unitizer); ok {
-		c.Includes = b.includes(dir, comp, s, uz, owned)
+		c.Units = b.unitsOf(dir, comp, s, uz, owned)
 		for _, u := range uz.Units(owned, stack.Languages()) {
 			includeOf[u.Main] = u.Name
 		}

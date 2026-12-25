@@ -15,7 +15,7 @@ by_instance:
       github: null
       make:
         last_commit: "2026-11-28"
-        missing_includes:
+        missing_units:
           .:
             - go
         components:
@@ -69,7 +69,7 @@ by_instance:
               mk/go.mk:
                 last_commit: "2026-11-28"
                 fingerprint: sha256:6989be5fb8aa685a
-            includes:
+            units:
               go:
                 unit: make/go
                 fingerprint: sha256:27bef56ed133d7f5

@@ -219,3 +219,22 @@ func TestFind(t *testing.T) {
 		t.Error("Find outside an instance succeeded")
 	}
 }
+
+func TestNotNeeded(t *testing.T) {
+	data := []byte("components: {}\nnot_needed:\n  .: [github/settings] # private\n  tools/: [make/go, make/common]\n  ../x: [make/go]\n")
+	f, warnings := instance.Parse(data)
+	want := map[string][]string{".": {"github/settings"}, "tools": {"make/go", "make/common"}}
+	if !reflect.DeepEqual(f.NotNeeded, want) {
+		t.Errorf("NotNeeded = %v, want %v", f.NotNeeded, want)
+	}
+	if len(warnings) != 1 || !strings.Contains(warnings[0], "not_needed") || !strings.Contains(warnings[0], "../x") {
+		t.Errorf("warnings = %q, want one about ../x", warnings)
+	}
+	out, err := instance.WithSynced(data, ".", "make/go", instance.Synced{Version: 1, Path: "mk/go.mk"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(out), ".: [github/settings] # private") {
+		t.Errorf("WithSynced() lost the entry:\n%s", out)
+	}
+}
