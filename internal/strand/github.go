@@ -70,3 +70,15 @@ func (g githubStrand) Units(files, _ []string) []Unit {
 // Expected is the unit whatever the repository holds: one that does
 // without it says so in its own file.
 func (githubStrand) Expected(_, _ []string) []string { return []string{settingsUnit} }
+
+// Needs are the names and file name of the unit's workflow.
+func (githubStrand) Needs(name string) (Needs, bool) {
+	if name != settingsUnit {
+		return Needs{}, false
+	}
+	return Needs{
+		Variables: []string{"TF_CLOUD_ORGANIZATION", "TF_WORKSPACE"},
+		Secrets:   []string{"TF_API_TOKEN", "TF_GITHUB_TOKEN"},
+		Workflow:  "terraform.yml",
+	}, true
+}

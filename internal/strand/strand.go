@@ -177,3 +177,19 @@ func IsUnitKey(key string, languages []string) bool {
 	}
 	return false
 }
+
+// Needs is what a unit needs on GitHub to work, besides its files.
+type Needs struct {
+	// Variables and Secrets are names of Actions variables and secrets of
+	// the repository.
+	Variables, Secrets []string
+	// Workflow is the file name of the workflow that a push starts to put
+	// the unit into effect.
+	Workflow string
+}
+
+// Needer is a strand with units that need something on GitHub.
+type Needer interface {
+	// Needs is what the unit called name needs; false when nothing.
+	Needs(name string) (Needs, bool)
+}

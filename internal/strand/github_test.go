@@ -1,7 +1,9 @@
 package strand_test
 
 import (
+	"os"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -142,5 +144,32 @@ func TestUnitizer_messages(t *testing.T) {
 	}
 	if got := unitizer(t).NotUnit("seed", known); !strings.Contains(got, "seed is not a shared include") || !strings.Contains(got, "go, python") {
 		t.Errorf("make NotUnit() = %q", got)
+	}
+}
+
+func TestGitHubNeeds(t *testing.T) {
+	needer, ok := githubStrand(t).(strand.Needer)
+	if !ok {
+		t.Fatal("github strand is not a Needer")
+	}
+	n, ok := needer.Needs("settings")
+	if !ok || n.Workflow != "terraform.yml" {
+		t.Fatalf("Needs() = %+v, %v", n, ok)
+	}
+	if _, ok := needer.Needs("other"); ok {
+		t.Error("a unit that does not exist needs something")
+	}
+	data, err := os.ReadFile("../../.github/workflows/" + n.Workflow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for prefix, want := range map[string][]string{"vars": n.Variables, "secrets": n.Secrets} {
+		seen := map[string]bool{}
+		for _, m := range regexp.MustCompile(prefix+`\.([A-Z_]+)`).FindAllStringSubmatch(string(data), -1) {
+			seen[m[1]] = true
+		}
+		if len(seen) != 2 || len(want) != 2 || !seen[want[0]] || !seen[want[1]] {
+			t.Errorf("%s: the workflow uses %v, the strand states %v", prefix, seen, want)
+		}
 	}
 }
