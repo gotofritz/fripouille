@@ -57,4 +57,4 @@ page only fixes the vocabulary.
 | **mode** | how a unit is kept in a repository: `managed` (updated), `seeded` (written once) or `local` (never touched) |
 | **doctor** | `frip doctor`: print the config, store, root and supported strands; runs without a store |
 | **adopt** | `frip adopt <strand> <name>`: make a repository's committed unit (a shared include) the next version of it |
-| **update** | bring a repository's managed units to the latest versions with a 3-way merge, on a new branch [`add-update`] |
+| **update** | `frip update`: bring a repository's managed units to the latest versions with a 3-way merge of each file, committed on a new branch `frip/update-<date>-<n>` |

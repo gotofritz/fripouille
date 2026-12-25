@@ -241,6 +241,34 @@ the latest version, so you update first. An include that already matches the
 latest version is recorded, not added again. A single target cannot be
 adopted: move it into an include.
 
+## Update
+
+`frip update` brings repositories to the store's latest unit versions:
+
+```sh
+cd ~/work/api && frip update     # this instance only (or --here)
+cd ~/work && frip update         # every instance under the root (or --all)
+frip update --yes                # create the branches without asking
+```
+
+For each component's `managed` unit that is behind, frip merges every file
+of the unit (`mk/go.mk` and `mk/go/...`) from the version you have to the
+latest one, over your committed files, so your own edits survive. Helper
+files the new version adds or removes are added or removed; your Makefile,
+other `.mk` files and helper files no version has are left alone. A unit
+applies whole or not at all: a conflict is reported, with its lines, and
+that unit stays at its version. `seeded` and `local` units are skipped.
+
+The result, with the bumped `synced` versions in `.fripouille.yml`, is one
+commit on a new branch `frip/update-<date>-<n>` from your head commit, made
+by `frip`. Your checked-out branch, index and files are not touched,
+uncommitted edits are left as they are (the plan names the files that have
+them), and nothing is pushed. With `root_subpath`, a worktree for the branch
+is added next to the instance folder (`p/frip-update-...` beside `p/main`).
+
+On a terminal frip shows each instance's diff and asks before creating its
+branch. Piped, it prints the plan only, unless you pass `--yes`.
+
 ## Doctor
 
 `frip doctor` shows where frip's files are and which strands it supports.

@@ -30,7 +30,7 @@ internal/cli/       cobra root and commands; thin: parse input, call, render
 internal/config/    locate, load and validate fripouille.yml
 internal/ignore/    gitignore-style pattern matcher
 internal/discover/  find project roots under a root
-internal/gitx/      read-only git runner: no shell, timeouts, fsmonitor and pager off
+internal/gitx/      git runner (read-only: no shell, timeouts, fsmonitor and pager off) and a write-limited writer
 internal/stack/     components and their languages, tools, function, from a path list
 internal/instance/  read and create a repository's own .fripouille.yml
 internal/hub/       load / save hub.yml: the root, known and ignored repositories, unit versions
@@ -41,9 +41,10 @@ internal/strand/    strands (kinds of config frip compares), the make strand, it
 internal/fingerprint/ content hash with line endings normalised
 internal/status/    orchestration: scan + strand + fingerprint + git dates -> status report
 internal/adopt/     orchestration: scan + strand + store -> a new unit version
+internal/update/    orchestration: store + strand + gitx writer -> merged units on a new branch
 ```
 
-`scan`, `status`, `adopt` and `store` sit above the leaf packages (`status`
+`scan`, `status`, `adopt`, `update` and `store` sit above the leaf packages (`status`
 and `adopt` use `scan`); the leaf packages do not depend on each other. Scan is read-only: it never writes under the root, never runs
 anything from a project, and calls git only through `gitx` for read-only
 queries. Writing is a separate step in `cli` (the `discover` command): it
@@ -69,10 +70,14 @@ with helper files in `mk/<name>/`); the caller passes the language names,
 since `strand` does not import `stack`. Components are compared within
 `<languages>/<function>` groups; units do not depend on the group.
 
-The store (`internal/store`) is the only place frip commits, and the only
-code that runs git commands that write: `init`, `add`, `reset` and
-`commit`, inside the store only, after checking it is clean, with hooks
-off and a fixed `frip` author. Every command except `init`, `version` and
+frip commits in two places only. The store (`internal/store`) runs
+`init`, `add`, `reset` and `commit`, inside the store only, after
+checking it is clean, with hooks off and a fixed `frip` author. In users'
+repositories, only `update` writes, and only through `gitx.Writer`, whose
+fixed methods make objects, a commit built in a temporary index, a new
+branch (refusing an existing one) and a new worktree: never a checkout, an
+index change, a working-file change or a push, with hooks off and a fixed
+`frip` author. The read-only `Runner` has no write method. Every command except `init`, `doctor`, `version` and
 `help` stops until the store exists. A unit is a shared include
 with its helper files (`make/go`), and a version is a folder holding them
 (`units/make/go/<N>/`); `adopt` writes a version to the store first, then
