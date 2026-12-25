@@ -457,7 +457,17 @@ one. If you prefer `jq`, add `--format json`.
 
 Answer `i` when `frip discover` asks about it. To leave out a whole folder, or
 everything that matches a pattern, edit the `ignored` list in the
-[hub](#the-hub) and commit it. To undo either, delete the entry.
+[hub](#the-hub) and commit it.
+
+To undo it, run `frip discover` inside the ignored repository and answer yes.
+frip then offers to register it:
+
+```text
+$ cd ~/work/docs && frip discover > /dev/null
+/home/me/work/docs is ignored by "/home/me/work/docs" in the hub. Stop ignoring it? [y/N] y
+```
+
+If the entry has wildcards, everything else it matches comes back too.
 
 ### Back up the store, or use it on another machine
 
@@ -542,6 +552,9 @@ Without a terminal to ask on (a script, or standard input or standard error
 redirected) frip does not ask. New projects are
 listed on standard error and nothing under the root is written, unless you give
 `--create` or `--ignore`.
+
+Run inside an ignored folder, frip first names the entry of the `ignored` list
+that matches and, on a terminal, asks whether to remove it.
 
 Known and created projects are recorded in the hub, and the change is committed
 in the store. A recorded repository whose folder is gone is reported, not

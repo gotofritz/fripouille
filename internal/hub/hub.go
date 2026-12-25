@@ -111,6 +111,17 @@ func (h *Hub) Ignore(path string) {
 	}
 }
 
+// Unignore removes entry from the ignored list.
+func (h *Hub) Unignore(entry string) {
+	kept := h.Ignored[:0]
+	for _, p := range h.Ignored {
+		if p != entry {
+			kept = append(kept, p)
+		}
+	}
+	h.Ignored = kept
+}
+
 // IsIgnored reports whether path is on the ignored list.
 func (h Hub) IsIgnored(path string) bool {
 	for _, p := range h.Ignored {

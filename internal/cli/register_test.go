@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -55,9 +56,15 @@ func cleanRepo(t *testing.T, dir string) {
 
 // scripted answers from a list, and runs a hook before each dirty answer.
 type scripted struct {
-	answers []Choice
-	asked   []string
-	onDirty func(project string)
+	answers  []Choice
+	asked    []string
+	onDirty  func(project string)
+	unignore bool
+}
+
+func (s *scripted) AskUnignore(path, entry string, wildcard bool) (bool, error) {
+	s.asked = append(s.asked, fmt.Sprintf("unignore:%s:%v", entry, wildcard))
+	return s.unignore, nil
 }
 
 func (s *scripted) next() Choice {
@@ -128,9 +135,15 @@ func (e env) storeClean(t *testing.T) {
 
 func (e env) run(t *testing.T, p Prompter, tty bool, args ...string) (stdout, stderr string, err error) {
 	t.Helper()
+	return e.runIn(t, e.root, p, tty, args...)
+}
+
+func (e env) runIn(t *testing.T, cwd string, p Prompter, tty bool, args ...string) (stdout, stderr string, err error) {
+	t.Helper()
 	cmd := newDiscoverCmd(discoverDeps{
 		prompter: func(io.Reader, io.Writer) Prompter { return p },
 		terminal: func(io.Reader, io.Writer) bool { return tty },
+		getwd:    func() (string, error) { return cwd, nil },
 	})
 	var out, errOut bytes.Buffer
 	cmd.SetOut(&out)
@@ -501,5 +514,112 @@ func TestRegister_dirtyStoreRefused(t *testing.T) {
 	}
 	if data, _ := os.ReadFile(e.hubPath); string(data) != "root: ~/x\n" {
 		t.Errorf("hand edit overwritten: %q", data)
+	}
+}
+
+func TestDiscover_ignoredCurrentFolder(t *testing.T) {
+	e := newEnv(t)
+	dir := filepath.Join(e.root, "anklipper")
+	cleanRepo(t, dir)
+	entry := filepath.ToSlash(dir)
+
+	// Keep ignoring.
+	e.editHub(t, "ignored:\n  - "+entry+"\n")
+	p := &scripted{}
+	stdout, _, err := e.runIn(t, dir, p, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.asked) == 0 || p.asked[0] != "unignore:"+entry+":false" {
+		t.Errorf("asked %v, want the un-ignore question naming %s", p.asked, entry)
+	}
+	if strings.Contains(stdout, "anklipper") || !e.hub(t).IsIgnored(entry) {
+		t.Errorf("declined, yet anklipper is reported or no longer ignored:\n%s", stdout)
+	}
+
+	// Ignored by mistake.
+	p = &scripted{unignore: true}
+	stdout, _, err = e.runIn(t, dir, p, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.hub(t).IsIgnored(entry) || !strings.Contains(stdout, "anklipper") {
+		t.Errorf("accepted, yet still ignored or not reported:\n%s", stdout)
+	}
+	if !reflect.DeepEqual(p.asked, []string{"unignore:" + entry + ":false", "anklipper"}) {
+		t.Errorf("asked %v, want the un-ignore question then the new project", p.asked)
+	}
+	e.storeClean(t)
+	logCmd := exec.Command("git", "-C", e.store, "log", "-1", "--format=%s")
+	logCmd.Env = gitEnv()
+	if log, _ := logCmd.Output(); !strings.Contains(string(log), "unignore "+entry) { //nolint:errcheck // an empty log fails the check below
+		t.Errorf("store commit = %q", log)
+	}
+}
+
+func TestDiscover_ignoredByWildcard(t *testing.T) {
+	e := newEnv(t)
+	dir := filepath.Join(e.root, "old-api")
+	cleanRepo(t, dir)
+	entry := filepath.ToSlash(filepath.Join(e.root, "old-*"))
+	e.editHub(t, "ignored:\n  - "+entry+"\n")
+	p := &scripted{}
+	if _, _, err := e.runIn(t, dir, p, true); err != nil {
+		t.Fatal(err)
+	}
+	if len(p.asked) == 0 || p.asked[0] != "unignore:"+entry+":true" {
+		t.Errorf("asked %v, want a wildcard question about %s", p.asked, entry)
+	}
+}
+
+func TestDiscover_ignoredCurrentFolderWithoutTerminal(t *testing.T) {
+	e := newEnv(t)
+	dir := filepath.Join(e.root, "anklipper")
+	cleanRepo(t, dir)
+	entry := filepath.ToSlash(dir)
+	e.editHub(t, "ignored:\n  - "+entry+"\n")
+	_, stderr, err := e.runIn(t, dir, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stderr, entry) || !strings.Contains(stderr, "on a terminal") {
+		t.Errorf("stderr = %q, want the entry and a hint", stderr)
+	}
+	if !e.hub(t).IsIgnored(entry) {
+		t.Error("the hub changed without a terminal")
+	}
+}
+
+func TestTerminalPrompter_unignore(t *testing.T) {
+	for _, tt := range []struct {
+		input    string
+		wildcard bool
+		want     bool
+		says     string
+	}{
+		{"y\n", false, true, "Stop ignoring it?"},
+		{"\n", false, false, "Stop ignoring it?"},
+		{"n\n", true, false, "also stops ignoring every other folder it matches"},
+	} {
+		var out bytes.Buffer
+		got, err := newTerminalPrompter(strings.NewReader(tt.input), &out).AskUnignore("/w/a", "/w/*", tt.wildcard)
+		if err != nil || got != tt.want || !strings.Contains(out.String(), tt.says) {
+			t.Errorf("AskUnignore(%q) = %v, %v, said %q", tt.input, got, err, out.String())
+		}
+	}
+}
+
+func TestDiscover_unignoreOutsideRoot(t *testing.T) {
+	e := newEnv(t)
+	dir := filepath.Join(t.TempDir(), "elsewhere")
+	cleanRepo(t, dir)
+	entry := filepath.ToSlash(dir)
+	e.editHub(t, "ignored:\n  - "+entry+"\n")
+	_, stderr, err := e.runIn(t, dir, &scripted{unignore: true}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.hub(t).IsIgnored(entry) || !strings.Contains(stderr, "outside the root") {
+		t.Errorf("entry kept or no note: %q", stderr)
 	}
 }

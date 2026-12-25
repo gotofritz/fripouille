@@ -304,3 +304,24 @@ func slicesContains(list []string, s string) bool {
 	}
 	return false
 }
+
+func TestIgnoredBy(t *testing.T) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Skip("no home folder")
+	}
+	work := filepath.Join(home, "work")
+	entries := []string{"~/work/anklipper", "~/work/old-*", filepath.Join(work, "x")}
+	for _, tt := range []struct{ path, want string }{
+		{filepath.Join(work, "anklipper"), "~/work/anklipper"},
+		{filepath.Join(work, "anklipper", "src"), "~/work/anklipper"},
+		{filepath.Join(work, "old-api"), "~/work/old-*"},
+		{filepath.Join(work, "x", "y"), filepath.Join(work, "x")},
+		{filepath.Join(work, "fresh"), ""},
+	} {
+		got, err := scan.IgnoredBy(entries, tt.path)
+		if err != nil || got != tt.want {
+			t.Errorf("IgnoredBy(%s) = %q, %v, want %q", tt.path, got, err, tt.want)
+		}
+	}
+}

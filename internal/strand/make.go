@@ -38,8 +38,14 @@ func (makeStrand) Required(languages []string, function string) []string {
 // assignment (":=", "::=").
 var ruleLine = regexp.MustCompile(`^([^\s#:=][^:=]*?)\s*:(.*)$`)
 
-// directives start lines that are never rules.
-var directives = regexp.MustCompile(`^-?(ifeq|ifneq|ifdef|ifndef|else|endif|include|sinclude|export|unexport|override|vpath)\b`)
+// directives start lines that are never rules. A keyword must end the
+// word: "export-tsv:" is a target.
+var directives = regexp.MustCompile(`^-?(ifeq|ifneq|ifdef|ifndef|else|endif|include|sinclude|export|unexport|override|vpath)([\s(]|$)`)
+
+// targetVariable matches what follows the colon of a target-specific
+// variable, "demo: export DB = demo.sqlite3": optional modifiers, then an
+// assignment.
+var targetVariable = regexp.MustCompile(`^\s*((export|unexport|override|private)\s+)*[^\s=:;#]+\s*(=|:=|::=|\+=|\?=|!=)`)
 
 // Items splits a Makefile into targets. A target's block is the comment
 // lines directly above its rule line, the rule line, and the recipe lines
@@ -118,7 +124,7 @@ func ruleTargets(line string) ([]string, bool) {
 		return nil, false
 	}
 	m := ruleLine.FindStringSubmatch(line)
-	if m == nil || strings.HasPrefix(m[2], "=") || strings.HasPrefix(m[2], ":=") {
+	if m == nil || strings.HasPrefix(m[2], "=") || strings.HasPrefix(m[2], ":=") || targetVariable.MatchString(m[2]) {
 		return nil, false
 	}
 	var out []string
