@@ -34,6 +34,7 @@ internal/config/    locate, load and validate fripouille.yml
 internal/ignore/    gitignore-style pattern matcher
 internal/discover/  find project roots under a root
 internal/gitx/      git runner (read-only: no shell, timeouts, fsmonitor and pager off) and a write-limited writer
+internal/ghx/       gh runner: read-only questions to GitHub (no shell, timeouts, no prompts)
 internal/stack/     components and their languages, tools, function, from a path list
 internal/instance/  read and create a repository's own .fripouille.yml
 internal/hub/       load / save hub.yml: the root, known and ignored repositories, unit versions
@@ -42,7 +43,7 @@ internal/report/    discover report model, YAML / JSON rendering
 internal/scan/      orchestration: config + discover + git + stack + instance -> report
 internal/strand/    strands (kinds of config frip compares): make, its targets and shared includes; github, its files and settings unit
 internal/fingerprint/ content hash with line endings normalised
-internal/status/    orchestration: scan + strand + fingerprint + git dates -> status report
+internal/status/    orchestration: scan + strand + fingerprint + git dates + ghx -> status report
 internal/adopt/     orchestration: scan + strand + store -> a new unit version
 internal/update/    orchestration: store + strand + gitx writer -> merged units on a new branch
 ```
@@ -75,7 +76,13 @@ with helper files in `mk/<name>/`; github: `github/settings`, in
 scope: callers never derive them from its main file. When a strand's units
 belong to the whole repository (`strand.RepositoryWide`), callers give it every
 file and use component `.`. `scan` lists the files of the top `.github/`, but
-component search does not look there. Components are compared within
+component search does not look there. Strands whose units need
+something on GitHub implement `Needer`: the names of variables and secrets, and
+the workflow that applies the unit. `status` asks about them through `ghx`, the
+only package that uses the network; every other command stays offline. `ghx`
+runs the user's `gh` with `GET` requests only, never holds a token, and drops
+variable values. When it cannot ask, the setup is `unchecked` with a warning, and
+the report and exit status stay as they were. Components are compared within
 `<languages>/<function>` groups; units do not depend on the group.
 
 frip commits in two places only. The store (`internal/store`) runs
