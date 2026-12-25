@@ -536,7 +536,7 @@ For a repository frip already knows, such as `docs`:
 The repository keeps its `mk/` files, which still work: they just stop getting
 updates. Versions adopted from it stay in the store.
 
-[TBD] Doing this in one step
+[TBD] A `frip ignore` command, run inside the repository, will do all of this
 ([#39](https://github.com/gotofritz/fripouille/issues/39)).
 
 ### Back up the store, or use it on another machine
