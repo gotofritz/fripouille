@@ -1,0 +1,27 @@
+# This repository's settings, as they were on GitHub when frip wrote this file.
+# ./modules/repository has the rules every repository shares, and the default of
+# each argument left out here.
+
+module "me-github-io" {
+  source = "./modules/repository"
+
+  name         = "me.github.io"
+  description  = "The \"best\" $${blog}, 100%%{x} \\o/"
+  homepage_url = "https://me.github.io"
+  topics       = ["blog", "hugo"]
+
+  is_template     = true
+  has_issues      = false
+  has_projects    = true
+  has_wiki        = true
+  has_discussions = true
+
+  default_branch = "trunk"
+
+  # The checks a pull request waits for, by job name. Rename a job here too, or
+  # a pull request waits for a check that never reports.
+  required_checks = [
+    "qa (3.14)",
+    "title",
+  ]
+}
