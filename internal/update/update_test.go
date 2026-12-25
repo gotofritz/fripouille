@@ -1,0 +1,435 @@
+package update_test
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gotofritz/fripouille/internal/config"
+	"github.com/gotofritz/fripouille/internal/fingerprint"
+	"github.com/gotofritz/fripouille/internal/gitx"
+	"github.com/gotofritz/fripouille/internal/hub"
+	"github.com/gotofritz/fripouille/internal/instance"
+	"github.com/gotofritz/fripouille/internal/store"
+	"github.com/gotofritz/fripouille/internal/update"
+)
+
+func TestMain(m *testing.M) {
+	for k, v := range map[string]string{"GIT_CONFIG_GLOBAL": os.DevNull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_COUNT": "2",
+		// No background maintenance after a commit: it could write under
+		// .git while a test compares the tree before and after.
+		"GIT_CONFIG_KEY_0": "maintenance.auto", "GIT_CONFIG_VALUE_0": "false",
+		"GIT_CONFIG_KEY_1": "gc.auto", "GIT_CONFIG_VALUE_1": "0"} {
+		if err := os.Setenv(k, v); err != nil {
+			panic(err)
+		}
+	}
+	os.Exit(m.Run())
+}
+
+func git(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	full := append([]string{"-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "init.defaultBranch=main", "-C", dir}, args...)
+	out, err := exec.Command("git", full...).CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+	return string(out)
+}
+
+func write(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func read(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+const (
+	v3MK = "# run the tests\ntest:\n\tgo test ./...\n\nlint:\n\tgolangci-lint run\n"
+	// v4 changes the comment above test.
+	v4MK = "# run every test\ntest:\n\tgo test ./...\n\nlint:\n\tgolangci-lint run\n"
+	// local changes the lint recipe.
+	localMK  = "# run the tests\ntest:\n\tgo test ./...\n\nlint:\n\tgolangci-lint run --fix\n"
+	cover    = "echo 85\n"
+	makefile = "include mk/go.mk\n"
+)
+
+// env is a root holding instances, and a store.
+type env struct {
+	root  string
+	store *store.Store
+	hub   hub.Hub
+	git   *gitx.Runner
+}
+
+func newEnv(t *testing.T) *env {
+	t.Helper()
+	root := t.TempDir()
+	e := &env{root: root, git: gitx.NewRunner(), store: store.Open(filepath.Join(t.TempDir(), "store"), gitx.NewRunner())}
+	e.hub = hub.Hub{Root: root, Instances: map[string]hub.Instance{}}
+	if err := e.store.Create(context.Background(), e.hub); err != nil {
+		t.Fatal(err)
+	}
+	return e
+}
+
+// version adds version n of make/go to the store.
+func (e *env) version(t *testing.T, n int, files map[string]string) {
+	t.Helper()
+	content := map[string][]byte{}
+	byRel := map[string][]byte{}
+	for p, c := range files {
+		content[store.VersionPath("make/go", n)+"/"+p] = []byte(c)
+		byRel[p] = []byte(c)
+	}
+	u := e.hub.Units["make/go"]
+	if u.Versions == nil {
+		u.Versions = map[int]hub.Version{}
+	}
+	u.Versions[n] = hub.Version{From: "old", Commit: "abc", Path: "mk/go.mk", Fingerprint: fingerprint.OfFiles(byRel)}
+	if e.hub.Units == nil {
+		e.hub.Units = map[string]hub.Unit{}
+	}
+	e.hub.Units["make/go"] = u
+	if err := e.store.Commit(context.Background(), fmt.Sprintf("v%d", n), e.hub, content); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// instance makes a committed go instance called name under the root,
+// with files relative to it and a synced entry for make/go.
+func (e *env) instance(t *testing.T, name string, files map[string]string, synced string) string {
+	t.Helper()
+	dir := filepath.Join(e.root, name)
+	write(t, filepath.Join(dir, "go.mod"), "module x\n")
+	write(t, filepath.Join(dir, "main.go"), "package main\n")
+	write(t, filepath.Join(dir, "Makefile"), makefile)
+	for p, c := range files {
+		write(t, filepath.Join(dir, p), c)
+	}
+	yml := "# kept\ncomponents:\n  .: { function: cli }\n"
+	if synced != "" {
+		yml += "synced:\n  .:\n    make/go: " + synced + "\n"
+	}
+	write(t, filepath.Join(dir, instance.FileName), yml)
+	git(t, dir, "init", "-q")
+	git(t, dir, "add", ".")
+	git(t, dir, "commit", "-q", "-m", "init")
+	e.hub.Instances[name] = hub.Instance{Path: dir}
+	if err := e.store.Commit(context.Background(), "register", e.hub, nil); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func (e *env) opts(cwd string) update.Options {
+	return update.Options{Cwd: cwd, Root: e.root, Config: config.Config{}, Git: e.git, Store: e.store,
+		Now: func() time.Time { return time.Date(2026, 12, 25, 9, 0, 0, 0, time.UTC) }}
+}
+
+func plan(t *testing.T, e *env, cwd string) update.Plan {
+	t.Helper()
+	p, err := update.Make(context.Background(), e.opts(cwd))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func only(t *testing.T, p update.Plan) update.InstancePlan {
+	t.Helper()
+	if len(p.Instances) != 1 {
+		t.Fatalf("instances = %d, want 1: %+v", len(p.Instances), p.Instances)
+	}
+	return p.Instances[0]
+}
+
+func syncedVersion(t *testing.T, data []byte) int {
+	t.Helper()
+	f, _ := instance.Parse(data)
+	return f.Synced["."]["make/go"].Version
+}
+
+func TestUpdate_localEditSurvives(t *testing.T) {
+	e := newEnv(t)
+	e.version(t, 3, map[string]string{"go.mk": v3MK, "go/check-coverage.sh": cover})
+	e.version(t, 4, map[string]string{"go.mk": v4MK, "go/check-coverage.sh": cover})
+	dir := e.instance(t, "a", map[string]string{"mk/go.mk": localMK, "mk/go/check-coverage.sh": cover}, "{ version: 3, path: mk/go.mk }")
+	ip := only(t, plan(t, e, dir))
+	want := "# run every test\ntest:\n\tgo test ./...\n\nlint:\n\tgolangci-lint run --fix\n"
+	if got := string(ip.Files["mk/go.mk"]); got != want {
+		t.Errorf("mk/go.mk = %q, want %q", got, want)
+	}
+	if _, ok := ip.Files["mk/go/check-coverage.sh"]; ok {
+		t.Error("an unchanged helper file is in the plan")
+	}
+	if v := syncedVersion(t, ip.Files[instance.FileName]); v != 4 {
+		t.Errorf("synced version = %d, want 4", v)
+	}
+	if !strings.HasPrefix(string(ip.Files[instance.FileName]), "# kept") {
+		t.Error("the instance file lost its comment")
+	}
+
+	before := git(t, dir, "status", "--porcelain") + git(t, dir, "rev-parse", "HEAD") + read(t, filepath.Join(dir, "mk", "go.mk"))
+	res, err := update.Apply(context.Background(), e.opts(dir), ip)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Branch != "frip/update-2026-12-25-1" || res.Worktree != "" {
+		t.Errorf("Apply() = %+v", res)
+	}
+	if got := git(t, dir, "show", res.Branch+":mk/go.mk"); got != want {
+		t.Errorf("branch mk/go.mk = %q", got)
+	}
+	if after := git(t, dir, "status", "--porcelain") + git(t, dir, "rev-parse", "HEAD") + read(t, filepath.Join(dir, "mk", "go.mk")); after != before {
+		t.Error("the checkout changed")
+	}
+	// A second run the same day takes the next number.
+	res2, err := update.Apply(context.Background(), e.opts(dir), ip)
+	if err != nil || res2.Branch != "frip/update-2026-12-25-2" {
+		t.Errorf("second Apply() = %+v, %v", res2, err)
+	}
+}
+
+func TestUpdate_seededAndCurrentUnitsSkipped(t *testing.T) {
+	e := newEnv(t)
+	e.version(t, 3, map[string]string{"go.mk": v3MK})
+	e.version(t, 4, map[string]string{"go.mk": v4MK})
+	e.instance(t, "seeded", map[string]string{"mk/go.mk": v3MK}, "{ version: 3, path: mk/go.mk, mode: seeded }")
+	e.instance(t, "current", map[string]string{"mk/go.mk": v4MK}, "{ version: 4, path: mk/go.mk }")
+	e.instance(t, "unsynced", map[string]string{"mk/go.mk": v3MK}, "")
+	p := plan(t, e, e.root)
+	if len(p.Instances) != 3 {
+		t.Fatalf("instances = %+v", p.Instances)
+	}
+	for _, ip := range p.Instances {
+		if len(ip.Files) != 0 || len(ip.Units) != 0 {
+			t.Errorf("%s: plan = %+v, want nothing", ip.Name, ip)
+		}
+		res, err := update.Apply(context.Background(), e.opts(e.root), ip)
+		if err != nil || res.Branch != "" {
+			t.Errorf("%s: Apply() = %+v, %v, want no branch", ip.Name, res, err)
+		}
+		if out := git(t, filepath.Join(e.root, ip.Name), "branch", "--list", "frip/*"); out != "" {
+			t.Errorf("%s: branches %q", ip.Name, out)
+		}
+	}
+}
+
+func TestUpdate_helperFiles(t *testing.T) {
+	e := newEnv(t)
+	e.version(t, 3, map[string]string{"go.mk": v3MK, "go/old.sh": "old\n"})
+	e.version(t, 4, map[string]string{"go.mk": v3MK, "go/check-licenses.sh": "lic\n"})
+	dir := e.instance(t, "a", map[string]string{"mk/go.mk": v3MK, "mk/go/old.sh": "old\n", "mk/go/local-notes.sh": "mine\n"}, "{ version: 3, path: mk/go.mk }")
+	ip := only(t, plan(t, e, dir))
+	want := map[string]string{"mk/go/check-licenses.sh": "lic\n", "mk/go/old.sh": "<deleted>"}
+	got := map[string]string{}
+	for p, c := range ip.Files {
+		if p == instance.FileName {
+			continue
+		}
+		if c == nil {
+			got[p] = "<deleted>"
+		} else {
+			got[p] = string(c)
+		}
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("files = %v, want %v", got, want)
+	}
+	res, err := update.Apply(context.Background(), e.opts(dir), ip)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tree := git(t, dir, "ls-tree", "-r", "--name-only", res.Branch, "--", "mk"); tree != "mk/go.mk\nmk/go/check-licenses.sh\nmk/go/local-notes.sh\n" {
+		t.Errorf("branch mk/ = %q", tree)
+	}
+}
+
+func TestUpdate_conflicts(t *testing.T) {
+	tests := []struct {
+		name         string
+		v3, v4, ours map[string]string
+		path         string
+	}{
+		{
+			name: "same line",
+			v3:   map[string]string{"go.mk": v3MK, "go/check-coverage.sh": cover},
+			v4:   map[string]string{"go.mk": strings.Replace(v3MK, "run\n", "run ./...\n", 1), "go/check-coverage.sh": "echo 90\n"},
+			ours: map[string]string{"mk/go.mk": localMK, "mk/go/check-coverage.sh": cover},
+			path: "mk/go.mk",
+		},
+		{
+			name: "removed file changed locally",
+			v3:   map[string]string{"go.mk": v3MK, "go/old.sh": "old\n"},
+			v4:   map[string]string{"go.mk": v4MK},
+			ours: map[string]string{"mk/go.mk": v3MK, "mk/go/old.sh": "edited\n"},
+			path: "mk/go/old.sh",
+		},
+		{
+			name: "added on both sides",
+			v3:   map[string]string{"go.mk": v3MK},
+			v4:   map[string]string{"go.mk": v3MK, "go/new.sh": "theirs\n"},
+			ours: map[string]string{"mk/go.mk": v3MK, "mk/go/new.sh": "ours\n"},
+			path: "mk/go/new.sh",
+		},
+		{
+			name: "deleted locally, changed in the version",
+			v3:   map[string]string{"go.mk": v3MK, "go/x.sh": "x\n"},
+			v4:   map[string]string{"go.mk": v3MK, "go/x.sh": "y\n"},
+			ours: map[string]string{"mk/go.mk": v3MK},
+			path: "mk/go/x.sh",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			e := newEnv(t)
+			e.version(t, 3, tt.v3)
+			e.version(t, 4, tt.v4)
+			dir := e.instance(t, "a", tt.ours, "{ version: 3, path: mk/go.mk }")
+			ip := only(t, plan(t, e, dir))
+			if len(ip.Files) != 0 {
+				t.Errorf("files = %v, want none", ip.Files)
+			}
+			if len(ip.Units) != 1 || len(ip.Units[0].Conflicts) == 0 || ip.Units[0].Conflicts[0].Path != tt.path {
+				t.Fatalf("units = %+v, want a conflict on %s", ip.Units, tt.path)
+			}
+			if tt.name == "same line" && (len(ip.Units[0].Conflicts[0].Lines) == 0 || ip.Units[0].Conflicts[0].Lines[0].Start != 6) {
+				t.Errorf("conflict lines = %v, want from line 6", ip.Units[0].Conflicts[0].Lines)
+			}
+		})
+	}
+}
+
+func TestUpdate_skipsWithWarnings(t *testing.T) {
+	e := newEnv(t)
+	e.version(t, 3, map[string]string{"go.mk": v3MK})
+	e.version(t, 4, map[string]string{"go.mk": v4MK})
+	e.instance(t, "gone", map[string]string{"README": "x"}, "{ version: 3, path: mk/go.mk }")
+	p := plan(t, e, e.root)
+	ip := only(t, p)
+	if len(ip.Files) != 0 || !strings.Contains(strings.Join(ip.Warnings, "\n"), "mk/go.mk") {
+		t.Errorf("plan = %+v, want a warning naming mk/go.mk", ip)
+	}
+
+	// Damaged store: version 3's folder is missing.
+	if err := os.RemoveAll(filepath.Join(e.store.Dir(), "units", "make", "go", "3")); err != nil {
+		t.Fatal(err)
+	}
+	git(t, e.store.Dir(), "commit", "-qam", "break")
+	e.instance(t, "a", map[string]string{"mk/go.mk": v3MK}, "{ version: 3, path: mk/go.mk }")
+	for _, ip := range plan(t, e, e.root).Instances {
+		if ip.Name == "a" && (len(ip.Files) != 0 || !strings.Contains(strings.Join(ip.Warnings, "\n"), "version 3")) {
+			t.Errorf("plan = %+v, want a warning naming version 3", ip)
+		}
+	}
+}
+
+func TestUpdate_tamperedVersionSkipped(t *testing.T) {
+	e := newEnv(t)
+	e.version(t, 3, map[string]string{"go.mk": v3MK})
+	e.version(t, 4, map[string]string{"go.mk": v4MK})
+	write(t, filepath.Join(e.store.Dir(), "units", "make", "go", "4", "go.mk"), "tampered\n")
+	git(t, e.store.Dir(), "commit", "-qam", "tamper")
+	dir := e.instance(t, "a", map[string]string{"mk/go.mk": v3MK}, "{ version: 3, path: mk/go.mk }")
+	ip := only(t, plan(t, e, dir))
+	if len(ip.Files) != 0 || !strings.Contains(strings.Join(ip.Warnings, "\n"), "version 4") {
+		t.Errorf("plan = %+v, want a warning naming version 4", ip)
+	}
+}
+
+func TestUpdate_editInProgress(t *testing.T) {
+	e := newEnv(t)
+	e.version(t, 3, map[string]string{"go.mk": v3MK})
+	e.version(t, 4, map[string]string{"go.mk": v4MK})
+	dir := e.instance(t, "a", map[string]string{"mk/go.mk": v3MK}, "{ version: 3, path: mk/go.mk }")
+	write(t, filepath.Join(dir, "mk", "go.mk"), v3MK+"\nwip:\n")
+	ip := only(t, plan(t, e, dir))
+	if got := string(ip.Files["mk/go.mk"]); got != v4MK {
+		t.Errorf("mk/go.mk = %q, want the merge from the committed file", got)
+	}
+	if !reflect.DeepEqual(ip.Uncommitted, []string{"mk/go.mk"}) {
+		t.Errorf("uncommitted = %v", ip.Uncommitted)
+	}
+	if _, err := update.Apply(context.Background(), e.opts(dir), ip); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, filepath.Join(dir, "mk", "go.mk")); got != v3MK+"\nwip:\n" {
+		t.Error("the working file lost its edit")
+	}
+}
+
+func TestUpdate_worktree(t *testing.T) {
+	e := newEnv(t)
+	e.version(t, 3, map[string]string{"go.mk": v3MK})
+	e.version(t, 4, map[string]string{"go.mk": v4MK})
+	dir := e.instance(t, filepath.Join("p", "main"), map[string]string{"mk/go.mk": v3MK}, "{ version: 3, path: mk/go.mk }")
+	o := e.opts(dir)
+	o.Config.RootSubpath = "main"
+	p, err := update.Make(context.Background(), o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := update.Apply(context.Background(), o, only(t, p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Join(e.root, "p", "frip-update-2026-12-25-1")
+	if res.Worktree != want {
+		t.Fatalf("worktree = %q, want %q", res.Worktree, want)
+	}
+	if got := read(t, filepath.Join(want, "mk", "go.mk")); got != v4MK {
+		t.Errorf("worktree mk/go.mk = %q", got)
+	}
+	if got := read(t, filepath.Join(dir, "mk", "go.mk")); got != v3MK {
+		t.Error("p/main changed")
+	}
+}
+
+func TestScope(t *testing.T) {
+	e := newEnv(t)
+	e.version(t, 1, map[string]string{"go.mk": v3MK})
+	a := e.instance(t, "a", map[string]string{"mk/go.mk": v3MK}, "")
+	e.instance(t, "b", map[string]string{"mk/go.mk": v3MK}, "")
+	names := func(p update.Plan) []string {
+		var out []string
+		for _, ip := range p.Instances {
+			out = append(out, ip.Name)
+		}
+		return out
+	}
+	if got := names(plan(t, e, filepath.Join(a))); !reflect.DeepEqual(got, []string{"a"}) {
+		t.Errorf("inside a: %v", got)
+	}
+	if got := names(plan(t, e, e.root)); !reflect.DeepEqual(got, []string{"a", "b"}) {
+		t.Errorf("from the root: %v", got)
+	}
+	o := e.opts(a)
+	o.All = true
+	if p, err := update.Make(context.Background(), o); err != nil || len(p.Instances) != 2 || !p.All {
+		t.Errorf("--all inside a: %v, %v", names(p), err)
+	}
+	o = e.opts(e.root)
+	o.Here = true
+	if _, err := update.Make(context.Background(), o); err == nil {
+		t.Error("--here outside an instance succeeded")
+	}
+}

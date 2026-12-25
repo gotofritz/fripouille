@@ -4,8 +4,15 @@
 
 - `README.md` — project overview
 - The Architecture section below
+- `docs/glossary.md` — the project's vocabulary; use these terms, with these
+  meanings, in specs, code and replies
 - `openspec/specs/` — what the app does today; `openspec/changes/` — what is
-  proposed and not built yet; `openspec/changes/archive/` — every built change
+  proposed and not built yet
+- Not by default: `openspec/changes/archive/` holds every built change, with
+  its reasoning. Read it only when asked why something is the way it is
+- Not by default: `docs/user-guide.md` is long. When what a user sees changes,
+  find the section about it with `grep -n '^#' docs/user-guide.md`, and read and
+  update only that
 
 ## Project Rules
 
@@ -21,9 +28,63 @@
 is still being explored, so this section describes only what exists:
 
 ```
-cmd/frip/        entry point: turns the CLI's result into an exit code
-internal/cli/    cobra root and commands; thin: parse input, call, render
+cmd/frip/           entry point: turns the CLI's result into an exit code
+internal/cli/       cobra root and commands; thin: parse input, call, render
+internal/config/    locate, load and validate fripouille.yml
+internal/ignore/    gitignore-style pattern matcher
+internal/discover/  find project roots under a root
+internal/gitx/      git runner (read-only: no shell, timeouts, fsmonitor and pager off) and a write-limited writer
+internal/stack/     components and their languages, tools, function, from a path list
+internal/instance/  read and create a repository's own .fripouille.yml
+internal/hub/       load / save hub.yml: the root, known and ignored repositories, unit versions
+internal/store/     the git repository frip owns: holds the hub and unit version content
+internal/report/    discover report model, YAML / JSON rendering
+internal/scan/      orchestration: config + discover + git + stack + instance -> report
+internal/strand/    strands (kinds of config frip compares), the make strand, its targets and shared includes
+internal/fingerprint/ content hash with line endings normalised
+internal/status/    orchestration: scan + strand + fingerprint + git dates -> status report
+internal/adopt/     orchestration: scan + strand + store -> a new unit version
+internal/update/    orchestration: store + strand + gitx writer -> merged units on a new branch
 ```
+
+`scan`, `status`, `adopt`, `update` and `store` sit above the leaf packages (`status`
+and `adopt` use `scan`); the leaf packages do not depend on each other. Scan is read-only: it never writes under the root, never runs
+anything from a project, and calls git only through `gitx` for read-only
+queries. Writing is a separate step in `cli` (the `discover` command): it
+creates a new repository's `.fripouille.yml` only with the user's consent or
+`--create`, never in a repository with uncommitted changes and never commits
+it, and commits the hub in the store. Without a terminal and without flags,
+discover writes nothing under the root. `stack` never touches the
+filesystem: `scan` gives it the files
+git lists (`ls-files`, so each repository's ignore rules apply), or a
+bounded walk when there is no git. Detection rules are tables in `stack`:
+a new language, tool or function is one row plus a test.
+
+`status` is read-only like scan. It takes each instance's file list from
+`scan`, offers every file to each strand's `Includes`, and gives each kept
+file to its nearest component. A strand is a type in `internal/strand`
+listed in `All()`; the CLI makes one flag per strand, so a new strand
+needs no CLI edit. Strands made of parts implement `Itemizer` (make:
+targets), and those with parts every component needs implement
+`Requirer`: a new required make target is one row in `requiredTargets`
+plus a test. Strands with pieces versioned as a whole implement
+`Unitizer` (make: shared includes, `mk/common.mk` and `mk/<language>.mk`
+with helper files in `mk/<name>/`); the caller passes the language names,
+since `strand` does not import `stack`. Components are compared within
+`<languages>/<function>` groups; units do not depend on the group.
+
+frip commits in two places only. The store (`internal/store`) runs
+`init`, `add`, `reset` and `commit`, inside the store only, after
+checking it is clean, with hooks off and a fixed `frip` author. In users'
+repositories, only `update` writes, and only through `gitx.Writer`, whose
+fixed methods make objects, a commit built in a temporary index, a new
+branch (refusing an existing one) and a new worktree: never a checkout, an
+index change, a working-file change or a push, with hooks off and a fixed
+`frip` author. The read-only `Runner` has no write method. Every command except `init`, `doctor`, `version` and
+`help` stops until the store exists. A unit is a shared include
+with its helper files (`make/go`), and a version is a folder holding them
+(`units/make/go/<N>/`); `adopt` writes a version to the store first, then
+the instance's `synced` entry, which it never commits.
 
 Deterministic commands come first. Do not add a model call, an agent or a
 daemon outside an accepted OpenSpec change that is about adding one.
@@ -63,8 +124,21 @@ or answers to your questions, is not a reason to skip a step.
    `openspec/specs/`. A PR with its change still in `openspec/changes/` stays
    a draft
 
+**One change per PR.** All spec changes in one PR roll into a single
+OpenSpec change, describing the final result. When the user changes their
+mind while the PR is open, update that change (and its delta specs, design
+and tasks) instead of adding a second one, even after it has been built.
+If it is already archived in this PR, edit the archived change and the
+main specs together; do not archive intermediate versions
+
 If you are about to write code with no accepted proposal for a change in
 behaviour, stop and go back to step 1 or 2.
+
+**Deferred work becomes an issue.** When a proposal, design, review or
+conversation leaves something for later ("a later change", "out of scope
+for now", "future"), open a GitHub issue for it in the same turn, label it
+`enhancement` (or `bug`), and link the issue number where it was deferred.
+A todo that lives only in a proposal or a chat gets lost.
 
 ### Test first
 
@@ -81,7 +155,7 @@ directory.
 2. Run `go test` and confirm it fails for the expected reason
 3. Write the minimal implementation
 4. Refactor with tests green
-5. Run `make check-ci` before the PR
+5. Run `make qa` before the PR
 
 Every scenario in `openspec/specs/` needs at least one test. Nothing checks
 this automatically yet.
@@ -102,7 +176,7 @@ Prioritize:
 
 - [Conventional Commits](https://www.conventionalcommits.org/) — enforced by
   `cz check` on the `commit-msg` pre-commit stage. The type also decides the
-  release (see README)
+  release (see `docs/developer-guide.md`)
 - Small, atomic commits
 - Imperative present tense
 - Subject ≤ 72 chars
@@ -145,13 +219,32 @@ instead of creating a new one.
 - Update relevant docs
 - Ensure CI passes
 
+## Makefile
+
+`mk/common.mk` and `mk/go.mk` are shared includes: other repositories get
+their content through frip, so nothing in them may name this one. What only
+fripouille needs goes in `Makefile`. The rules are in `docs/user-guide.md`,
+under Shared includes (read only that section).
+
 ## GitHub settings
 
 The repository's settings are Terraform in `infra/` (state in HCP Terraform):
 change a setting there, not on GitHub. A PR that touches it gets a plan from
 the `Terraform` workflow; the merge to `main` applies it. The checks a PR waits
 for are listed by job name in `infra/main.tf`: rename or add a job in both
-places.
+places. A new job in `ci.yml` goes in the `needs` of its `CI passed` job instead.
+
+A PR that changes only documents, specs or `infra/` skips the Go checks. What
+counts is the list in `.github/scripts/code-changed.sh`: add a path there only
+if no check reads it.
+
+## Files frip writes into repositories
+
+Anything frip writes for a repository to run, such as Makefile content or
+shell snippets, must work with the versions that ship with macOS: GNU make
+3.81 and bash 3.2. For example, no `.ONESHELL`, `undefine`, `$(file ...)`,
+`::=` or `!=` in make, and no associative arrays, `${var,,}`, `mapfile`,
+`|&` or `globstar` in bash.
 
 ## Go
 
@@ -180,7 +273,7 @@ places.
 - Shared helpers in `_test.go` files; no `testutil` package unless at least
   three packages use it
 - Mock HTTP with `net/http/httptest`
-- Coverage ≥ 85% in total and per package, enforced by `make check-ci`
+- Coverage ≥ 85% in total and per package, enforced by `make qa`
 
 ## Failure Policy
 

@@ -1,0 +1,221 @@
+package instance_test
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/gotofritz/fripouille/internal/instance"
+)
+
+func project(t *testing.T, content string) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, instance.FileName), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func TestLoad_missingFile(t *testing.T) {
+	f, warnings := instance.Load(t.TempDir())
+	if f.Exists || len(f.Components) != 0 || len(warnings) != 0 {
+		t.Errorf("Load() = %+v, %v; want empty, not existing, no warnings", f, warnings)
+	}
+}
+
+func TestLoad_components(t *testing.T) {
+	dir := project(t, "components:\n  tools: { function: cli }\n  ./ui/: { function: spa }\n  .: { function: library }\n")
+	f, warnings := instance.Load(dir)
+	if len(warnings) != 0 {
+		t.Fatalf("warnings = %v", warnings)
+	}
+	want := map[string]string{"tools": "cli", "ui": "spa", ".": "library"}
+	if !f.Exists || !reflect.DeepEqual(f.Components, want) {
+		t.Errorf("Load() = %+v, want components %v", f, want)
+	}
+}
+
+func TestLoad_emptyFile(t *testing.T) {
+	f, warnings := instance.Load(project(t, ""))
+	if !f.Exists || len(f.Components) != 0 || len(warnings) != 0 {
+		t.Errorf("Load() = %+v, %v", f, warnings)
+	}
+}
+
+func TestLoad_problems(t *testing.T) {
+	tests := []struct {
+		name    string
+		content string
+		want    map[string]string
+		wantIn  []string
+	}{
+		{name: "broken yaml", content: "components: [\n", want: map[string]string{}, wantIn: []string{instance.FileName}},
+		{name: "unknown key", content: "componets: {}\n", want: map[string]string{}, wantIn: []string{"componets"}},
+		{name: "unknown component key", content: "components:\n  ui: { fucntion: spa }\n", want: map[string]string{}, wantIn: []string{"fucntion"}},
+		{name: "path leaving the project", content: "components:\n  ../other: { function: cli }\n", want: map[string]string{}, wantIn: []string{"../other"}},
+		{name: "absolute path", content: "components:\n  /etc: { function: cli }\n", want: map[string]string{}, wantIn: []string{"/etc"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f, warnings := instance.Load(project(t, tt.content))
+			if !reflect.DeepEqual(f.Components, tt.want) {
+				t.Errorf("components = %v, want %v", f.Components, tt.want)
+			}
+			if len(warnings) != 1 {
+				t.Fatalf("warnings = %v, want one", warnings)
+			}
+			for _, s := range tt.wantIn {
+				if !strings.Contains(warnings[0], s) {
+					t.Errorf("warning %q does not name %q", warnings[0], s)
+				}
+			}
+		})
+	}
+}
+
+func TestLoad_unreadable(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, instance.FileName), 0o750); err != nil { // a folder cannot be read as a file
+		t.Fatal(err)
+	}
+	f, warnings := instance.Load(dir)
+	if len(f.Components) != 0 || len(warnings) != 1 || !strings.Contains(warnings[0], instance.FileName) {
+		t.Errorf("Load() = %+v, %v", f, warnings)
+	}
+}
+
+func TestWrite_roundTrip(t *testing.T) {
+	dir := t.TempDir()
+	if err := instance.Write(dir, map[string]string{"ui": "spa", "tools": "unknown"}); err != nil {
+		t.Fatalf("Write() error = %v", err)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, instance.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(string(data), "# ") {
+		t.Errorf("file has no explanatory comment:\n%s", data)
+	}
+	f, warnings := instance.Load(dir)
+	want := map[string]string{"ui": "spa", "tools": "unknown"}
+	if len(warnings) != 0 || !reflect.DeepEqual(f.Components, want) {
+		t.Errorf("Load() after Write() = %+v, %v", f, warnings)
+	}
+}
+
+func TestWrite_refusesToOverwrite(t *testing.T) {
+	dir := project(t, "components: {}\n")
+	if err := instance.Write(dir, nil); err == nil {
+		t.Error("Write() over an existing file: want an error")
+	}
+}
+
+func TestLoad_synced(t *testing.T) {
+	dir := project(t, "components: {}\nsynced:\n  .:\n    make/go/cli/test: { version: 3, path: Makefile }\n  ui:\n    make/typescript/spa/lint: { version: 1, path: Makefile, mode: local }\n")
+	f, warnings := instance.Load(dir)
+	if len(warnings) != 0 {
+		t.Fatalf("warnings = %v", warnings)
+	}
+	want := map[string]map[string]instance.Synced{
+		".":  {"make/go/cli/test": {Version: 3, Path: "Makefile", Mode: instance.Managed}},
+		"ui": {"make/typescript/spa/lint": {Version: 1, Path: "Makefile", Mode: instance.Local}},
+	}
+	if !reflect.DeepEqual(f.Synced, want) {
+		t.Errorf("Synced = %+v, want %+v", f.Synced, want)
+	}
+}
+
+func TestLoad_syncedProblems(t *testing.T) {
+	for name, content := range map[string]string{
+		"unknown mode": "synced:\n  .:\n    make/go/cli/test: { version: 3, path: Makefile, mode: sometimes }\n",
+		"unknown key":  "synced:\n  .:\n    make/go/cli/test: { version: 3, pth: Makefile }\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, warnings := instance.Load(project(t, content))
+			if len(warnings) == 0 {
+				t.Error("no warning")
+			}
+		})
+	}
+}
+
+func TestSetSynced(t *testing.T) {
+	dir := t.TempDir()
+	if err := instance.Write(dir, map[string]string{".": "cli"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range []int{1, 2} {
+		if err := instance.SetSynced(dir, ".", "make/go/cli/test", instance.Synced{Version: v, Path: "Makefile"}); err != nil {
+			t.Fatalf("SetSynced() error = %v", err)
+		}
+	}
+	if err := instance.SetSynced(dir, "ui", "make/typescript/spa/lint", instance.Synced{Version: 1, Path: "Makefile", Mode: instance.Seeded}); err != nil {
+		t.Fatal(err)
+	}
+	f, warnings := instance.Load(dir)
+	if len(warnings) != 0 {
+		t.Fatalf("warnings = %v", warnings)
+	}
+	if got := f.Synced["."]["make/go/cli/test"]; got.Version != 2 || got.Mode != instance.Managed {
+		t.Errorf("synced . = %+v, want version 2, managed", got)
+	}
+	if got := f.Synced["ui"]["make/typescript/spa/lint"]; got.Mode != instance.Seeded {
+		t.Errorf("synced ui = %+v", got)
+	}
+	if f.Components["."] != "cli" {
+		t.Errorf("components lost: %v", f.Components)
+	}
+	data, _ := os.ReadFile(filepath.Join(dir, instance.FileName))
+	if !strings.HasPrefix(string(data), "# Created by frip") {
+		t.Errorf("comment lost:\n%s", data)
+	}
+	if err := instance.SetSynced(t.TempDir(), ".", "k", instance.Synced{Version: 1}); err == nil {
+		t.Error("SetSynced() without an instance file: want an error")
+	}
+	bad := project(t, "components: [\n")
+	if err := instance.SetSynced(bad, ".", "k", instance.Synced{Version: 1}); err == nil {
+		t.Error("SetSynced() on invalid YAML: want an error")
+	}
+}
+
+func TestParseAndWithSynced(t *testing.T) {
+	data := []byte("# keep me\ncomponents:\n  .: { function: cli }\nsynced:\n  .:\n    make/go: { version: 3, path: mk/go.mk }\n")
+	f, warnings := instance.Parse(data)
+	if len(warnings) != 0 || f.Synced["."]["make/go"].Version != 3 || !f.Exists {
+		t.Fatalf("Parse() = %+v, %v", f, warnings)
+	}
+	out, err := instance.WithSynced(data, ".", "make/go", instance.Synced{Version: 4, Path: "mk/go.mk"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, _ = instance.Parse(out)
+	if f.Synced["."]["make/go"].Version != 4 || f.Components["."] != "cli" || !strings.HasPrefix(string(out), "# keep me") {
+		t.Errorf("WithSynced() =\n%s", out)
+	}
+	if _, err := instance.WithSynced([]byte("[\n"), ".", "k", instance.Synced{}); err == nil {
+		t.Error("WithSynced on broken YAML succeeded")
+	}
+	if _, w := instance.Parse([]byte("[\n")); len(w) == 0 {
+		t.Error("Parse on broken YAML gave no warning")
+	}
+}
+
+func TestFind(t *testing.T) {
+	dir := t.TempDir()
+	if err := instance.Write(dir, map[string]string{".": "cli"}); err != nil {
+		t.Fatal(err)
+	}
+	deep := filepath.Join(dir, "a", "b")
+	if err := os.MkdirAll(deep, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := instance.Find(deep); !ok || got != dir {
+		t.Errorf("Find(%s) = %q, %v, want %q", deep, got, ok, dir)
+	}
+	if _, ok := instance.Find(t.TempDir()); ok {
+		t.Error("Find outside an instance succeeded")
+	}
+}

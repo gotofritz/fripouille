@@ -32,7 +32,7 @@ jobs:
       #   (fix|refactor|perf|ci)!:      → minor
       #   (feat|fix|refactor|perf|ci):  → patch
       #
-      # These match the table in README.md, which has always documented feat!:
+      # These match the table in docs/developer-guide.md, which has always documented feat!:
       # as a major bump; the workflow used to cap every breaking change at minor.
       #
       # Any commit type not listed (docs:, chore:, test:, …) is ignored.

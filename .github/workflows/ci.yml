@@ -9,8 +9,36 @@ on:
   workflow_dispatch:
 
 jobs:
+  # Says whether a pull request changes more than documents, specs or infra/.
+  # The other jobs are skipped when it does not. The test is on the jobs and
+  # not on `on:`, because a workflow skipped by a path filter never reports and
+  # a required check would wait for it for ever. Pushes to main always run
+  # everything: Auto Release tags whatever main holds once CI passes there.
+  changes:
+    name: Detect code changes
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # a pull request is checked out merged: HEAD^1 is main
+
+      - name: Look for paths the Go checks read
+        id: diff
+        run: |
+          bash .github/scripts/test-code-changed.sh
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            bash .github/scripts/code-changed.sh "$(git rev-parse HEAD^1)" | tee -a "$GITHUB_OUTPUT"
+          else
+            echo "code=true" | tee -a "$GITHUB_OUTPUT"
+          fi
+
   build-and-test:
     name: Build & Test (${{ matrix.os }})
+    needs: changes
+    # Runs unless the change is known to be safe, so also if `changes` failed.
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ${{ matrix.os }}
     # Run the full suite on every platform a release binary is published for,
     # not just cross-compile it. Windows matters most: path separators, drive
@@ -44,7 +72,7 @@ jobs:
 
       # `./...` matches several packages, so go build checks that they compile
       # and discards the objects. Naming an output path would need /dev/null on
-      # Unix and NUL on Windows; this needs neither, and mirrors `make check-ci`.
+      # Unix and NUL on Windows; this needs neither, and covers packages `make build` does not.
       - name: Build
         run: go build ./...
 
@@ -78,6 +106,9 @@ jobs:
 
   govulncheck:
     name: Vulnerability scan
+    needs: changes
+    # Runs unless the change is known to be safe, so also if `changes` failed.
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     # The project ships standalone binaries; scan the dependency tree for known
     # CVEs on every PR.
@@ -127,6 +158,9 @@ jobs:
 
   cross-compile:
     name: Cross-compile ${{ matrix.goos }}/${{ matrix.goarch }}
+    needs: changes
+    # Runs unless the change is known to be safe, so also if `changes` failed.
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     # Catch a GOOS/GOARCH-specific compile break here, before a tagged release
     # discovers it at publish time. Mirrors the platforms in .goreleaser.yml.
@@ -151,3 +185,24 @@ jobs:
           GOARCH: ${{ matrix.goarch }}
           CGO_ENABLED: 0
         run: go build -o /dev/null ./...
+
+  # The one check of this workflow that a pull request waits for (infra/main.tf).
+  # A skipped matrix job reports one check with an unfilled name, so the jobs
+  # above cannot be required one by one.
+  ci-passed:
+    name: CI passed
+    needs: [changes, build-and-test, govulncheck, cross-compile]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed or was skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for r in $RESULTS; do
+            case "$r" in
+              success|skipped) ;;
+              *) exit 1 ;;
+            esac
+          done
