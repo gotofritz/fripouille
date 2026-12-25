@@ -167,36 +167,79 @@ frip status --make --format json
 The make strand reads every `Makefile`, `makefile`, `GNUmakefile` and
 `*.mk` file and splits it into targets. Some targets are required:
 `help`, `qa`, `lint` and `test` everywhere, and `install` for go, rust and
-swift. Each component lists its targets as `required` or `local`, and the
+swift. Each component lists its targets as `shared`, `required` or `local`, and the
 required ones it lacks under `missing`. Under `by_strand`, components with
 the same languages and function (for example `go/cli` or
 `typescript/browser-extension`) are compared: each file path and required
 target lists its variants, most shared first, with the components that
 have each one.
 
-Each required target is a **unit**, keyed `<strand>/<languages>/<function>/<target>`
-(`make/go/cli/test`), and shows its unit and a `version` state: `current`,
-`behind` (an older version, unchanged), `modified` (changed since the
-version it has), `unsynced` (the unit has versions but this component has
-none recorded) or `untracked` (no versions yet). Local targets and whole
-Makefiles are never units.
+A component's **shared includes** are listed under `includes`, each with its
+unit (`make/go`) and a `version` state: `current`, `behind` (an older
+version, unchanged), `modified` (changed since the version it has),
+`unsynced` (the unit has versions but this component has none recorded) or
+`untracked` (no versions yet). Their targets have the kind `shared`. A target
+the repository also defines itself is listed under `overrides`. Shared
+includes a component should have and does not are under `missing_includes`,
+once the store has a version of them.
+
+## Shared includes
+
+Targets that every repository should share live in include files, and the
+`Makefile` keeps what is the repository's own:
+
+```text
+Makefile              settings, include lines, own targets
+mk/common.mk          shared by every repository
+mk/go.mk              shared by every Go repository
+mk/go/                helper files of mk/go.mk
+mk/release.mk         any other name: the repository's own
+```
+
+```make
+BIN := tbuk
+
+include mk/common.mk
+include mk/go.mk
+
+# adds to the shared qa
+qa: eval-check
+
+eval-check: ## Check the eval data
+	./scripts/eval-check.sh
+```
+
+Settings go above the `include` lines, own targets below them. A line without
+a recipe, such as `qa: eval-check`, adds to a shared target. A target with a
+recipe replaces the shared one: make prints a warning and `frip status` lists
+it as an override.
+
+When you write a shared include:
+
+- name no repository in it: what differs is a variable with a default
+  (`CMD ?= ./cmd/$(BIN)`), or one that stops with `$(error ...)` when there is
+  no good default
+- keep to GNU make 3.81 and bash 3.2, the versions on macOS
+- call helper scripts as `bash mk/go/x.sh`: frip does not record file modes
+- put its `.PHONY` line in the include
 
 ## Adopt
 
-`frip adopt <strand> <item>` makes a repository's committed item the next
-canonical version of its unit:
+`frip adopt <strand> <name>` makes a repository's committed unit the next
+canonical version of it:
 
 ```sh
-cd ~/work/api && frip adopt make test     # the test target of the component you are in
-frip adopt make test --component ui       # another component
+cd ~/work/api && frip adopt make go            # mk/go.mk of the component you are in
+frip adopt make typescript --component ui      # another component
 ```
 
-The target's text, as committed (commit your edits first), is saved in the
-store at `units/make/go/cli/test/<N>` and committed there, and the
-repository's `.fripouille.yml` records it under `synced` (left for you to
-commit). Versions are linear: adopt is refused unless the component has the
-latest version, so you update first. A target that already matches the
-latest version is recorded, not added again. Local targets are refused.
+The include and its helper files, as committed (commit your edits first), are
+saved in the store in `units/make/go/<N>/` and committed there, and the
+repository's `.fripouille.yml` records the version under `synced` (left for
+you to commit). Versions are linear: adopt is refused unless the component has
+the latest version, so you update first. An include that already matches the
+latest version is recorded, not added again. A single target cannot be
+adopted: move it into an include.
 
 ## Doctor
 
@@ -224,7 +267,7 @@ commit messages). Run `make` to list every target. The common ones:
 ```bash
 make test        # all tests; narrow with ARGS="./internal/cli -run TestRoot"
 make lint        # golangci-lint, installed on first use
-make check-ci    # the full gate: lint, build, coverage of at least 85%
+make qa          # the full gate: lint, build, coverage of at least 85%
 make test-hooks  # tests for the Claude Code hooks
 ```
 

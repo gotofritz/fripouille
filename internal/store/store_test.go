@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -123,21 +124,25 @@ func TestCommit(t *testing.T) {
 	ctx := context.Background()
 	s := newStore(t)
 	h := hub.Hub{Root: "~/work", Instances: map[string]hub.Instance{"a": {Path: "/w/a"}}}
-	files := map[string][]byte{"units/make/go/cli/test/1": []byte("test:\n\tgo test ./...\n")}
-	if err := s.Commit(ctx, "adopt make/go/cli/test v1 from a", h, files); err != nil {
+	files := map[string][]byte{
+		"units/make/go/1/go.mk":       []byte("test:\n\tgo test ./...\n"),
+		"units/make/go/1/go/cover.sh": []byte("echo\r\n"),
+	}
+	if err := s.Commit(ctx, "adopt make/go v1 from a", h, files); err != nil {
 		t.Fatalf("Commit() error = %v", err)
 	}
-	if got := git(t, s.Dir(), "log", "-1", "--format=%s"); got != "adopt make/go/cli/test v1 from a" {
+	if got := git(t, s.Dir(), "log", "-1", "--format=%s"); got != "adopt make/go v1 from a" {
 		t.Errorf("last commit = %q", got)
 	}
 	if got := git(t, s.Dir(), "status", "--porcelain"); got != "" {
 		t.Errorf("store not clean: %q", got)
 	}
-	got, err := s.Version("make/go/cli/test", 1)
-	if err != nil || string(got) != "test:\n\tgo test ./...\n" {
-		t.Errorf("Version() = %q, %v", got, err)
+	got, err := s.Version("make/go", 1)
+	want := map[string][]byte{"go.mk": []byte("test:\n\tgo test ./...\n"), "go/cover.sh": []byte("echo\r\n")}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("Version() = %q, %v; want both files, byte for byte", got, err)
 	}
-	if _, err := s.Version("make/go/cli/test", 2); err == nil {
+	if _, err := s.Version("make/go", 2); err == nil {
 		t.Error("Version() of a missing version: want an error")
 	}
 	loaded, err := s.Hub()
@@ -178,7 +183,7 @@ func TestCommit_failureRestores(t *testing.T) {
 	if err := os.WriteFile(lock, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	err = s.Commit(context.Background(), "x", hub.Hub{Root: "~/w"}, map[string][]byte{"units/k/1": []byte("x")})
+	err = s.Commit(context.Background(), "x", hub.Hub{Root: "~/w"}, map[string][]byte{"units/k/1/a.mk": []byte("x"), "units/k/1/a/b.sh": []byte("y")})
 	if err == nil {
 		t.Fatal("Commit() with a locked index: want an error")
 	}
@@ -188,8 +193,8 @@ func TestCommit_failureRestores(t *testing.T) {
 	if after, _ := os.ReadFile(s.HubPath()); string(after) != string(before) {
 		t.Errorf("hub not restored: %q", after)
 	}
-	if _, err := os.Stat(filepath.Join(s.Dir(), "units", "k", "1")); err == nil {
-		t.Error("new file left behind")
+	if _, err := os.Stat(filepath.Join(s.Dir(), "units")); err == nil {
+		t.Error("new folder left behind")
 	}
 	if got := git(t, s.Dir(), "status", "--porcelain"); got != "" {
 		t.Errorf("store not clean after a failed commit: %q", got)

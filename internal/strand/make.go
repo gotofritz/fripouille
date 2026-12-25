@@ -3,6 +3,7 @@ package strand
 import (
 	"path"
 	"regexp"
+	"sort"
 	"strings"
 )
 
@@ -13,12 +14,8 @@ type makeStrand struct{}
 func (makeStrand) Name() string { return "make" }
 
 func (makeStrand) Includes(rel string) bool {
-	switch base := path.Base(rel); base {
-	case "Makefile", "makefile", "GNUmakefile":
-		return true
-	default:
-		return strings.HasSuffix(base, ".mk") && base != ".mk"
-	}
+	base := path.Base(rel)
+	return contains(makefileNames(), base) || (strings.HasSuffix(base, ".mk") && base != ".mk")
 }
 
 // requiredTargets is the table of targets components must have. Adding a
@@ -48,16 +45,25 @@ var directives = regexp.MustCompile(`^-?(ifeq|ifneq|ifdef|ifndef|else|endif|incl
 // lines directly above its rule line, the rule line, and the recipe lines
 // after it. A rule naming several targets gives each the same block.
 // Special targets (".PHONY") and pattern rules ("%.o") are not targets.
+// As in make, a recipe may come after blank or comment lines; it is not in
+// the block, but the rule then has a recipe and is not an addition.
 func (makeStrand) Items(content string) []Item {
 	var items []Item
 	var comments, block []string
 	var names []string
 	inDefine, continued := false, false
+	rule, recipe := "", false // the current rule line, continuations joined, and whether it has a recipe
+	var last []Item           // the items of the last rule, while a recipe may still follow
 	flush := func() {
-		text := []byte(strings.Join(block, "\n") + "\n")
-		for _, n := range names {
-			items = append(items, Item{Name: n, Text: text})
+		if names == nil {
+			return
 		}
+		text := []byte(strings.Join(block, "\n") + "\n")
+		start := len(items)
+		for _, n := range names {
+			items = append(items, Item{Name: n, Text: text, Addition: !recipe && onlyPrerequisites(rule)})
+		}
+		last = items[start:]
 		block, names = nil, nil
 	}
 	for _, line := range normalise(content) {
@@ -67,22 +73,34 @@ func (makeStrand) Items(content string) []Item {
 				inDefine = false
 			}
 			continue
-		case continued || (strings.HasPrefix(line, "\t") && names != nil):
+		case continued:
 			block = append(block, line)
+			if !recipe {
+				rule = strings.TrimSuffix(rule, `\`) + " " + line
+			}
+		case strings.HasPrefix(line, "\t") && names != nil:
+			block = append(block, line)
+			recipe = true
 		case strings.HasPrefix(line, "#"):
 			flush()
 			comments = append(comments, line)
 		case line == "" || strings.HasPrefix(line, "\t"):
 			flush()
 			comments = nil
+			if line != "" {
+				for i := range last {
+					last[i].Addition = false
+				}
+			}
 		case strings.HasPrefix(line, "define ") || line == "define":
 			flush()
 			comments = nil
 			inDefine = true
 		default:
 			flush()
+			last = nil
 			if targets, ok := ruleTargets(line); ok {
-				names = targets
+				names, rule, recipe = targets, line, false
 				block = append(append(block, comments...), line)
 			}
 			comments = nil
@@ -111,3 +129,56 @@ func ruleTargets(line string) ([]string, bool) {
 	}
 	return out, len(out) > 0
 }
+
+// onlyPrerequisites reports whether a rule line names prerequisites and
+// has no recipe after a ";".
+func onlyPrerequisites(rule string) bool {
+	rule, _, _ = strings.Cut(rule, "#")
+	_, rest, _ := strings.Cut(rule, ":")
+	rest = strings.TrimSpace(strings.TrimPrefix(rest, ":"))
+	return rest != "" && !strings.Contains(rest, ";")
+}
+
+// Shared includes are "mk/<name>.mk", with helper files in "mk/<name>/".
+const (
+	includeFolder = "mk/"
+	commonInclude = "common"
+)
+
+func (makeStrand) UnitNames(languages []string) []string {
+	names := append([]string{commonInclude}, languages...)
+	sort.Strings(names)
+	return names
+}
+
+func (m makeStrand) Units(files, languages []string) []Unit {
+	var units []Unit
+	for _, name := range m.UnitNames(languages) {
+		u := Unit{Name: name, Main: includeFolder + name + ".mk"}
+		if !contains(files, u.Main) {
+			continue
+		}
+		for _, f := range files {
+			if f == u.Main || strings.HasPrefix(f, includeFolder+name+"/") {
+				u.Files = append(u.Files, f)
+			}
+		}
+		sort.Strings(u.Files)
+		units = append(units, u)
+	}
+	return units
+}
+
+func (makeStrand) Expected(languages, files []string) []string {
+	out := append([]string(nil), languages...)
+	for _, name := range makefileNames() {
+		if contains(files, name) {
+			out = append(out, commonInclude)
+			break
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+func makefileNames() []string { return []string{"Makefile", "makefile", "GNUmakefile"} }

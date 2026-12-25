@@ -37,7 +37,7 @@ internal/hub/       load / save hub.yml: the root, known and ignored repositorie
 internal/store/     the git repository frip owns: holds the hub and unit version content
 internal/report/    discover report model, YAML / JSON rendering
 internal/scan/      orchestration: config + discover + git + stack + instance -> report
-internal/strand/    strands (kinds of config frip compares), the make strand and its targets
+internal/strand/    strands (kinds of config frip compares), the make strand, its targets and shared includes
 internal/fingerprint/ content hash with line endings normalised
 internal/status/    orchestration: scan + strand + fingerprint + git dates -> status report
 internal/adopt/     orchestration: scan + strand + store -> a new unit version
@@ -63,15 +63,19 @@ listed in `All()`; the CLI makes one flag per strand, so a new strand
 needs no CLI edit. Strands made of parts implement `Itemizer` (make:
 targets), and those with parts every component needs implement
 `Requirer`: a new required make target is one row in `requiredTargets`
-plus a test. Components are compared within `<languages>/<function>`
-groups.
+plus a test. Strands with pieces versioned as a whole implement
+`Unitizer` (make: shared includes, `mk/common.mk` and `mk/<language>.mk`
+with helper files in `mk/<name>/`); the caller passes the language names,
+since `strand` does not import `stack`. Components are compared within
+`<languages>/<function>` groups; units do not depend on the group.
 
 The store (`internal/store`) is the only place frip commits, and the only
 code that runs git commands that write: `init`, `add`, `reset` and
 `commit`, inside the store only, after checking it is clean, with hooks
 off and a fixed `frip` author. Every command except `init`, `version` and
-`help` stops until the store exists. A unit is a required item of a strand
-(`make/go/cli/test`); `adopt` writes a version to the store first, then
+`help` stops until the store exists. A unit is a shared include
+with its helper files (`make/go`), and a version is a folder holding them
+(`units/make/go/<N>/`); `adopt` writes a version to the store first, then
 the instance's `synced` entry, which it never commits.
 
 Deterministic commands come first. Do not add a model call, an agent or a
@@ -143,7 +147,7 @@ directory.
 2. Run `go test` and confirm it fails for the expected reason
 3. Write the minimal implementation
 4. Refactor with tests green
-5. Run `make check-ci` before the PR
+5. Run `make qa` before the PR
 
 Every scenario in `openspec/specs/` needs at least one test. Nothing checks
 this automatically yet.
@@ -207,6 +211,13 @@ instead of creating a new one.
 - Update relevant docs
 - Ensure CI passes
 
+## Makefile
+
+`mk/common.mk` and `mk/go.mk` are shared includes: other repositories get
+their content through frip, so nothing in them may name this one. What only
+fripouille needs goes in `Makefile`. The rules are in the README, under
+Shared includes.
+
 ## GitHub settings
 
 The repository's settings are Terraform in `infra/` (state in HCP Terraform):
@@ -250,7 +261,7 @@ shell snippets, must work with the versions that ship with macOS: GNU make
 - Shared helpers in `_test.go` files; no `testutil` package unless at least
   three packages use it
 - Mock HTTP with `net/http/httptest`
-- Coverage ≥ 85% in total and per package, enforced by `make check-ci`
+- Coverage ≥ 85% in total and per package, enforced by `make qa`
 
 ## Failure Policy
 

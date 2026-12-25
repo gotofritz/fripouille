@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -48,17 +49,29 @@ func write(t *testing.T, path, content string) {
 	}
 }
 
-const testTarget = "## Run the tests\ntest:\n\tgo test ./...\n"
+const (
+	goMK      = "test:\n\tgo test ./...\n"
+	coverage  = "echo 85\n"
+	makefile  = "include mk/go.mk\n\nseed-db:\n\tgo run ./seed\n"
+	unitGo    = "make/go"
+	pathGo    = "mk/go.mk"
+	pathCover = "mk/go/check-coverage.sh"
+)
 
-const makefile = "help:\n\t@echo help\n\n" + testTarget + "\nseed-db:\n\tgo run ./seed\n"
+// unit is the content of make/go as a version holds it.
+func unit(mk string) map[string][]byte {
+	return map[string][]byte{"go.mk": []byte(mk), "go/check-coverage.sh": []byte(coverage)}
+}
 
-// goCLI makes a committed go cli instance at dir.
-func goCLI(t *testing.T, dir, mk string) {
+// goCLI makes a committed go cli instance at dir, holding make/go.
+func goCLI(t *testing.T, dir string) {
 	t.Helper()
 	write(t, filepath.Join(dir, ".fripouille.yml"), "components: {}\n")
 	write(t, filepath.Join(dir, "go.mod"), "module x\n")
 	write(t, filepath.Join(dir, "main.go"), "package main\n")
-	write(t, filepath.Join(dir, "Makefile"), mk)
+	write(t, filepath.Join(dir, "Makefile"), makefile)
+	write(t, filepath.Join(dir, pathGo), goMK)
+	write(t, filepath.Join(dir, pathCover), coverage)
 	git(t, dir, "init", "-q")
 	git(t, dir, "add", ".")
 	git(t, dir, "commit", "-q", "-m", "init")
@@ -78,10 +91,10 @@ func newEnv(t *testing.T) env {
 	return env{root: t.TempDir(), store: s}
 }
 
-func (e env) adopt(t *testing.T, cwd, target, component string) (adopt.Result, error) {
+func (e env) adopt(t *testing.T, cwd, name, component string) (adopt.Result, error) {
 	t.Helper()
 	return adopt.Run(context.Background(), adopt.Options{
-		Cwd: cwd, Strand: strand.All()[0], Target: target, Component: component,
+		Cwd: cwd, Strand: strand.All()[0], Name: name, Component: component,
 		Config: config.Config{MaxDepth: 2}, Git: gitx.NewRunner(), Store: e.store,
 	})
 }
@@ -95,30 +108,30 @@ func synced(t *testing.T, dir, comp, key string) instance.Synced {
 func TestFirstVersion(t *testing.T) {
 	e := newEnv(t)
 	dir := filepath.Join(e.root, "fripouille")
-	goCLI(t, dir, makefile)
+	goCLI(t, dir)
 	head := git(t, dir, "rev-parse", "--short", "HEAD")
 
-	res, err := e.adopt(t, dir, "test", "")
+	res, err := e.adopt(t, dir, "go", "")
 	if err != nil {
 		t.Fatalf("Run() error = %v", err)
 	}
-	if res.Unit != "make/go/cli/test" || res.Version != 1 || !res.Created {
+	if res.Unit != unitGo || res.Version != 1 || !res.Created {
 		t.Errorf("Result = %+v", res)
 	}
 	h, _ := e.store.Hub()
-	v := h.Units["make/go/cli/test"].Versions[1]
-	want := hub.Version{From: "fripouille", Commit: head, Path: "Makefile", Fingerprint: fingerprint.Of([]byte(testTarget))}
+	v := h.Units[unitGo].Versions[1]
+	want := hub.Version{From: "fripouille", Commit: head, Path: pathGo, Fingerprint: fingerprint.OfFiles(unit(goMK))}
 	if v != want {
 		t.Errorf("version 1 = %+v, want %+v", v, want)
 	}
-	content, err := e.store.Version("make/go/cli/test", 1)
-	if err != nil || string(content) != testTarget {
+	content, err := e.store.Version(unitGo, 1)
+	if err != nil || !reflect.DeepEqual(content, unit(goMK)) {
 		t.Errorf("stored content = %q, %v", content, err)
 	}
-	if got := git(t, e.store.Dir(), "log", "-1", "--format=%s"); !strings.Contains(got, "make/go/cli/test") || !strings.Contains(got, "1") {
+	if got := git(t, e.store.Dir(), "log", "-1", "--format=%s"); !strings.Contains(got, unitGo) || !strings.Contains(got, "1") {
 		t.Errorf("store commit = %q", got)
 	}
-	if got := synced(t, dir, ".", "make/go/cli/test"); got.Version != 1 || got.Path != "Makefile" {
+	if got := synced(t, dir, ".", unitGo); got.Version != 1 || got.Path != pathGo {
 		t.Errorf("synced = %+v", got)
 	}
 	if got := git(t, dir, "status", "--porcelain"); got != "M .fripouille.yml" {
@@ -136,21 +149,21 @@ func TestComponentFromFolder(t *testing.T) {
 	write(t, filepath.Join(ext, "package.json"), "{}")
 	write(t, filepath.Join(ext, "tsconfig.json"), "{}")
 	write(t, filepath.Join(ext, "wxt.config.ts"), "")
-	write(t, filepath.Join(ext, "Makefile"), testTarget)
-	goCLI(t, dir, makefile)
+	write(t, filepath.Join(ext, "mk", "typescript.mk"), "test:\n\tpnpm test\n")
+	goCLI(t, dir)
 
-	res, err := e.adopt(t, filepath.Join(ext, "src"), "test", "")
+	res, err := e.adopt(t, filepath.Join(ext, "src"), "typescript", "")
 	if err != nil {
 		t.Fatalf("Run() error = %v", err)
 	}
-	if res.Unit != "make/typescript/browser-extension/test" {
+	if res.Unit != "make/typescript" {
 		t.Errorf("unit = %q", res.Unit)
 	}
-	if got := synced(t, dir, "extension", res.Unit); got.Version != 1 {
+	if got := synced(t, dir, "extension", res.Unit); got.Version != 1 || got.Path != "extension/mk/typescript.mk" {
 		t.Errorf("synced extension = %+v", got)
 	}
-	res, err = e.adopt(t, ext, "test", ".")
-	if err != nil || res.Unit != "make/go/cli/test" {
+	res, err = e.adopt(t, ext, "go", ".")
+	if err != nil || res.Unit != unitGo {
 		t.Errorf("--component .: %+v, %v", res, err)
 	}
 }
@@ -158,15 +171,15 @@ func TestComponentFromFolder(t *testing.T) {
 func TestRefusals(t *testing.T) {
 	e := newEnv(t)
 	dir := filepath.Join(e.root, "api")
-	goCLI(t, dir, makefile)
+	goCLI(t, dir)
 	tests := []struct {
 		name, cwd, target, component string
 		want                         []string
 	}{
-		{name: "local target", cwd: dir, target: "seed-db", want: []string{"seed-db", "local"}},
-		{name: "no such target", cwd: dir, target: "deploy", want: []string{"deploy"}},
-		{name: "not in an instance", cwd: e.root, target: "test", want: []string{"instance"}},
-		{name: "no such component", cwd: dir, target: "test", component: "ui", want: []string{"ui"}},
+		{name: "local target", cwd: dir, target: "seed-db", want: []string{"seed-db", "not a shared include", "common", "language"}},
+		{name: "include it lacks", cwd: dir, target: "python", want: []string{"mk/python.mk"}},
+		{name: "not in an instance", cwd: e.root, target: "go", want: []string{"instance"}},
+		{name: "no such component", cwd: dir, target: "go", component: "ui", want: []string{"ui"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -194,34 +207,61 @@ func unchanged(t *testing.T, e env, dir string) {
 	}
 }
 
-func TestUncommittedEdit(t *testing.T) {
-	e := newEnv(t)
-	dir := filepath.Join(e.root, "api")
-	goCLI(t, dir, makefile)
-	write(t, filepath.Join(dir, "Makefile"), makefile+"\nextra:\n\techo\n")
-	_, err := e.adopt(t, dir, "test", "")
-	if !errors.Is(err, adopt.ErrUncommitted) || !strings.Contains(err.Error(), "commit") {
-		t.Fatalf("error = %v, want ErrUncommitted", err)
+func TestUncommitted(t *testing.T) {
+	tests := []struct {
+		name   string
+		change func(t *testing.T, dir string)
+		want   string
+	}{
+		{"edited include", func(t *testing.T, dir string) { write(t, filepath.Join(dir, pathGo), goMK+"x:\n") }, pathGo},
+		{"edited helper", func(t *testing.T, dir string) { write(t, filepath.Join(dir, pathCover), "x\n") }, pathCover},
+		{"new helper", func(t *testing.T, dir string) { write(t, filepath.Join(dir, "mk/go/new.sh"), "x\n") }, "mk/go/new.sh"},
+		{"new include", func(t *testing.T, dir string) { write(t, filepath.Join(dir, "mk/common.mk"), "x:\n") }, "mk/common.mk"},
+		{"deleted helper", func(t *testing.T, dir string) {
+			if err := os.Remove(filepath.Join(dir, pathCover)); err != nil {
+				t.Fatal(err)
+			}
+		}, pathCover},
+		{"deleted helper, staged", func(t *testing.T, dir string) { git(t, dir, "rm", "-q", pathCover) }, "mk/go"},
 	}
-	git(t, dir, "checkout", "--", "Makefile")
-	unchanged(t, e, dir)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			e := newEnv(t)
+			dir := filepath.Join(e.root, "api")
+			goCLI(t, dir)
+			tt.change(t, dir)
+			name := "go"
+			if tt.want == "mk/common.mk" {
+				name = "common"
+			}
+			_, err := e.adopt(t, dir, name, "")
+			if !errors.Is(err, adopt.ErrUncommitted) || !strings.Contains(err.Error(), tt.want) || !strings.Contains(err.Error(), "commit") {
+				t.Fatalf("error = %v, want ErrUncommitted naming %s", err, tt.want)
+			}
+			git(t, dir, "reset", "-q", "--hard")
+			git(t, dir, "clean", "-qfd")
+			unchanged(t, e, dir)
+		})
+	}
 }
 
-// seed gives the hub n versions of make/go/cli/test, the last with content.
+// seed gives the hub n versions of make/go, the last with last as go.mk.
 func seed(t *testing.T, e env, n int, last string) {
 	t.Helper()
 	h, _ := e.store.Hub()
 	u := hub.Unit{Versions: map[int]hub.Version{}}
 	files := map[string][]byte{}
 	for i := 1; i <= n; i++ {
-		c := "test:\n\techo v" + string(rune('0'+i)) + "\n"
+		content := unit("test:\n\techo v" + string(rune('0'+i)) + "\n")
 		if i == n {
-			c = last
+			content = unit(last)
 		}
-		u.Versions[i] = hub.Version{From: "seed", Path: "Makefile", Fingerprint: fingerprint.Of([]byte(c))}
-		files[store.VersionPath("make/go/cli/test", i)] = []byte(c)
+		u.Versions[i] = hub.Version{From: "seed", Path: pathGo, Fingerprint: fingerprint.OfFiles(content)}
+		for p, data := range content {
+			files[store.VersionPath(unitGo, i)+"/"+p] = data
+		}
 	}
-	h.Units = map[string]hub.Unit{"make/go/cli/test": u}
+	h.Units = map[string]hub.Unit{unitGo: u}
 	if err := e.store.Commit(context.Background(), "seed", h, files); err != nil {
 		t.Fatal(err)
 	}
@@ -230,17 +270,17 @@ func seed(t *testing.T, e env, n int, last string) {
 func TestBehindTheHub(t *testing.T) {
 	e := newEnv(t)
 	dir := filepath.Join(e.root, "api")
-	goCLI(t, dir, makefile)
+	goCLI(t, dir)
 	seed(t, e, 4, "test:\n\techo v4\n")
-	if err := instance.SetSynced(dir, ".", "make/go/cli/test", instance.Synced{Version: 3, Path: "Makefile"}); err != nil {
+	if err := instance.SetSynced(dir, ".", unitGo, instance.Synced{Version: 3, Path: pathGo}); err != nil {
 		t.Fatal(err)
 	}
 	git(t, dir, "commit", "-q", "-am", "synced")
-	_, err := e.adopt(t, dir, "test", "")
+	_, err := e.adopt(t, dir, "go", "")
 	if err == nil || !strings.Contains(err.Error(), "version 4") {
 		t.Fatalf("error = %v, want one saying to update to version 4", err)
 	}
-	if h, _ := e.store.Hub(); h.Units["make/go/cli/test"].Latest() != 4 {
+	if h, _ := e.store.Hub(); h.Units[unitGo].Latest() != 4 {
 		t.Error("a version was added")
 	}
 }
@@ -248,9 +288,9 @@ func TestBehindTheHub(t *testing.T) {
 func TestNeverSynced(t *testing.T) {
 	e := newEnv(t)
 	dir := filepath.Join(e.root, "api")
-	goCLI(t, dir, makefile)
+	goCLI(t, dir)
 	seed(t, e, 2, "test:\n\techo other\n")
-	if _, err := e.adopt(t, dir, "test", ""); err == nil || !strings.Contains(err.Error(), "version 2") {
+	if _, err := e.adopt(t, dir, "go", ""); err == nil || !strings.Contains(err.Error(), "version 2") {
 		t.Fatalf("error = %v, want one saying to update to version 2", err)
 	}
 }
@@ -258,19 +298,19 @@ func TestNeverSynced(t *testing.T) {
 func TestAlreadyCanonical(t *testing.T) {
 	e := newEnv(t)
 	dir := filepath.Join(e.root, "api")
-	goCLI(t, dir, makefile)
-	seed(t, e, 4, testTarget)
-	res, err := e.adopt(t, dir, "test", "")
+	goCLI(t, dir)
+	seed(t, e, 4, goMK)
+	res, err := e.adopt(t, dir, "go", "")
 	if err != nil {
 		t.Fatalf("Run() error = %v", err)
 	}
 	if res.Version != 4 || res.Created {
 		t.Errorf("Result = %+v, want version 4, not created", res)
 	}
-	if h, _ := e.store.Hub(); h.Units["make/go/cli/test"].Latest() != 4 {
+	if h, _ := e.store.Hub(); h.Units[unitGo].Latest() != 4 {
 		t.Error("a version was added")
 	}
-	if got := synced(t, dir, ".", "make/go/cli/test"); got.Version != 4 {
+	if got := synced(t, dir, ".", unitGo); got.Version != 4 {
 		t.Errorf("synced = %+v, want version 4", got)
 	}
 }
@@ -278,14 +318,14 @@ func TestAlreadyCanonical(t *testing.T) {
 func TestNextVersion(t *testing.T) {
 	e := newEnv(t)
 	dir := filepath.Join(e.root, "api")
-	goCLI(t, dir, makefile)
-	if _, err := e.adopt(t, dir, "test", ""); err != nil {
+	goCLI(t, dir)
+	if _, err := e.adopt(t, dir, "go", ""); err != nil {
 		t.Fatal(err)
 	}
 	git(t, dir, "commit", "-q", "-am", "synced")
-	write(t, filepath.Join(dir, "Makefile"), strings.Replace(makefile, "go test ./...", "go test -race ./...", 1))
-	git(t, dir, "commit", "-q", "-am", "race")
-	res, err := e.adopt(t, dir, "test", "")
+	write(t, filepath.Join(dir, pathCover), "echo 90\n")
+	git(t, dir, "commit", "-q", "-am", "stricter")
+	res, err := e.adopt(t, dir, "go", "")
 	if err != nil || res.Version != 2 || !res.Created {
 		t.Fatalf("second adopt = %+v, %v; want version 2", res, err)
 	}
@@ -296,18 +336,12 @@ type plainStrand struct{}
 func (plainStrand) Name() string         { return "plain" }
 func (plainStrand) Includes(string) bool { return true }
 
-type itemsOnly struct{ plainStrand }
-
-func (itemsOnly) Items(string) []strand.Item { return nil }
-
 func TestStrandWithoutUnits(t *testing.T) {
 	e := newEnv(t)
 	dir := filepath.Join(e.root, "api")
-	goCLI(t, dir, makefile)
-	for _, s := range []strand.Strand{plainStrand{}, itemsOnly{}} {
-		_, err := adopt.Run(context.Background(), adopt.Options{Cwd: dir, Strand: s, Target: "test", Config: config.Config{MaxDepth: 2}, Git: gitx.NewRunner(), Store: e.store})
-		if err == nil || !strings.Contains(err.Error(), "no units") {
-			t.Errorf("%T: error = %v, want one saying it has no units", s, err)
-		}
+	goCLI(t, dir)
+	_, err := adopt.Run(context.Background(), adopt.Options{Cwd: dir, Strand: plainStrand{}, Name: "go", Config: config.Config{MaxDepth: 2}, Git: gitx.NewRunner(), Store: e.store})
+	if err == nil || !strings.Contains(err.Error(), "no units") {
+		t.Errorf("error = %v, want one saying it has no units", err)
 	}
 }

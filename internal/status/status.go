@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -76,16 +77,25 @@ type ComponentInfo struct {
 // InstanceStrand is one strand's files in an instance, by component.
 type InstanceStrand struct {
 	// LastCommit is the newest last_commit of the strand's files.
-	LastCommit string               `yaml:"last_commit" json:"last_commit"`
-	Components map[string]Component `yaml:"components" json:"components"`
+	LastCommit string `yaml:"last_commit" json:"last_commit"`
+	// MissingIncludes lists, by component, the shared includes the hub has
+	// versions of and the component should have. It is not part of
+	// Component because a component without strand files has no entry.
+	MissingIncludes map[string][]string  `yaml:"missing_includes,omitempty" json:"missing_includes,omitempty"`
+	Components      map[string]Component `yaml:"components" json:"components"`
 }
 
 // Component is one component's files for a strand, keyed by path relative
-// to the component. Targets and Missing are set for strands made of items.
+// to the component. Targets and Missing are set for strands made of items,
+// Includes for strands with units.
 type Component struct {
-	Files   map[string]File   `yaml:"files" json:"files"`
-	Targets map[string]Target `yaml:"targets,omitempty" json:"targets,omitempty"`
-	Missing []string          `yaml:"missing,omitempty" json:"missing,omitempty"`
+	Files    map[string]File    `yaml:"files" json:"files"`
+	Includes map[string]Include `yaml:"includes,omitempty" json:"includes,omitempty"`
+	Targets  map[string]Target  `yaml:"targets,omitempty" json:"targets,omitempty"`
+	// Overrides maps a target the component defines itself to the shared
+	// include that also defines it.
+	Overrides map[string]string `yaml:"overrides,omitempty" json:"overrides,omitempty"`
+	Missing   []string          `yaml:"missing,omitempty" json:"missing,omitempty"`
 }
 
 // File is a strand file. LastCommit is "" when git has no commit for it.
@@ -94,14 +104,19 @@ type File struct {
 	Fingerprint string `yaml:"fingerprint" json:"fingerprint"`
 }
 
-// Target is an item of a strand file: kind is required or local. A
-// required target is a unit, with a version state.
+// Include is a shared include: a unit, with its version state. The
+// fingerprint covers its helper files too.
+type Include struct {
+	Unit        string  `yaml:"unit" json:"unit"`
+	Fingerprint string  `yaml:"fingerprint" json:"fingerprint"`
+	Version     Version `yaml:"version" json:"version"`
+}
+
+// Target is an item of a strand file: kind is shared, required or local.
 type Target struct {
-	File        string   `yaml:"file" json:"file"`
-	Kind        string   `yaml:"kind" json:"kind"`
-	Fingerprint string   `yaml:"fingerprint" json:"fingerprint"`
-	Unit        string   `yaml:"unit,omitempty" json:"unit,omitempty"`
-	Version     *Version `yaml:"version,omitempty" json:"version,omitempty"`
+	File        string `yaml:"file" json:"file"`
+	Kind        string `yaml:"kind" json:"kind"`
+	Fingerprint string `yaml:"fingerprint" json:"fingerprint"`
 }
 
 // Version is a unit's state in a component, with the synced and latest
@@ -121,26 +136,27 @@ const (
 	StateUntracked = "untracked"
 )
 
-// versionState compares a target's fingerprint with its unit's versions
+// versionState compares an include's fingerprint with its unit's versions
 // and the component's synced entry.
-func versionState(unit hub.Unit, synced instance.Synced, hasSynced bool, fp string) *Version {
+func versionState(unit hub.Unit, synced instance.Synced, hasSynced bool, fp string) Version {
 	latest := unit.Latest()
 	switch {
 	case latest == 0:
-		return &Version{State: StateUntracked}
+		return Version{State: StateUntracked}
 	case !hasSynced:
-		return &Version{State: StateUnsynced, Latest: latest}
+		return Version{State: StateUnsynced, Latest: latest}
 	case unit.Versions[synced.Version].Fingerprint != fp:
-		return &Version{State: StateModified, Synced: synced.Version, Latest: latest}
+		return Version{State: StateModified, Synced: synced.Version, Latest: latest}
 	case synced.Version < latest:
-		return &Version{State: StateBehind, Synced: synced.Version, Latest: latest}
+		return Version{State: StateBehind, Synced: synced.Version, Latest: latest}
 	default:
-		return &Version{State: StateCurrent, Synced: synced.Version, Latest: latest}
+		return Version{State: StateCurrent, Synced: synced.Version, Latest: latest}
 	}
 }
 
 // Target kinds.
 const (
+	KindShared   = "shared"
 	KindRequired = "required"
 	KindLocal    = "local"
 )
@@ -296,13 +312,14 @@ type groupAcc struct {
 }
 
 func (b *builder) instanceStrand(name string, p report.Project, files []string, hasGit bool, s strand.Strand) *InstanceStrand {
-	byComp := map[string][]string{}
+	byComp, owned := map[string][]string{}, map[string][]string{}
 	var all []string
 	for _, f := range files {
+		comp := owner(f, p.Components)
+		owned[comp] = append(owned[comp], relTo(comp, f))
 		if !s.Includes(f) {
 			continue
 		}
-		comp := owner(f, p.Components)
 		byComp[comp] = append(byComp[comp], f)
 		all = append(all, f)
 	}
@@ -325,13 +342,98 @@ func (b *builder) instanceStrand(name string, p report.Project, files []string, 
 		if !ok {
 			info = noComponent
 		}
-		c := b.component(name, p.Path, comp, info, paths, dates, s)
+		c := b.component(name, p.Path, comp, info, paths, dates, s, owned[comp])
 		for _, f := range c.Files {
 			out.LastCommit = max(out.LastCommit, f.LastCommit)
 		}
 		out.Components[comp] = c
 	}
+	out.MissingIncludes = b.missingIncludes(s, p.Components, out.Components, owned)
 	return out
+}
+
+// missingIncludes lists, by component, the units it should have, that the
+// hub has versions of, and that neither it nor a folder above it holds.
+func (b *builder) missingIncludes(s strand.Strand, comps map[string]report.Component, have map[string]Component, owned map[string][]string) map[string][]string {
+	uz, ok := s.(strand.Unitizer)
+	if !ok {
+		return nil
+	}
+	held := func(comp, name string) bool {
+		for d := comp; ; d = path.Dir(d) {
+			if _, ok := have[d].Includes[name]; ok {
+				return true
+			}
+			if d == "." {
+				return false
+			}
+		}
+	}
+	all := map[string]report.Component{".": noComponent}
+	maps.Copy(all, comps)
+	out := map[string][]string{}
+	for comp, info := range all {
+		for _, name := range uz.Expected(info.Languages, owned[comp]) {
+			if b.units[strand.UnitKey(s, name)].Latest() > 0 && !held(comp, name) {
+				out[comp] = append(out[comp], name)
+			}
+		}
+	}
+	return out
+}
+
+// includes reports the units among a component's files.
+func (b *builder) includes(dir, comp string, s strand.Strand, uz strand.Unitizer, files []string) map[string]Include {
+	out := map[string]Include{}
+	for _, u := range uz.Units(files, stack.Languages()) {
+		content := map[string][]byte{}
+		for _, f := range u.Files {
+			data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(comp), filepath.FromSlash(f)))
+			if err != nil {
+				continue // deleted: the fingerprint shows the unit without it
+			}
+			content[u.Rel(f)] = data
+		}
+		key, fp := strand.UnitKey(s, u.Name), fingerprint.OfFiles(content)
+		sy, has := b.synced[comp][key]
+		out[u.Name] = Include{Unit: key, Fingerprint: fp, Version: versionState(b.units[key], sy, has, fp)}
+	}
+	return out
+}
+
+// targets gathers a component's targets from its files. Shared includes
+// have to be added first.
+type targets struct {
+	byName map[string]Target
+	// from maps a target to the shared include that defines it, also when
+	// it is overridden.
+	from      map[string]string
+	overrides map[string]string
+}
+
+// add records item it of file; include is the name of the shared include
+// file is, or "". The first definition is kept, except that the component's
+// own replaces a shared one. It returns a warning, or "".
+func (t targets) add(it strand.Item, file, include string) string {
+	from := t.from[it.Name]
+	if include == "" && from != "" && it.Addition {
+		return ""
+	}
+	prev, dup := t.byName[it.Name]
+	overrides := include == "" && prev.Kind == KindShared
+	if dup && !overrides {
+		return fmt.Sprintf("target %s is defined in %s and %s; using %s", it.Name, prev.File, file, prev.File)
+	}
+	kind := KindLocal
+	if include != "" {
+		kind = KindShared
+		t.from[it.Name] = include
+	}
+	if overrides {
+		t.overrides[it.Name] = from
+	}
+	t.byName[it.Name] = Target{File: file, Kind: kind, Fingerprint: fingerprint.Of(it.Text)}
+	return ""
 }
 
 // owner returns the nearest component folder above f, "." when none.
@@ -351,15 +453,20 @@ func relTo(comp, f string) string {
 	return strings.TrimPrefix(f, comp+"/")
 }
 
-func (b *builder) component(inst, dir, comp string, info report.Component, paths []string, dates map[string]string, s strand.Strand) Component {
-	key := groupKey(info)
-	acc := b.group(s.Name(), key)
+func (b *builder) component(inst, dir, comp string, info report.Component, paths []string, dates map[string]string, s strand.Strand, owned []string) Component {
+	acc := b.group(s.Name(), groupKey(info))
 	member := inst + "/" + comp
 	c := Component{Files: map[string]File{}}
-	itemizer, items := s.(strand.Itemizer)
-	if items {
-		c.Targets = map[string]Target{}
+	includeOf := map[string]string{} // main file -> include name
+	if uz, ok := s.(strand.Unitizer); ok {
+		c.Includes = b.includes(dir, comp, s, uz, owned)
+		for _, u := range uz.Units(owned, stack.Languages()) {
+			includeOf[u.Main] = u.Name
+		}
 	}
+	itemizer, items := s.(strand.Itemizer)
+	found := targets{byName: map[string]Target{}, from: map[string]string{}, overrides: map[string]string{}}
+	content := map[string]string{}
 	for _, f := range paths {
 		data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(f)))
 		if err != nil {
@@ -370,35 +477,42 @@ func (b *builder) component(inst, dir, comp string, info report.Component, paths
 		file := File{LastCommit: dates[f], Fingerprint: fingerprint.Of(data)}
 		c.Files[rel] = file
 		add(acc.files, rel, file.Fingerprint, file.LastCommit, member)
-		if !items {
-			continue
-		}
-		for _, it := range itemizer.Items(string(data)) {
-			if prev, dup := c.Targets[it.Name]; dup {
-				b.warnings = append(b.warnings, fmt.Sprintf("%s: target %s is defined in %s and %s; using %s", member, it.Name, prev.File, rel, prev.File))
+		content[rel] = string(data)
+	}
+	if !items {
+		return c
+	}
+	for _, shared := range []bool{true, false} {
+		for _, f := range paths {
+			rel := relTo(comp, f)
+			include := includeOf[rel]
+			if (include != "") != shared {
 				continue
 			}
-			c.Targets[it.Name] = Target{File: rel, Kind: KindLocal, Fingerprint: fingerprint.Of(it.Text)}
+			for _, it := range itemizer.Items(content[rel]) {
+				if w := found.add(it, rel, include); w != "" {
+					b.warnings = append(b.warnings, member+": "+w)
+				}
+			}
 		}
 	}
+	c.Targets, c.Overrides = found.byName, found.overrides
 	req, ok := s.(strand.Requirer)
-	if !items || !ok {
+	if !ok {
 		return c
 	}
 	c.Missing = []string{}
 	for _, name := range req.Required(info.Languages, info.Function) {
-		t, found := c.Targets[name]
-		if !found {
+		t, ok := c.Targets[name]
+		if !ok {
 			c.Missing = append(c.Missing, name)
 			acc.missing[name] = append(acc.missing[name], member)
 			continue
 		}
-		t.Kind = KindRequired
-		if key, ok := strand.UnitKey(s, info.Languages, info.Function, name); ok {
-			sy, has := b.synced[comp][key]
-			t.Unit, t.Version = key, versionState(b.units[key], sy, has, t.Fingerprint)
+		if t.Kind == KindLocal {
+			t.Kind = KindRequired
+			c.Targets[name] = t
 		}
-		c.Targets[name] = t
 		add(acc.targets, name, t.Fingerprint, c.Files[t.File].LastCommit, member)
 	}
 	return c

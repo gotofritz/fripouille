@@ -157,3 +157,11 @@ func TestFunctions(t *testing.T) {
 		t.Error("IsFunction is wrong")
 	}
 }
+
+func TestLanguages(t *testing.T) {
+	got := stack.Languages()
+	want := []string{"go", "javascript", "lean", "python", "rust", "swift", "terraform", "typescript"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Languages() = %v, want %v", got, want)
+	}
+}

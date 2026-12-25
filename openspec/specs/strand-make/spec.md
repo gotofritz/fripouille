@@ -4,7 +4,8 @@
 
 The make strand tells `frip status` which files in an instance are Makefiles
 and splits them into targets, so each target can be compared across
-repositories, and checked against the targets every project must have.
+repositories, and checked against the targets every project must have. It also
+finds the shared includes, the pieces that are versioned as a whole.
 
 ## Requirements
 
@@ -45,15 +46,19 @@ The make strand SHALL split each Makefile into targets. A target SHALL be a rule
 - **THEN** neither is a target
 
 ### Requirement: Targets of a component
-The targets of a component SHALL be gathered from all its Makefiles, including `.mk` files, keyed by target name, so single-file and include layouts are read the same way. A target defined in more than one file of a component SHALL be reported with a warning naming both files, keeping the first in path order.
+The targets of a component SHALL be gathered from all its Makefiles, including `.mk` files, keyed by target name, so single-file and include layouts are read the same way. A target defined both in a shared include and in another of the component's Makefiles SHALL be reported from the other file, and listed as an override naming the shared include. Any other target defined in more than one file of a component SHALL be reported with a warning naming both files, keeping the first in path order.
 
 #### Scenario: Targets across includes
-- **WHEN** a component's `Makefile` defines `help` and its `mk/go.mk` defines `test`
-- **THEN** the component's targets are `help` from `Makefile` and `test` from `mk/go.mk`
+- **WHEN** a component's `Makefile` defines `seed-db` and its `mk/go.mk` defines `test`
+- **THEN** the component's targets are `seed-db` from `Makefile` and `test` from `mk/go.mk`
+
+#### Scenario: Repository's own copy of a shared target
+- **WHEN** a component's `Makefile` and its shared include `mk/go.mk` both define `lint`
+- **THEN** `lint` is reported from `Makefile`, the component's overrides list `lint` with the include `go`, and there is no warning
 
 #### Scenario: Target defined twice
-- **WHEN** a component's `Makefile` and `mk/go.mk` both define `test`
-- **THEN** a warning names both files, and `test` is reported from `Makefile`
+- **WHEN** a component's `Makefile` and `mk/release.mk` both define `release`
+- **THEN** a warning names both files, and `release` is reported from `Makefile`
 
 ### Requirement: Target fingerprint
 Each target SHALL have its own fingerprint, over its rule line, recipe and comments, with CRLF and LF line endings and trailing whitespace treated as equal. Two components whose `test` targets are the same SHALL have the same `test` fingerprint even when the rest of their Makefiles differ.
@@ -63,7 +68,7 @@ Each target SHALL have its own fingerprint, over its rule line, recipe and comme
 - **THEN** their `test` targets have the same fingerprint and their `build` targets do not
 
 ### Requirement: Required targets
-frip SHALL hold, in its code, a table of required targets. Each row SHALL name a target and the languages and functions it applies to, each list possibly `any`. A component SHALL require every target whose row matches one of its languages and its function. The first table SHALL require `help`, `qa`, `lint` and `test` for any language and function, and `install` for go, rust and swift components of any function. Targets with no matching row SHALL be `local`.
+frip SHALL hold, in its code, a table of required targets, each row naming a target and the languages and functions it applies to, or `any`. A component SHALL require every target whose row matches one of its languages and its function. The table SHALL require `help`, `qa`, `lint` and `test` for every component, and `install` for go, rust and swift ones. Targets with no matching row SHALL be `local`, unless they come from a shared include.
 
 #### Scenario: Missing required target
 - **WHEN** go cli component `api` has `help`, `lint` and `test` but no `qa` and no `install`
@@ -74,7 +79,7 @@ frip SHALL hold, in its code, a table of required targets. Each row SHALL name a
 - **THEN** `install` is not reported missing for `yarkie/ui`
 
 #### Scenario: Local target
-- **WHEN** component `api` has a `seed-db` target that no row names
+- **WHEN** component `api` has a `seed-db` target in its `Makefile` that no row names
 - **THEN** `seed-db` is listed for `api` as `local`
 
 ### Requirement: Targets compared like with like
@@ -83,3 +88,32 @@ Under `by_strand.make`, frip SHALL compare required targets only between compone
 #### Scenario: Comparison per language and function
 - **WHEN** go cli components `api/.` and `worker/.` have the same `test` target and typescript browser-extension component `anklipper/.` has a different one
 - **THEN** `by_strand.make` has `go/cli` with one `test` variant listing `api/.` and `worker/.`, and `typescript/browser-extension` with `anklipper/.`'s `test`
+
+### Requirement: Shared includes
+A shared include SHALL be a file `mk/<name>.mk` directly under a component's folder, where `<name>` is `common` or the name of a language frip detects (`go`, `python`, ...), together with its helper files: every file of the instance under `mk/<name>/`. Any other `.mk` file SHALL be an ordinary Makefile of the repository.
+
+#### Scenario: Include with helper files
+- **WHEN** component `.` has `mk/go.mk`, `mk/go/check-coverage.sh` and `mk/release.mk`
+- **THEN** it has one shared include, `go`, made of `mk/go.mk` and `mk/go/check-coverage.sh`, and `mk/release.mk` is an ordinary Makefile
+
+#### Scenario: Folder without an include
+- **WHEN** a component has `mk/go/notes.sh` and no `mk/go.mk`
+- **THEN** it has no shared include `go`
+
+### Requirement: Targets from a shared include
+A target reported from a shared include SHALL have the kind `shared`, whether or not a required-targets row names it, and SHALL count as present when frip looks for missing required targets.
+
+#### Scenario: Required target from a shared include
+- **WHEN** go cli component `api` defines no `qa` in its `Makefile` and has `mk/go.mk`, which defines `qa`
+- **THEN** `qa` is listed with kind `shared` and is not missing
+
+### Requirement: Additions to a shared target
+A target line that has prerequisites and no recipe, for a target that a shared include of the same component defines, SHALL be read as an addition to that target. The target SHALL be reported from the shared include with the kind `shared`, with no override and no warning.
+
+#### Scenario: Repository adds a check to a shared target
+- **WHEN** a component's `mk/go.mk` defines `qa` and its `Makefile` has the line `qa: scenarios` with no recipe
+- **THEN** `qa` is reported from `mk/go.mk` with kind `shared`, and is not listed as an override
+
+#### Scenario: Line with a recipe
+- **WHEN** a component's `mk/go.mk` defines `qa` and its `Makefile` has `qa: scenarios` followed by a recipe
+- **THEN** `qa` is reported from `Makefile` and listed as an override

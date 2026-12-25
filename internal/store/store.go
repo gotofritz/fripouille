@@ -74,16 +74,26 @@ func (s *Store) Hub() (hub.Hub, error) {
 	return hub.Load(s.HubPath())
 }
 
-// Version returns the content of version n of unit key.
-func (s *Store) Version(key string, n int) ([]byte, error) {
-	data, err := os.ReadFile(filepath.Join(s.dir, versionPath(key, n)))
+// Version returns the files of version n of unit key, keyed by their
+// slash-separated path in the version.
+func (s *Store) Version(key string, n int) (map[string][]byte, error) {
+	files := map[string][]byte{}
+	top := os.DirFS(filepath.Join(s.dir, versionPath(key, n)))
+	err := fs.WalkDir(top, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		files[p], err = fs.ReadFile(top, p)
+		return err
+	})
 	if err != nil {
 		return nil, fmt.Errorf("store: version %d of %s: %w", n, key, err)
 	}
-	return data, nil
+	return files, nil
 }
 
-// VersionPath is where version n of unit key lives, relative to the store.
+// VersionPath is the folder of version n of unit key, relative to the
+// store.
 func VersionPath(key string, n int) string {
 	return filepath.ToSlash(versionPath(key, n))
 }
@@ -124,7 +134,11 @@ func (s *Store) Commit(ctx context.Context, msg string, h hub.Hub, files map[str
 	var created []string
 	restore := func() {
 		for _, p := range created {
-			_ = os.Remove(filepath.Join(s.dir, filepath.FromSlash(p))) //nolint:errcheck // best effort; the first error is reported
+			full := filepath.Join(s.dir, filepath.FromSlash(p))
+			_ = os.Remove(full) //nolint:errcheck // best effort; the first error is reported
+			for dir := filepath.Dir(full); dir != s.dir && os.Remove(dir) == nil; dir = filepath.Dir(dir) {
+				continue // Remove stops at the first folder still in use
+			}
 		}
 		if hadHub {
 			_ = os.WriteFile(s.HubPath(), oldHub, 0o600) //nolint:errcheck // as above
@@ -141,13 +155,13 @@ func (s *Store) Commit(ctx context.Context, msg string, h hub.Hub, files map[str
 	paths := []string{hub.FileName}
 	for p, data := range files {
 		full := filepath.Join(s.dir, filepath.FromSlash(p))
+		created = append(created, p)
 		if err := os.MkdirAll(filepath.Dir(full), 0o750); err != nil {
 			return fail(err)
 		}
 		if err := os.WriteFile(full, data, 0o600); err != nil {
 			return fail(err)
 		}
-		created = append(created, p)
 		paths = append(paths, p)
 	}
 	if err := hub.Save(s.HubPath(), h); err != nil {

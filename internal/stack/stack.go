@@ -83,6 +83,17 @@ func functionRules() []rule {
 	}
 }
 
+// Languages returns the languages Find can detect, sorted. Each call
+// returns a new slice.
+func Languages() []string {
+	out := []string{"javascript"} // the one without a rule: see languageRules
+	for _, r := range languageRules() {
+		out = append(out, r.tag)
+	}
+	sort.Strings(out)
+	return out
+}
+
 // Functions returns the known function names, sorted. Each call returns a
 // new slice.
 func Functions() []string {

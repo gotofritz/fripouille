@@ -5,6 +5,7 @@
 package strand
 
 import (
+	"path"
 	"sort"
 	"strings"
 )
@@ -23,6 +24,9 @@ type Item struct {
 	Name string
 	// Text is the item's normalised text, the input to its fingerprint.
 	Text []byte
+	// Addition is true when the item only adds to a definition elsewhere,
+	// such as a make rule line with prerequisites and no recipe.
+	Addition bool
 }
 
 // Itemizer is a strand whose files are made of independent items.
@@ -114,13 +118,45 @@ func Group(languages []string, function string) string {
 	return l + "/" + function
 }
 
-// UnitKey returns the unit key of item in a component with languages and
-// function: "<strand>/<group>/<item>". Only required items are units, so
-// it reports false for a local item or a strand without required items.
-func UnitKey(s Strand, languages []string, function, item string) (string, bool) {
-	req, ok := s.(Requirer)
-	if !ok || !contains(req.Required(languages, function), item) {
-		return "", false
+// Unit is one piece of a strand that is versioned as a whole. Its paths
+// are slash separated and relative to the component.
+type Unit struct {
+	Name string
+	// Main is the file that makes the unit exist: "mk/go.mk".
+	Main string
+	// Files are Main and its helper files, sorted.
+	Files []string
+}
+
+// Rel is file's path in the unit's versions: relative to Main's folder.
+func (u Unit) Rel(file string) string {
+	return strings.TrimPrefix(file, path.Dir(u.Main)+"/")
+}
+
+// Unitizer is a strand that has units. languages are all the languages
+// frip detects; strand does not import stack.
+type Unitizer interface {
+	// UnitNames lists, sorted, the names a unit can have.
+	UnitNames(languages []string) []string
+	// Units finds, sorted by name, the units among a component's files.
+	Units(files, languages []string) []Unit
+	// Expected lists, sorted, the units a component with these languages
+	// and files should have.
+	Expected(languages, files []string) []string
+}
+
+// UnitKey returns the key of a strand's unit: "<strand>/<name>".
+func UnitKey(s Strand, name string) string {
+	return s.Name() + "/" + name
+}
+
+// IsUnitKey reports whether key names a unit some strand can have.
+func IsUnitKey(key string, languages []string) bool {
+	name, unit, _ := strings.Cut(key, "/")
+	for _, s := range All() {
+		if u, ok := s.(Unitizer); ok && s.Name() == name {
+			return contains(u.UnitNames(languages), unit)
+		}
 	}
-	return s.Name() + "/" + Group(languages, function) + "/" + item, true
+	return false
 }

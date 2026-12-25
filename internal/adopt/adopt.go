@@ -1,5 +1,5 @@
-// Package adopt makes a repository's committed required target the next
-// canonical version of its unit, in the store.
+// Package adopt makes a repository's committed unit, such as a shared make
+// include, the next canonical version of it, in the store.
 package adopt
 
 import (
@@ -9,7 +9,8 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"sort"
+	"slices"
+	"strings"
 
 	"github.com/gotofritz/fripouille/internal/config"
 	"github.com/gotofritz/fripouille/internal/fingerprint"
@@ -18,12 +19,13 @@ import (
 	"github.com/gotofritz/fripouille/internal/instance"
 	"github.com/gotofritz/fripouille/internal/report"
 	"github.com/gotofritz/fripouille/internal/scan"
+	"github.com/gotofritz/fripouille/internal/stack"
 	"github.com/gotofritz/fripouille/internal/store"
 	"github.com/gotofritz/fripouille/internal/strand"
 )
 
-// ErrUncommitted means the file holding the target has uncommitted
-// changes or was never committed.
+// ErrUncommitted means a file of the unit has uncommitted changes, was
+// deleted, or was never committed.
 var ErrUncommitted = errors.New("uncommitted")
 
 // Options configures Run.
@@ -33,11 +35,10 @@ type Options struct {
 	// Component is the component's path in the instance; "" means the
 	// component holding Cwd.
 	Component string
-	// Strand holds the item; it must have required items (a Requirer)
-	// made of parts (an Itemizer).
+	// Strand holds the unit; it must be a Unitizer.
 	Strand strand.Strand
-	// Target is the item to adopt: for make, a target.
-	Target string
+	// Name is the unit's name: for make, a shared include's.
+	Name   string
 	Config config.Config
 	Git    *gitx.Runner
 	Store  *store.Store
@@ -49,11 +50,11 @@ type Result struct {
 	Component string
 	Unit      string
 	Version   int
-	// Created is false when the target already matched the latest version.
+	// Created is false when the unit already matched the latest version.
 	Created bool
 }
 
-// Run adopts opts.Target. It writes the store (one commit) and then the
+// Run adopts opts.Name. It writes the store (one commit) and then the
 // instance's .fripouille.yml, which it leaves uncommitted.
 func Run(ctx context.Context, opts Options) (Result, error) {
 	dir, err := findInstance(opts.Cwd)
@@ -77,34 +78,18 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	info := project.Components[comp]
-	res := Result{Instance: name, Component: comp}
-
-	mk := opts.Strand
-	if _, ok := mk.(strand.Itemizer); !ok {
-		return Result{}, fmt.Errorf("the %s strand has no units to adopt", mk.Name())
-	}
-	if _, ok := mk.(strand.Requirer); !ok {
-		return Result{}, fmt.Errorf("the %s strand has no units to adopt", mk.Name())
-	}
-	file, text, err := committedTarget(ctx, opts.Git, dir, comp, sc.Files[name], project.Components, mk, opts.Target)
+	res := Result{Instance: name, Component: comp, Unit: strand.UnitKey(opts.Strand, opts.Name)}
+	u, err := findUnit(opts.Strand, opts.Name, comp, name, owned(sc.Files[name], comp, project.Components))
 	if err != nil {
 		return Result{}, err
 	}
-	key, ok := strand.UnitKey(mk, info.Languages, info.Function, opts.Target)
-	if !ok {
-		return Result{}, fmt.Errorf("%s is a local target of %s/%s: only required targets are units", opts.Target, name, comp)
-	}
-	res.Unit = key
-	clean, err := opts.Git.PathClean(ctx, dir, file)
+	files, err := committed(ctx, opts.Git, dir, comp, u)
 	if err != nil {
 		return Result{}, err
 	}
-	if !clean {
-		return Result{}, fmt.Errorf("%s has changes that are not committed: commit it first: %w", file, ErrUncommitted)
-	}
+	key, file := res.Unit, path.Join(comp, u.Main)
 
-	fp := fingerprint.Of(text)
+	fp := fingerprint.OfFiles(files)
 	unit := h.Units[key]
 	latest := unit.Latest()
 	inst, _ := instance.Load(dir)
@@ -129,7 +114,11 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 		}
 		h.Units[key] = unit
 		msg := fmt.Sprintf("adopt %s v%d from %s", key, res.Version, name)
-		if err := opts.Store.Commit(ctx, msg, h, map[string][]byte{store.VersionPath(key, res.Version): text}); err != nil {
+		content := make(map[string][]byte, len(files))
+		for p, data := range files {
+			content[path.Join(store.VersionPath(key, res.Version), p)] = data
+		}
+		if err := opts.Store.Commit(ctx, msg, h, content); err != nil {
 			return Result{}, err
 		}
 	}
@@ -193,29 +182,59 @@ func pickComponent(named, cwd, dir string, comps map[string]report.Component) (s
 	return ".", nil
 }
 
-// committedTarget finds target in comp's make files as committed at HEAD,
-// the first definition in path order. It returns the file and the text.
-func committedTarget(ctx context.Context, git *gitx.Runner, dir, comp string, files []string, comps map[string]report.Component, mk strand.Strand, target string) (string, []byte, error) {
-	var mine []string
+// owned lists comp's files, relative to it.
+func owned(files []string, comp string, comps map[string]report.Component) []string {
+	var out []string
 	for _, f := range files {
-		if mk.Includes(f) && owner(f, comps) == comp {
-			mine = append(mine, f)
+		if owner(f, comps) == comp {
+			out = append(out, strings.TrimPrefix(f, comp+"/"))
 		}
 	}
-	sort.Strings(mine)
-	itemizer := mk.(strand.Itemizer)
-	for _, f := range mine {
-		content, err := git.Committed(ctx, dir, f)
+	return out
+}
+
+// findUnit finds the unit called name among a component's files.
+func findUnit(s strand.Strand, name, comp, inst string, files []string) (strand.Unit, error) {
+	uz, ok := s.(strand.Unitizer)
+	if !ok {
+		return strand.Unit{}, fmt.Errorf("the %s strand has no units to adopt", s.Name())
+	}
+	languages := stack.Languages()
+	if !slices.Contains(uz.UnitNames(languages), name) {
+		return strand.Unit{}, fmt.Errorf("%s is not a shared include: they are named common or after a language (%s)", name, strings.Join(languages, ", "))
+	}
+	for _, u := range uz.Units(files, languages) {
+		if u.Name == name {
+			return u, nil
+		}
+	}
+	return strand.Unit{}, fmt.Errorf("component %s of %s has no mk/%s.mk", comp, inst, name)
+}
+
+// committed returns the unit's files as committed at HEAD, keyed as in a
+// version. It fails when the working tree differs from HEAD in any of
+// them, or in the helper files' folder.
+func committed(ctx context.Context, git *gitx.Runner, dir, comp string, u strand.Unit) (map[string][]byte, error) {
+	helpers := strings.TrimSuffix(u.Main, path.Ext(u.Main))
+	for _, f := range append(slices.Clone(u.Files), helpers) {
+		f = path.Join(comp, f)
+		clean, err := git.PathClean(ctx, dir, f)
 		if err != nil {
-			continue // never committed: its targets cannot be adopted
+			return nil, err
 		}
-		for _, it := range itemizer.Items(string(content)) {
-			if it.Name == target {
-				return f, it.Text, nil
-			}
+		if !clean {
+			return nil, fmt.Errorf("%s has changes that are not committed: commit it first: %w", f, ErrUncommitted)
 		}
 	}
-	return "", nil, fmt.Errorf("component %s has no committed target %s", comp, target)
+	files := make(map[string][]byte, len(u.Files))
+	for _, f := range u.Files {
+		content, err := git.Committed(ctx, dir, path.Join(comp, f))
+		if err != nil {
+			return nil, err
+		}
+		files[u.Rel(f)] = content
+	}
+	return files, nil
 }
 
 // owner returns the nearest component folder above f, "." when none.
