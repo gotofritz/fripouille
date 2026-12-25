@@ -165,3 +165,28 @@ func TestCommittedFiles(t *testing.T) {
 		t.Errorf("CommittedFiles = %v, want %v", got, want)
 	}
 }
+
+func TestDiff(t *testing.T) {
+	r := gitx.NewRunner()
+	ctx := context.Background()
+	out, err := r.Diff(ctx, "mk/go.mk", []byte("a\nb\n"), []byte("a\nc\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"--- a/mk/go.mk", "+++ b/mk/go.mk", "-b", "+c"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("diff lacks %q:\n%s", want, out)
+		}
+	}
+	if out, err := r.Diff(ctx, "x", []byte("same\n"), []byte("same\n")); err != nil || out != "" {
+		t.Errorf("diff of equal content = %q, %v", out, err)
+	}
+	out, err = r.Diff(ctx, "new.sh", nil, []byte("x\n"))
+	if err != nil || !strings.Contains(out, "+++ b/new.sh") || !strings.Contains(out, "--- /dev/null") {
+		t.Errorf("diff of a new file = %q, %v", out, err)
+	}
+	out, err = r.Diff(ctx, "old.sh", []byte("x\n"), nil)
+	if err != nil || !strings.Contains(out, "+++ /dev/null") {
+		t.Errorf("diff of a deleted file = %q, %v", out, err)
+	}
+}
