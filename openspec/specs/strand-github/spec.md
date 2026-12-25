@@ -1,0 +1,80 @@
+# strand-github Specification
+
+## Purpose
+
+The github strand tells frip which files in an instance configure GitHub:
+its workflows and other `.github/` files, and the repository settings kept as
+Terraform. It finds the piece that is versioned as a whole, the settings with the
+workflow that applies them.
+
+## Requirements
+
+### Requirement: GitHub strand flag
+`frip status --github` SHALL report the github strand. Combined with other strand flags, it SHALL report the strands named.
+
+#### Scenario: GitHub only
+- **WHEN** the user runs `frip status --github`
+- **THEN** the report's `strands` is `[github]`
+
+### Requirement: GitHub files
+The github strand SHALL include, from the instance's top folder only: `.yml` and `.yaml` files directly in `.github/workflows/`, `action.yml` and `action.yaml` under `.github/actions/`, `.github/dependabot.yml` or `.yaml`, `.github/CODEOWNERS`, and pull request and issue templates in `.github/`, in any letter case.
+
+#### Scenario: Workflows and Dependabot
+- **WHEN** an instance has `.github/workflows/ci.yml` and `.github/dependabot.yml`
+- **THEN** its `github` strand lists both files
+
+#### Scenario: Templates and code owners
+- **WHEN** an instance has `.github/PULL_REQUEST_TEMPLATE.md`, `.github/ISSUE_TEMPLATE/bug.yml` and `.github/CODEOWNERS`
+- **THEN** its `github` strand lists all three files
+
+#### Scenario: Other files under .github
+- **WHEN** an instance has `.github/workflows/README.md` and `.github/scripts/touches.sh`
+- **THEN** its `github` strand lists neither
+
+#### Scenario: Vendored repository files
+- **WHEN** an instance has `third_party/lib/.github/workflows/ci.yml`
+- **THEN** that file is not listed
+
+### Requirement: Terraform files
+The github strand SHALL include every file ending in `.tf` or `.tfvars` and every `.terraform.lock.hcl`, anywhere in the instance outside the folders `frip status` skips, and every file at a path of the `settings` unit.
+
+#### Scenario: Configuration in infra
+- **WHEN** an instance has `infra/main.tf` and `infra/.terraform.lock.hcl`
+- **THEN** its `github` strand lists both files
+
+#### Scenario: Configuration in another folder
+- **WHEN** an instance has `terraform/github/main.tf`
+- **THEN** its `github` strand lists that file
+
+### Requirement: Files are only read
+The github strand SHALL read files as plain text. No frip command that uses it SHALL run `terraform`, or contact a Terraform backend or registry.
+
+#### Scenario: Remote state
+- **WHEN** an instance's `infra/versions.tf` has a `cloud` block
+- **THEN** `frip status` lists the file without making a network request
+
+### Requirement: settings unit
+The github strand SHALL have one unit, `github/settings`, made of these files of an instance, by path from its top folder: every file under `infra/modules/repository/`, and `infra/versions.tf`, `infra/.terraform.lock.hcl`, `infra/.gitignore`, `infra/README.md` and `.github/workflows/terraform.yml`. An instance SHALL have the unit when it has `infra/modules/repository/main.tf`. Every other Terraform file SHALL be the repository's own.
+
+#### Scenario: Files of the unit
+- **WHEN** an instance has the module, `infra/versions.tf`, `infra/main.tf`, `infra/imports.tf` and `.github/workflows/terraform.yml`
+- **THEN** the unit holds the module, `infra/versions.tf` and the workflow, and neither `infra/main.tf` nor `infra/imports.tf`
+
+#### Scenario: Module in another folder
+- **WHEN** an instance has `terraform/github/modules/repository/main.tf` and nothing in `infra/`
+- **THEN** it does not have the unit
+
+### Requirement: Missing settings unit
+`frip status` SHALL list `settings` as a missing unit of every instance that does not have it, under component `.`, when the hub has a version of the unit, whether or not the instance has any Terraform. An instance that declares `github/settings` under `not_needed` SHALL NOT be reported as missing it.
+
+#### Scenario: Older single-file setup
+- **WHEN** the hub has a version of the unit and `luthor` has `infra/repository.tf` and no `infra/modules/repository/main.tf`
+- **THEN** `luthor` is reported as missing `settings`
+
+#### Scenario: No Terraform
+- **WHEN** the hub has a version of the unit and `yarkie` has no file of the github strand and no `not_needed` entry
+- **THEN** `yarkie` is reported as missing `settings`
+
+#### Scenario: Private repository
+- **WHEN** the hub has a version of the unit and `events-calendar`'s `.fripouille.yml` has `not_needed: { .: [github/settings] }`
+- **THEN** `settings` is not listed as missing from `events-calendar`

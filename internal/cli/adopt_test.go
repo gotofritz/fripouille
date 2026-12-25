@@ -88,3 +88,24 @@ func TestAdopt_thenStatus(t *testing.T) {
 		t.Errorf("status does not show the adopted unit as current:\n%s", stdout)
 	}
 }
+
+func TestAdopt_githubSettings(t *testing.T) {
+	e := newEnv(t)
+	dir := filepath.Join(e.root, "api")
+	for p, c := range map[string]string{"modules/repository/main.tf": "resource {}\n", "versions.tf": "terraform {}\n", "main.tf": "module {}\n"} {
+		writeFile(t, filepath.Join(dir, "infra", p), c)
+	}
+	writeFile(t, filepath.Join(dir, ".github", "workflows", "terraform.yml"), "name: Terraform\n")
+	instanceRepo(t, dir, "")
+	out, err := runAdopt(t, filepath.Join(dir, "infra"), "github", "settings")
+	if err != nil || !strings.Contains(out, "adopted github/settings from api/. as version 1") {
+		t.Fatalf("adopt = %q, %v", out, err)
+	}
+	stdout, _, err := runStatus(t, dir, "--root", e.root, "--github", "--verbose")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stdout, "strands:\n  - github\nby_instance") || !strings.Contains(stdout, "unit: github/settings") || !strings.Contains(stdout, "state: current") {
+		t.Errorf("status --github does not show the adopted unit as current:\n%s", stdout)
+	}
+}

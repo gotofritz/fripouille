@@ -6,7 +6,6 @@ module "fripouille" {
 
   name        = "fripouille"
   description = "Tool to synchronise repos"
-  visibility  = "public"
 
   default_branch = "main"
 

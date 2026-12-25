@@ -38,6 +38,7 @@ it works, how to do the usual tasks, and what each command does.
   - [The hub](#the-hub)
   - [The instance file](#the-instance-file)
   - [Shared includes](#shared-includes)
+  - [GitHub settings](#github-settings)
 - [Glossary](#glossary)
 
 ## Introduction
@@ -53,9 +54,9 @@ that part in one repository, you **adopt** it as the next version, and frip
 **updates** the other repositories, merging it with any edits they have of
 their own.
 
-What frip can compare and copy is called a **strand**. There is one today,
-**make**: your Makefiles. Terraform, GitHub workflows and agent instructions
-are planned [TBD].
+What frip can compare and copy is called a **strand**. There are two today:
+**make**, your Makefiles, and **github**, your workflows and the repository
+settings kept as Terraform. Agent instructions are planned [TBD].
 
 Three things to know before you start:
 
@@ -89,6 +90,8 @@ frip makes a few assumptions about how you work:
   missing.
 - **What is shared lives in `mk/`**, and what is the repository's own stays in
   its `Makefile`. See [Shared includes](#shared-includes).
+- **GitHub settings are Terraform in `infra/`**, if you want them in sync, and
+  the repository is public. See [GitHub settings](#github-settings).
 
 Your repositories do not have to look like this on the first day. A repository
 without a Makefile can still be registered, and
@@ -129,7 +132,8 @@ flowchart LR
   as `go.mod` or `package.json`. A repository with a server and a web client
   has two.
 - What gets a version is a **unit**. For make, that is a shared include such as
-  `mk/go.mk`, together with its helper files in `mk/go/`.
+  `mk/go.mk`, together with its helper files in `mk/go/`. For github, it is the
+  repository's settings with the workflow that applies them.
 
 The [glossary](glossary.md) has every term.
 
@@ -152,7 +156,7 @@ sequenceDiagram
 
     You->>frip: frip status
     frip->>worker: read
-    frip-->>You: worker: include go is behind (synced 1, latest 2)
+    frip-->>You: worker: unit go is behind (synced 1, latest 2)
 
     You->>frip: frip update
     frip->>Store: read versions 1 and 2
@@ -272,7 +276,7 @@ Do this once, to go from a folder of unrelated repositories to one frip knows.
 
    ```yaml
    worker:
-     - 'make .: missing includes common, go'
+     - 'make .: missing units common, go'
      - 'make .: missing targets help, install, lint, qa'
    ```
 
@@ -356,11 +360,11 @@ Say you improve the `lint` target in `api`, and want it in every Go repository.
 
    ```yaml
    worker:
-     - 'make .: include go is behind (synced 1, latest 2)'
+     - 'make .: unit go is behind (synced 1, latest 2)'
    ```
 
    A repository that has edits of its own shows as `modified` instead, as in
-   `include go is modified (synced 1, latest 2)`. When the latest version is
+   `unit go is modified (synced 1, latest 2)`. When the latest version is
    newer, `frip update` covers it all the same.
 
 4. **Update them.** Outside a repository, `frip update` covers all of them. It
@@ -475,11 +479,11 @@ frip status | yq '.by_instance[] | select([.components[].languages[]] | contains
 frip status | yq '.by_strand.make.targets.install'
 ```
 
-**Which version of each shared include does everyone have?** Versions are in the
+**Which version of each unit does everyone have?** Versions are in the
 full report, so this one needs `--verbose`.
 
 ```bash
-frip status --verbose | yq '.by_instance | map_values(.strands.make.components[].includes | map_values(.version))'
+frip status --verbose | yq '.by_instance | map_values(.strands[].components[].units | map_values(.version))'
 ```
 
 Run these from the root. Inside a repository, `frip status` covers only that
@@ -682,13 +686,13 @@ shows file content and never writes anything.
 frip status                    # the summary, YAML on stdout
 frip status --verbose          # every file and target, with dates and fingerprints
 frip status --make --format json
+frip status --github           # one strand only
 ```
 
 By default it prints a summary: each instance's path, GitHub repository and
 components (languages, function and the strands they have files in), with
 an `issues` list of what needs attention: missing required targets,
-missing shared includes, and shared includes that are behind, modified or
-unsynced. `new` lists repositories under the root with no
+missing units, and units that are behind, modified or unsynced. `new` lists repositories under the root with no
 `.fripouille.yml` yet, and `missing` the known ones whose folder is gone.
 `by_strand` lists each file and target with the components it is in.
 
@@ -706,15 +710,24 @@ the same languages and function (for example `go/cli` or
 target lists its variants, most shared first, with the components that
 have each one.
 
-A component's **shared includes** are listed under `includes`, each with its
-unit (`make/go`) and a `version` state: `current`, `behind` (an older
+A component's **units**, for make its shared includes, are listed under `units`,
+each with its key (`make/go`) and a `version` state: `current`, `behind` (an older
 version, unchanged), `modified` (changed since the version it has, whether or
 not there is a newer one),
 `unsynced` (the unit has versions but this component has none recorded) or
-`untracked` (no versions yet). Their targets have the kind `shared`. A target
-the repository also defines itself is listed under `overrides`. Shared
-includes a component should have and does not are under `missing_includes`,
-once the store has a version of them.
+`untracked` (no versions yet). A shared include's targets have the kind
+`shared`. A target the repository also defines itself is listed under
+`overrides`. Units a component should have and does not are under
+`missing_units`, once the store has a version of them, or under `not_needed` if
+[the instance file](#the-instance-file) says it does without them.
+
+The github strand reads the files GitHub does, from the repository's top folder:
+workflows, `action.yml` files, `dependabot.yml`, `CODEOWNERS`, and the pull
+request and issue templates in `.github/`. It also reads Terraform files
+(`*.tf`, `*.tfvars` and the lock file) anywhere. It compares them whole, and never
+runs `terraform`. Its one unit, `github/settings`, belongs to the whole
+repository: it is listed under component `.`, and every repository should have
+it or say that it does not need it.
 
 The summary is made to be piped to `yq`: see
 [Ask questions with yq](#ask-questions-with-yq).
@@ -730,15 +743,19 @@ canonical version of it:
 ```bash
 cd ~/work/api && frip adopt make go            # mk/go.mk of the component you are in
 frip adopt make typescript --component ui      # another component
+frip adopt github settings                     # the whole repository's settings
 ```
 
-The include and its helper files, as committed (commit your edits first), are
-saved in the store in `units/make/go/<N>/` and committed there, and the
+The unit's files, such as the include and its helper files, as committed (commit
+your edits first), are saved in the store in `units/make/go/<N>/` and committed there, and the
 repository's `.fripouille.yml` records the version under `synced` (left for
 you to commit). Versions are linear: adopt is refused unless the component has
-the latest version, so you update first. An include that already matches the
+the latest version, so you update first. A unit that already matches the
 latest version is recorded, not added again. A single target cannot be
 adopted: move it into an include.
+
+`frip adopt github settings` works from any folder of the repository, and takes
+no `--component`.
 
 ### `frip update`
 
@@ -751,7 +768,8 @@ frip update --yes                # create the branches without asking
 ```
 
 For each component's `managed` unit that is behind, frip merges every file
-of the unit (`mk/go.mk` and `mk/go/...`) from the version you have to the
+of the unit (`mk/go.mk` and `mk/go/...`, or the files of
+[GitHub settings](#github-settings)) from the version you have to the
 latest one, over your committed files, so your own edits survive. Helper
 files the new version adds or removes are added or removed; your Makefile,
 other `.mk` files and helper files no version has are left alone. A unit
@@ -847,6 +865,8 @@ components:
 synced:
   server:
     make/python: {version: 1, path: mk/python.mk}
+not_needed:
+  .: [github/settings]    # private: no rulesets on the free plan
 ```
 
 - `components` declares what each component is for: `cli`, `rest-server`, `spa`,
@@ -858,6 +878,11 @@ synced:
   Adding `mode: local` or `mode: seeded` to an entry makes `frip update` skip
   that unit. What else the two modes will do is [TBD]
   ([#17](https://github.com/gotofritz/fripouille/issues/17)).
+- `not_needed` lists, by component, the units it does without on purpose. You
+  write it; frip never does. `frip status` then stops reporting them as missing,
+  and `--verbose` lists them under `not_needed`. Delete the entry when you
+  change your mind. If the component has the unit after all, `frip status` warns
+  and reports it as usual.
 
 ### Shared includes
 
@@ -901,6 +926,53 @@ When you write a shared include:
 
 [TBD] A repository whose one Makefile serves several components, in different
 languages ([#22](https://github.com/gotofritz/fripouille/issues/22)).
+
+### GitHub settings
+
+A repository's settings on GitHub are Terraform in `infra/`, applied by a
+workflow. The unit `github/settings` is the part that is the same everywhere:
+
+```text
+infra/
+  main.tf                         the repository's own
+  imports.tf                      the repository's own
+  modules/repository/             shared: the house rules
+  versions.tf                     shared
+  .terraform.lock.hcl             shared
+  .gitignore                      shared
+  README.md                       shared: the setup, step by step
+.github/workflows/terraform.yml   shared: plans a pull request, applies a merge
+```
+
+`main.tf` calls the module with the repository's name, description and required
+checks, plus what only it needs: `is_template`, or a resource of its own, such as
+Actions permissions. Any other `.tf` file is the repository's own too.
+
+- **The repository must be public.** GitHub's free plan has no rulesets for
+  private ones, so the plan fails on them. List `github/settings` under
+  `not_needed` there.
+- **Visibility and GitHub Pages never change from here.** Set them on GitHub.
+- **Merging an update changes live settings.** Read the plan on the pull request
+  first.
+- When you edit the shared files, name no repository in them. After moving to a
+  newer provider, run
+  `terraform providers lock -platform=darwin_arm64 -platform=linux_amd64`.
+
+To give a repository its settings, copy the latest version from the store, write
+the two files that are its own, and record the version once the copy is
+committed:
+
+```bash
+cd ~/work/worker
+cp -R ~/.local/share/fripouille/units/github/settings/1/. .
+$EDITOR infra/main.tf infra/imports.tf
+git add infra .github && git commit -m "ci: keep the GitHub settings as Terraform"
+frip adopt github settings    # records version 1
+```
+
+`infra/README.md` has the HCP Terraform workspace, tokens and variables it
+needs before the first plan. [TBD] frip will set those up
+([#42](https://github.com/gotofritz/fripouille/issues/42)).
 
 ## Glossary
 

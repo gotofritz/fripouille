@@ -24,7 +24,7 @@ unit's history linear.
 - **THEN** frip exits with a non-zero status naming `mk/go.mk`, and nothing changes
 
 ### Requirement: Only committed content
-`frip adopt` SHALL refuse, changing nothing, when the include or any of its helper files has uncommitted changes, has been deleted without committing, or has never been committed.
+`frip adopt` SHALL refuse, changing nothing, when any file of the unit has uncommitted changes, has been deleted without committing, or has never been committed.
 
 #### Scenario: Uncommitted edit
 - **WHEN** `mk/go.mk` differs from its committed version
@@ -62,3 +62,18 @@ When the unit's fingerprint in the component equals the latest version's, `frip 
 #### Scenario: Component from the folder
 - **WHEN** the user runs `frip adopt make typescript` inside nutrisho's `extension` folder, a component with `mk/typescript.mk`
 - **THEN** `extension/mk/typescript.mk` is adopted, as unit `make/typescript`
+
+### Requirement: Adopt a unit of the whole repository
+`frip adopt github settings`, run anywhere inside an instance, SHALL adopt that instance's unit whichever component holds the current folder, and record it under component `.` in `synced`. `--component` with any other component SHALL be an error that changes nothing.
+
+#### Scenario: From the infra folder
+- **WHEN** the user runs `frip adopt github settings` in fripouille's `infra` folder, the hub has no version of the unit, and the unit's files are committed
+- **THEN** the hub gets version 1 of `github/settings`, and `.fripouille.yml` records it for component `.`
+
+#### Scenario: Workflow not committed
+- **WHEN** `.github/workflows/terraform.yml` has uncommitted changes
+- **THEN** frip exits with a non-zero status naming that file, and nothing changes
+
+#### Scenario: Another setup
+- **WHEN** the user runs it in an instance whose Terraform is in `terraform/github/`
+- **THEN** frip exits with a non-zero status naming `infra/modules/repository/main.tf`, and nothing changes

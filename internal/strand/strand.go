@@ -5,7 +5,6 @@
 package strand
 
 import (
-	"path"
 	"sort"
 	"strings"
 )
@@ -57,7 +56,7 @@ func (r Required) Matches(languages []string, function string) bool {
 
 // All returns every strand, sorted by name, as a new slice on each call.
 func All() []Strand {
-	all := []Strand{makeStrand{}}
+	all := []Strand{githubStrand{}, makeStrand{}}
 	sort.Slice(all, func(i, j int) bool { return all[i].Name() < all[j].Name() })
 	return all
 }
@@ -124,13 +123,19 @@ type Unit struct {
 	Name string
 	// Main is the file that makes the unit exist: "mk/go.mk".
 	Main string
-	// Files are Main and its helper files, sorted.
+	// Base is the folder the paths in the unit's versions start from:
+	// "mk" for make, "" for the component's own folder.
+	Base string
+	// Files are Main and the unit's other files, sorted.
 	Files []string
+	// Scope lists the files and folders that hold every file the unit can
+	// have, including deleted and new ones.
+	Scope []string
 }
 
-// Rel is file's path in the unit's versions: relative to Main's folder.
+// Rel is file's path in the unit's versions: relative to Base.
 func (u Unit) Rel(file string) string {
-	return strings.TrimPrefix(file, path.Dir(u.Main)+"/")
+	return strings.TrimPrefix(file, u.Base+"/")
 }
 
 // Unitizer is a strand that has units. languages are all the languages
@@ -143,6 +148,18 @@ type Unitizer interface {
 	// Expected lists, sorted, the units a component with these languages
 	// and files should have.
 	Expected(languages, files []string) []string
+	// Main is the path of the file that makes the unit called name exist.
+	Main(name string) string
+	// NotUnit says that name is not a unit, and which names are.
+	NotUnit(name string, languages []string) string
+}
+
+// RepositoryWide reports whether s's units belong to a whole repository:
+// their files are looked for in all of it, whatever its components, and
+// they are recorded under component ".".
+func RepositoryWide(s Strand) bool {
+	r, ok := s.(interface{ RepositoryWide() bool })
+	return ok && r.RepositoryWide()
 }
 
 // UnitKey returns the key of a strand's unit: "<strand>/<name>".

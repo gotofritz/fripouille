@@ -167,7 +167,8 @@ func (s *Store) Commit(ctx context.Context, msg string, h hub.Hub, files map[str
 	if err := hub.Save(s.HubPath(), h); err != nil {
 		return fail(err)
 	}
-	if _, err := s.git.Run(ctx, s.dir, append([]string{"add", "--"}, paths...)...); err != nil {
+	// -f: a unit can hold a .gitignore, which must not apply in the store.
+	if _, err := s.git.Run(ctx, s.dir, append([]string{"add", "-f", "--"}, paths...)...); err != nil {
 		return fail(err)
 	}
 	staged, err := s.git.Run(ctx, s.dir, "diff", "--cached", "--name-only")

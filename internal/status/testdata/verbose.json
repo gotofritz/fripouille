@@ -2,6 +2,7 @@
   "root": "/home/me/work",
   "status_at": "2026-12-24T09:00:00Z",
   "strands": [
+    "github",
     "make"
   ],
   "by_instance": {
@@ -17,9 +18,10 @@
         }
       },
       "strands": {
+        "github": null,
         "make": {
           "last_commit": "2026-11-28",
-          "missing_includes": {
+          "missing_units": {
             ".": [
               "go"
             ]
@@ -81,6 +83,7 @@
         }
       },
       "strands": {
+        "github": null,
         "make": {
           "last_commit": "2026-11-28",
           "components": {
@@ -95,7 +98,7 @@
                   "fingerprint": "sha256:6989be5fb8aa685a"
                 }
               },
-              "includes": {
+              "units": {
                 "go": {
                   "unit": "make/go",
                   "fingerprint": "sha256:27bef56ed133d7f5",
@@ -134,6 +137,13 @@
   "new": {},
   "missing": {},
   "by_strand": {
+    "github": {
+      "without": [
+        "api",
+        "worker"
+      ],
+      "groups": {}
+    },
     "make": {
       "without": [],
       "groups": {

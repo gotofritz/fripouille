@@ -126,10 +126,10 @@ func TestRun_scope(t *testing.T) {
 func TestRun_strandSelection(t *testing.T) {
 	root := t.TempDir()
 	goCLI(t, filepath.Join(root, "a"), goMakefile)
-	if got := run(t, status.Options{Root: root}).Report.Strands; !reflect.DeepEqual(got, []string{"make"}) {
+	if got := run(t, status.Options{Root: root}).Report.Strands; !reflect.DeepEqual(got, []string{"github", "make"}) {
 		t.Errorf("no selection: strands = %v, want every strand", got)
 	}
-	sel := []strand.Strand{strand.All()[0]}
+	sel := []strand.Strand{strand.All()[1]}
 	if got := run(t, status.Options{Root: root, Strands: sel}).Report.Strands; !reflect.DeepEqual(got, []string{"make"}) {
 		t.Errorf("--make: strands = %v", got)
 	}
@@ -325,7 +325,7 @@ func TestRun_missingIncludes(t *testing.T) {
 
 	one := hub.Unit{Versions: map[int]hub.Version{1: {Fingerprint: "x"}}}
 	missing := func(units map[string]hub.Unit, name string) map[string][]string {
-		return run(t, status.Options{Root: root, Units: units}).Report.ByInstance[name].Strands["make"].MissingIncludes
+		return run(t, status.Options{Root: root, Units: units}).Report.ByInstance[name].Strands["make"].MissingUnits
 	}
 	units := map[string]hub.Unit{"make/common": one, "make/go": one, "make/python": one}
 	for name, want := range map[string]map[string][]string{
@@ -334,11 +334,11 @@ func TestRun_missingIncludes(t *testing.T) {
 		"nutrisho":        {".": {"common"}, "tools": {"go"}},
 	} {
 		if got := missing(units, name); !reflect.DeepEqual(got, want) {
-			t.Errorf("%s missing includes = %v, want %v", name, got, want)
+			t.Errorf("%s missing units = %v, want %v", name, got, want)
 		}
 	}
 	if got := missing(nil, "podcast-creator"); len(got) != 0 {
-		t.Errorf("empty hub: missing includes = %v, want none", got)
+		t.Errorf("empty hub: missing units = %v, want none", got)
 	}
 }
 
@@ -522,9 +522,9 @@ func TestRun_versionStates(t *testing.T) {
 				write(t, filepath.Join(dir, ".fripouille.yml"), "components: {}\nsynced:\n  .:\n    make/go: { version: "+tt.synced+", path: mk/go.mk }\n")
 			}
 			c := component(t, run(t, status.Options{Root: root, Units: tt.units}), "api", ".")
-			want := map[string]status.Include{"go": {Unit: "make/go", Fingerprint: fp, Version: tt.want}}
-			if !reflect.DeepEqual(c.Includes, want) {
-				t.Errorf("includes = %+v, want %+v", c.Includes, want)
+			want := map[string]status.Unit{"go": {Key: "make/go", Fingerprint: fp, Version: tt.want}}
+			if !reflect.DeepEqual(c.Units, want) {
+				t.Errorf("units = %+v, want %+v", c.Units, want)
 			}
 		})
 	}
@@ -541,7 +541,7 @@ func TestRun_deletedHelperFile(t *testing.T) {
 	}
 	res := run(t, status.Options{Root: root})
 	want := fingerprint.OfFiles(map[string][]byte{"go.mk": []byte("test:\n\tgo test\n")})
-	if got := component(t, res, "api", ".").Includes["go"].Fingerprint; got != want {
+	if got := component(t, res, "api", ".").Units["go"].Fingerprint; got != want {
 		t.Errorf("fingerprint = %q, want the one without the helper file, %q", got, want)
 	}
 	if len(res.Warnings) != 0 {
@@ -589,10 +589,10 @@ func TestSummarize(t *testing.T) {
 	if c := api.Components["."]; !reflect.DeepEqual(c.Languages, []string{"go"}) || c.Function != "cli" || !reflect.DeepEqual(c.Strands, []string{"make"}) {
 		t.Errorf("api component = %+v", c)
 	}
-	if want := []string{"make .: missing include go"}; !reflect.DeepEqual(api.Issues, want) {
+	if want := []string{"make .: missing unit go"}; !reflect.DeepEqual(api.Issues, want) {
 		t.Errorf("api issues = %q, want %q", api.Issues, want)
 	}
-	if want := []string{"make .: include go is unsynced (latest 1)", "make .: missing targets help, install, qa"}; !reflect.DeepEqual(s.ByInstance["worker"].Issues, want) {
+	if want := []string{"make .: unit go is unsynced (latest 1)", "make .: missing targets help, install, qa"}; !reflect.DeepEqual(s.ByInstance["worker"].Issues, want) {
 		t.Errorf("worker issues = %q, want %q", s.ByInstance["worker"].Issues, want)
 	}
 	if got := s.ByStrand["make"].Files["Makefile"]; !reflect.DeepEqual(got, []string{"api/.", "worker/."}) {
@@ -626,7 +626,7 @@ func TestSummarize_behindAndModified(t *testing.T) {
 	rep := status.Report{ByInstance: map[string]status.Instance{"a": {
 		Components: map[string]status.ComponentInfo{"ui": {Languages: []string{"typescript"}, Function: "spa"}},
 		Strands: map[string]*status.InstanceStrand{"make": {Components: map[string]status.Component{
-			"ui": {Includes: map[string]status.Include{
+			"ui": {Units: map[string]status.Unit{
 				"common":     {Version: status.Version{State: status.StateBehind, Synced: 3, Latest: 4}},
 				"go":         {Version: status.Version{State: status.StateModified, Synced: 1, Latest: 2}},
 				"typescript": {Version: status.Version{State: status.StateModified, Synced: 2, Latest: 2}},
@@ -634,7 +634,7 @@ func TestSummarize_behindAndModified(t *testing.T) {
 			}},
 		}}},
 	}}}
-	want := []string{"make ui: include common is behind (synced 3, latest 4)", "make ui: include go is modified (synced 1, latest 2)", "make ui: include typescript is modified (synced 2, latest 2)"}
+	want := []string{"make ui: unit common is behind (synced 3, latest 4)", "make ui: unit go is modified (synced 1, latest 2)", "make ui: unit typescript is modified (synced 2, latest 2)"}
 	if got := status.Summarize(rep).ByInstance["a"].Issues; !reflect.DeepEqual(got, want) {
 		t.Errorf("issues = %q, want %q", got, want)
 	}

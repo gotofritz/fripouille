@@ -40,7 +40,7 @@ internal/hub/       load / save hub.yml: the root, known and ignored repositorie
 internal/store/     the git repository frip owns: holds the hub and unit version content
 internal/report/    discover report model, YAML / JSON rendering
 internal/scan/      orchestration: config + discover + git + stack + instance -> report
-internal/strand/    strands (kinds of config frip compares), the make strand, its targets and shared includes
+internal/strand/    strands (kinds of config frip compares): make, its targets and shared includes; github, its files and settings unit
 internal/fingerprint/ content hash with line endings normalised
 internal/status/    orchestration: scan + strand + fingerprint + git dates -> status report
 internal/adopt/     orchestration: scan + strand + store -> a new unit version
@@ -69,8 +69,13 @@ targets), and those with parts every component needs implement
 `Requirer`: a new required make target is one row in `requiredTargets`
 plus a test. Strands with pieces versioned as a whole implement
 `Unitizer` (make: shared includes, `mk/common.mk` and `mk/<language>.mk`
-with helper files in `mk/<name>/`); the caller passes the language names,
-since `strand` does not import `stack`. Components are compared within
+with helper files in `mk/<name>/`; github: `github/settings`, in
+`internal/strand/github.go`); the caller passes the language names, since
+`strand` does not import `stack`. A unit names its own files, base folder and
+scope: callers never derive them from its main file. When a strand's units
+belong to the whole repository (`strand.RepositoryWide`), callers give it every
+file and use component `.`. `scan` lists the files of the top `.github/`, but
+component search does not look there. Components are compared within
 `<languages>/<function>` groups; units do not depend on the group.
 
 frip commits in two places only. The store (`internal/store`) runs
@@ -82,7 +87,8 @@ branch (refusing an existing one) and a new worktree: never a checkout, an
 index change, a working-file change or a push, with hooks off and a fixed
 `frip` author. The read-only `Runner` has no write method. Every command except `init`, `doctor`, `version` and
 `help` stops until the store exists. A unit is a shared include
-with its helper files (`make/go`), and a version is a folder holding them
+with its helper files (`make/go`) or the repository's settings
+(`github/settings`), and a version is a folder holding its files
 (`units/make/go/<N>/`); `adopt` writes a version to the store first, then
 the instance's `synced` entry, which it never commits.
 
@@ -225,6 +231,11 @@ instead of creating a new one.
 their content through frip, so nothing in them may name this one. What only
 fripouille needs goes in `Makefile`. The rules are in `docs/user-guide.md`,
 under Shared includes (read only that section).
+
+`infra/modules/repository/`, the other files in `infra/` except `main.tf` and
+`imports.tf`, and `.github/workflows/terraform.yml` are the `github/settings`
+unit: they name no repository either. What only fripouille needs goes in
+`infra/main.tf`.
 
 ## GitHub settings
 

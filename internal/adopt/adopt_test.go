@@ -97,8 +97,19 @@ func newEnv(t *testing.T) env {
 
 func (e env) adopt(t *testing.T, cwd, name, component string) (adopt.Result, error) {
 	t.Helper()
+	return e.adoptFrom(t, "make", cwd, name, component)
+}
+
+func (e env) adoptFrom(t *testing.T, strandName, cwd, name, component string) (adopt.Result, error) {
+	t.Helper()
+	var s strand.Strand
+	for _, each := range strand.All() {
+		if each.Name() == strandName {
+			s = each
+		}
+	}
 	return adopt.Run(context.Background(), adopt.Options{
-		Cwd: cwd, Strand: strand.All()[0], Name: name, Component: component,
+		Cwd: cwd, Strand: s, Name: name, Component: component,
 		Config: config.Config{MaxDepth: 2}, Git: gitx.NewRunner(), Store: e.store,
 	})
 }
@@ -371,5 +382,96 @@ func TestStrandWithoutUnits(t *testing.T) {
 	_, err := adopt.Run(context.Background(), adopt.Options{Cwd: dir, Strand: plainStrand{}, Name: "go", Config: config.Config{MaxDepth: 2}, Git: gitx.NewRunner(), Store: e.store})
 	if err == nil || !strings.Contains(err.Error(), "no units") {
 		t.Errorf("error = %v, want one saying it has no units", err)
+	}
+}
+
+const (
+	unitSettings = "github/settings"
+	moduleMain   = "infra/modules/repository/main.tf"
+	workflow     = ".github/workflows/terraform.yml"
+)
+
+// withSettings makes a committed instance at dir holding github/settings.
+func withSettings(t *testing.T, dir string) {
+	t.Helper()
+	write(t, filepath.Join(dir, ".fripouille.yml"), "components: {}\nnot_needed:\n  .: [make/go]\n")
+	write(t, filepath.Join(dir, moduleMain), "resource {}\n")
+	write(t, filepath.Join(dir, "infra/versions.tf"), "terraform {}\n")
+	write(t, filepath.Join(dir, "infra/.gitignore"), "*.tfvars\n")
+	write(t, filepath.Join(dir, "infra/main.tf"), "module {}\n")
+	write(t, filepath.Join(dir, workflow), "name: Terraform\n")
+	git(t, dir, "init", "-q")
+	git(t, dir, "add", ".")
+	git(t, dir, "commit", "-q", "-m", "init")
+}
+
+func TestRepositoryUnit(t *testing.T) {
+	e := newEnv(t)
+	dir := filepath.Join(e.root, "api")
+	withSettings(t, dir)
+	res, err := e.adoptFrom(t, "github", filepath.Join(dir, "infra"), "settings", "")
+	if err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+	if want := (adopt.Result{Instance: "api", Component: ".", Unit: unitSettings, Version: 1, Created: true}); res != want {
+		t.Errorf("Run() = %+v, want %+v", res, want)
+	}
+	files, err := e.store.Version(unitSettings, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][]byte{
+		moduleMain: []byte("resource {}\n"), "infra/versions.tf": []byte("terraform {}\n"),
+		"infra/.gitignore": []byte("*.tfvars\n"), workflow: []byte("name: Terraform\n"),
+	}
+	if !reflect.DeepEqual(files, want) {
+		t.Errorf("version 1 = %q, want %q", files, want)
+	}
+	if got := synced(t, dir, ".", unitSettings); got.Version != 1 || got.Path != moduleMain {
+		t.Errorf("synced = %+v", got)
+	}
+	if f, _ := instance.Load(dir); !reflect.DeepEqual(f.NotNeeded, map[string][]string{".": {unitGo}}) {
+		t.Errorf("not_needed = %v, want it kept", f.NotNeeded)
+	}
+	if res, err := e.adoptFrom(t, "github", dir, "settings", "."); err != nil || res.Created {
+		t.Errorf("again, with --component . = %+v, %v; want version 1 already there", res, err)
+	}
+}
+
+func TestRepositoryUnit_refusals(t *testing.T) {
+	tests := []struct {
+		name            string
+		change          func(t *testing.T, dir string)
+		unit, component string
+		want            string
+	}{
+		{name: "another component", unit: "settings", component: "infra", want: "whole repository"},
+		{name: "not a unit", unit: "ci", want: "ci is not a unit"},
+		{name: "workflow edited", change: func(t *testing.T, dir string) { write(t, filepath.Join(dir, workflow), "x\n") }, unit: "settings", want: workflow},
+		{name: "new module file", change: func(t *testing.T, dir string) {
+			write(t, filepath.Join(dir, "infra/modules/repository/new.tf"), "x\n")
+		}, unit: "settings", want: "infra/modules/repository/new.tf"},
+		{name: "workflow deleted, staged", change: func(t *testing.T, dir string) { git(t, dir, "rm", "-q", workflow) }, unit: "settings", want: workflow},
+		{name: "another setup", change: func(t *testing.T, dir string) {
+			git(t, dir, "mv", "infra", "terraform")
+			git(t, dir, "commit", "-q", "-m", "move")
+		}, unit: "settings", want: "api has no " + moduleMain},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			e := newEnv(t)
+			dir := filepath.Join(e.root, "api")
+			withSettings(t, dir)
+			if tt.change != nil {
+				tt.change(t, dir)
+			}
+			_, err := e.adoptFrom(t, "github", dir, tt.unit, tt.component)
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("error = %v, want one with %q", err, tt.want)
+			}
+			git(t, dir, "reset", "-q", "--hard")
+			git(t, dir, "clean", "-qfd")
+			unchanged(t, e, dir)
+		})
 	}
 }

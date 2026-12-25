@@ -16,7 +16,7 @@ func newAdoptCmd(getwd func() (string, error)) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "adopt <strand> <name>",
 		Short:   "Make this repository's committed unit, such as the shared include mk/go.mk, its next canonical version",
-		Example: "  frip adopt make go",
+		Example: "  frip adopt make go\n  frip adopt github settings",
 		Args:    cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := findStrand(args[0])
@@ -46,7 +46,7 @@ func newAdoptCmd(getwd func() (string, error)) *cobra.Command {
 			return err
 		},
 	}
-	cmd.Flags().StringVar(&component, "component", "", "component path in the repository (default: the component holding the current folder)")
+	cmd.Flags().StringVar(&component, "component", "", "component path in the repository (default: the component holding the current folder; github settings belongs to the whole repository)")
 	return cmd
 }
 

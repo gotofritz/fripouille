@@ -94,21 +94,27 @@ func newEnv(t *testing.T) *env {
 // version adds version n of make/go to the store.
 func (e *env) version(t *testing.T, n int, files map[string]string) {
 	t.Helper()
+	e.versionOf(t, "make/go", "mk/go.mk", n, files)
+}
+
+// versionOf adds version n of the unit key, whose main file is main.
+func (e *env) versionOf(t *testing.T, key, main string, n int, files map[string]string) {
+	t.Helper()
 	content := map[string][]byte{}
 	byRel := map[string][]byte{}
 	for p, c := range files {
-		content[store.VersionPath("make/go", n)+"/"+p] = []byte(c)
+		content[store.VersionPath(key, n)+"/"+p] = []byte(c)
 		byRel[p] = []byte(c)
 	}
-	u := e.hub.Units["make/go"]
+	u := e.hub.Units[key]
 	if u.Versions == nil {
 		u.Versions = map[int]hub.Version{}
 	}
-	u.Versions[n] = hub.Version{From: "old", Commit: "abc", Path: "mk/go.mk", Fingerprint: fingerprint.OfFiles(byRel)}
+	u.Versions[n] = hub.Version{From: "old", Commit: "abc", Path: main, Fingerprint: fingerprint.OfFiles(byRel)}
 	if e.hub.Units == nil {
 		e.hub.Units = map[string]hub.Unit{}
 	}
-	e.hub.Units["make/go"] = u
+	e.hub.Units[key] = u
 	if err := e.store.Commit(context.Background(), fmt.Sprintf("v%d", n), e.hub, content); err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +135,9 @@ func (e *env) instance(t *testing.T, name string, files map[string]string, synce
 	if synced != "" {
 		yml += "synced:\n  .:\n    make/go: " + synced + "\n"
 	}
-	write(t, filepath.Join(dir, instance.FileName), yml)
+	if _, ok := files[instance.FileName]; !ok {
+		write(t, filepath.Join(dir, instance.FileName), yml)
+	}
 	git(t, dir, "init", "-q")
 	git(t, dir, "add", ".")
 	git(t, dir, "commit", "-q", "-m", "init")
@@ -431,5 +439,71 @@ func TestScope(t *testing.T) {
 	o.Here = true
 	if _, err := update.Make(context.Background(), o); err == nil {
 		t.Error("--here outside an instance succeeded")
+	}
+}
+
+const (
+	unitSettings = "github/settings"
+	moduleMain   = "infra/modules/repository/main.tf"
+	workflow     = ".github/workflows/terraform.yml"
+	settingsYML  = "components: {}\nsynced:\n  .:\n    github/settings: { version: 1, path: " + moduleMain + " }\nnot_needed:\n  .: [make/go] # none here\n"
+)
+
+// settingsEnv has two versions of github/settings, the second changing the
+// module and the workflow.
+func settingsEnv(t *testing.T) *env {
+	t.Helper()
+	e := newEnv(t)
+	e.versionOf(t, unitSettings, moduleMain, 1, map[string]string{moduleMain: "a\n", "infra/versions.tf": "v\n", workflow: "one\n"})
+	e.versionOf(t, unitSettings, moduleMain, 2, map[string]string{moduleMain: "b\n", "infra/versions.tf": "v\n", workflow: "two\n"})
+	return e
+}
+
+func TestUpdate_repositoryUnit(t *testing.T) {
+	e := settingsEnv(t)
+	dir := e.instance(t, "a", map[string]string{
+		moduleMain: "a\n", "infra/versions.tf": "v\n", workflow: "one\n", "infra/main.tf": "own\n", instance.FileName: settingsYML,
+	}, "")
+	ip := only(t, plan(t, e, dir))
+	if len(ip.Warnings) != 0 || len(ip.Files) != 3 || string(ip.Files[moduleMain]) != "b\n" || string(ip.Files[workflow]) != "two\n" {
+		t.Fatalf("plan = %q, warnings %q; want the module, the workflow and the instance file", ip.Files, ip.Warnings)
+	}
+	yml := string(ip.Files[instance.FileName])
+	f, _ := instance.Parse([]byte(yml))
+	if f.Synced["."][unitSettings].Version != 2 || !strings.Contains(yml, ".: [make/go] # none here") {
+		t.Errorf("instance file = %q", yml)
+	}
+	res, err := update.Apply(context.Background(), e.opts(dir), ip)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := git(t, dir, "diff", "--name-only", "HEAD", res.Branch); got != ".fripouille.yml\n"+workflow+"\n"+moduleMain+"\n" {
+		t.Errorf("branch changes %q", got)
+	}
+}
+
+func TestUpdate_repositoryUnitConflict(t *testing.T) {
+	e := settingsEnv(t)
+	dir := e.instance(t, "a", map[string]string{
+		moduleMain: "a\n", "infra/versions.tf": "v\n", workflow: "mine\n", instance.FileName: settingsYML,
+	}, "")
+	ip := only(t, plan(t, e, dir))
+	if len(ip.Files) != 0 {
+		t.Errorf("files = %q, want none", ip.Files)
+	}
+	if len(ip.Units) != 1 || len(ip.Units[0].Conflicts) != 1 || ip.Units[0].Conflicts[0].Path != workflow {
+		t.Errorf("units = %+v, want one conflict on the workflow", ip.Units)
+	}
+}
+
+func TestUpdate_goneMainFile(t *testing.T) {
+	e := settingsEnv(t)
+	e.version(t, 1, map[string]string{"go.mk": v3MK})
+	e.version(t, 2, map[string]string{"go.mk": v4MK})
+	yml := strings.Replace(settingsYML, "not_needed", "  ui:\n    make/go: { version: 1, path: ui/mk/go.mk }\nnot_needed", 1)
+	dir := e.instance(t, "a", map[string]string{instance.FileName: yml}, "")
+	got := only(t, plan(t, e, dir)).Warnings
+	if len(got) != 2 || !strings.HasSuffix(got[0], ": "+moduleMain+" is gone") || !strings.HasSuffix(got[1], ": ui/mk/go.mk is gone") {
+		t.Errorf("warnings = %q, want one naming each main file", got)
 	}
 }

@@ -32,7 +32,8 @@ type Options struct {
 	// Cwd is the working folder; it must be inside an instance.
 	Cwd string
 	// Component is the component's path in the instance; "" means the
-	// component holding Cwd.
+	// component holding Cwd. Only "." or "" suit a strand whose units
+	// belong to the whole repository.
 	Component string
 	// Strand holds the unit; it must be a Unitizer.
 	Strand strand.Strand
@@ -74,22 +75,30 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 	}
 	tracked := sc.Files[name] // keyed by the scan's name, which the hub's can differ from
 	name = instanceName(h, dir, name)
-	comp, err := pickComponent(opts.Component, opts.Cwd, dir, project.Components)
-	if err != nil {
-		return Result{}, err
+	var comp string
+	files := tracked
+	if strand.RepositoryWide(opts.Strand) {
+		if comp = "."; opts.Component != "" && path.Clean(filepath.ToSlash(opts.Component)) != comp {
+			return Result{}, fmt.Errorf("%s belongs to the whole repository: leave --component out", strand.UnitKey(opts.Strand, opts.Name))
+		}
+	} else {
+		if comp, err = pickComponent(opts.Component, opts.Cwd, dir, project.Components); err != nil {
+			return Result{}, err
+		}
+		files = owned(tracked, comp, project.Components)
 	}
 	res := Result{Instance: name, Component: comp, Unit: strand.UnitKey(opts.Strand, opts.Name)}
-	u, err := findUnit(opts.Strand, opts.Name, comp, name, owned(tracked, comp, project.Components))
+	u, err := findUnit(opts.Strand, opts.Name, comp, name, files)
 	if err != nil {
 		return Result{}, err
 	}
-	files, err := committed(ctx, opts.Git, dir, comp, u)
+	content, err := committed(ctx, opts.Git, dir, comp, u)
 	if err != nil {
 		return Result{}, err
 	}
 	key, file := res.Unit, path.Join(comp, u.Main)
 
-	fp := fingerprint.OfFiles(files)
+	fp := fingerprint.OfFiles(content)
 	unit := h.Units[key]
 	latest := unit.Latest()
 	inst, _ := instance.Load(dir)
@@ -114,11 +123,11 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 		}
 		h.Units[key] = unit
 		msg := fmt.Sprintf("adopt %s v%d from %s", key, res.Version, name)
-		content := make(map[string][]byte, len(files))
-		for p, data := range files {
-			content[path.Join(store.VersionPath(key, res.Version), p)] = data
+		stored := make(map[string][]byte, len(content))
+		for p, data := range content {
+			stored[path.Join(store.VersionPath(key, res.Version), p)] = data
 		}
-		if err := opts.Store.Commit(ctx, msg, h, content); err != nil {
+		if err := opts.Store.Commit(ctx, msg, h, stored); err != nil {
 			return Result{}, err
 		}
 	}
@@ -187,7 +196,7 @@ func owned(files []string, comp string, comps map[string]report.Component) []str
 	return out
 }
 
-// findUnit finds the unit called name among a component's files.
+// findUnit finds the unit called name among files, relative to comp.
 func findUnit(s strand.Strand, name, comp, inst string, files []string) (strand.Unit, error) {
 	uz, ok := s.(strand.Unitizer)
 	if !ok {
@@ -195,22 +204,21 @@ func findUnit(s strand.Strand, name, comp, inst string, files []string) (strand.
 	}
 	languages := stack.Languages()
 	if !slices.Contains(uz.UnitNames(languages), name) {
-		return strand.Unit{}, fmt.Errorf("%s is not a shared include: they are named common or after a language (%s)", name, strings.Join(languages, ", "))
+		return strand.Unit{}, errors.New(uz.NotUnit(name, languages))
 	}
 	for _, u := range uz.Units(files, languages) {
 		if u.Name == name {
 			return u, nil
 		}
 	}
-	return strand.Unit{}, fmt.Errorf("component %s of %s has no mk/%s.mk", comp, inst, name)
+	return strand.Unit{}, fmt.Errorf("component %s of %s has no %s", comp, inst, uz.Main(name))
 }
 
 // committed returns the unit's files as committed at HEAD, keyed as in a
 // version. It fails when the working tree differs from HEAD in any of
-// them, or in the helper files' folder.
+// them, or in a file the unit gained or lost.
 func committed(ctx context.Context, git *gitx.Runner, dir, comp string, u strand.Unit) (map[string][]byte, error) {
-	helpers := strings.TrimSuffix(u.Main, path.Ext(u.Main))
-	for _, f := range append(slices.Clone(u.Files), helpers) {
+	for _, f := range append(slices.Clone(u.Files), u.Scope...) {
 		f = path.Join(comp, f)
 		clean, err := git.PathClean(ctx, dir, f)
 		if err != nil {

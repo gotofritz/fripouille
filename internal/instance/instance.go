@@ -30,6 +30,9 @@ type File struct {
 	// Synced maps a component path, then a unit key, to what the
 	// repository last received or adopted.
 	Synced map[string]map[string]Synced
+	// NotNeeded maps a component path to the keys of the units it does
+	// without on purpose. Only the user writes it.
+	NotNeeded map[string][]string
 }
 
 // Synced is one unit's entry under synced.
@@ -49,6 +52,7 @@ const (
 type rawFile struct {
 	Components map[string]rawComponent      `yaml:"components"`
 	Synced     map[string]map[string]Synced `yaml:"synced"`
+	NotNeeded  map[string][]string          `yaml:"not_needed"`
 }
 
 type rawComponent struct {
@@ -58,7 +62,7 @@ type rawComponent struct {
 // Load reads dir's instance file. Problems never fail: each one becomes a
 // warning, and what could not be read is left out.
 func Load(dir string) (File, []string) {
-	f := File{Components: map[string]string{}, Synced: map[string]map[string]Synced{}}
+	f := File{Components: map[string]string{}, Synced: map[string]map[string]Synced{}, NotNeeded: map[string][]string{}}
 	data, err := os.ReadFile(filepath.Join(dir, FileName))
 	if errors.Is(err, fs.ErrNotExist) {
 		return f, nil
@@ -72,7 +76,7 @@ func Load(dir string) (File, []string) {
 
 // Parse reads the content of an instance file, as Load does.
 func Parse(data []byte) (File, []string) {
-	f := File{Exists: true, Components: map[string]string{}, Synced: map[string]map[string]Synced{}}
+	f := File{Exists: true, Components: map[string]string{}, Synced: map[string]map[string]Synced{}, NotNeeded: map[string][]string{}}
 	var raw rawFile
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
@@ -108,6 +112,14 @@ func Parse(data []byte) (File, []string) {
 			}
 			f.Synced[clean][key] = u
 		}
+	}
+	for comp, keys := range raw.NotNeeded {
+		clean, ok := cleanPath(comp)
+		if !ok {
+			warnings = append(warnings, fmt.Sprintf("%s: not_needed: %q is not a folder inside the repository", FileName, comp))
+			continue
+		}
+		f.NotNeeded[clean] = append(f.NotNeeded[clean], keys...)
 	}
 	return f, warnings
 }

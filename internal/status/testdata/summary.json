@@ -2,6 +2,7 @@
   "root": "/home/me/work",
   "status_at": "2026-12-24T09:00:00Z",
   "strands": [
+    "github",
     "make"
   ],
   "by_instance": {
@@ -20,7 +21,7 @@
         }
       },
       "issues": [
-        "make .: missing include go"
+        "make .: missing unit go"
       ]
     },
     "worker": {
@@ -38,7 +39,7 @@
         }
       },
       "issues": [
-        "make .: include go is unsynced (latest 1)",
+        "make .: unit go is unsynced (latest 1)",
         "make .: missing targets help, install, qa"
       ]
     }
@@ -46,6 +47,9 @@
   "new": {},
   "missing": {},
   "by_strand": {
+    "github": {
+      "files": {}
+    },
     "make": {
       "files": {
         "Makefile": [

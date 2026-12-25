@@ -101,29 +101,29 @@ func issues(strandName string, is *InstanceStrand) []string {
 	for c := range is.Components {
 		comps[c] = true
 	}
-	for c := range is.MissingIncludes {
+	for c := range is.MissingUnits {
 		comps[c] = true
 	}
 	var out []string
 	for _, comp := range sortedKeys(comps) {
 		prefix := strandName + " " + comp + ": "
-		if missing := is.MissingIncludes[comp]; len(missing) > 0 {
-			word := "include"
+		if missing := is.MissingUnits[comp]; len(missing) > 0 {
+			word := "unit"
 			if len(missing) > 1 {
-				word = "includes"
+				word = "units"
 			}
 			out = append(out, prefix+"missing "+word+" "+strings.Join(missing, ", "))
 		}
 		c := is.Components[comp]
-		for _, name := range sortedKeys(c.Includes) {
-			v := c.Includes[name].Version
+		for _, name := range sortedKeys(c.Units) {
+			v := c.Units[name].Version
 			switch v.State {
 			case StateBehind:
-				out = append(out, fmt.Sprintf("%sinclude %s is behind (synced %d, latest %d)", prefix, name, v.Synced, v.Latest))
+				out = append(out, fmt.Sprintf("%sunit %s is behind (synced %d, latest %d)", prefix, name, v.Synced, v.Latest))
 			case StateModified:
-				out = append(out, fmt.Sprintf("%sinclude %s is modified (synced %d, latest %d)", prefix, name, v.Synced, v.Latest))
+				out = append(out, fmt.Sprintf("%sunit %s is modified (synced %d, latest %d)", prefix, name, v.Synced, v.Latest))
 			case StateUnsynced:
-				out = append(out, fmt.Sprintf("%sinclude %s is unsynced (latest %d)", prefix, name, v.Latest))
+				out = append(out, fmt.Sprintf("%sunit %s is unsynced (latest %d)", prefix, name, v.Latest))
 			}
 		}
 		if len(c.Missing) > 0 {

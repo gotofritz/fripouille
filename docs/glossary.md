@@ -22,7 +22,7 @@ vocabulary.
 | **root_subpath** | a folder name that marks a project in worktree layouts, such as `main` in `project1/main/` |
 | **skipped** | a folder under the root with no project inside it within `max_depth` |
 | **instance** | a project frip knows: it has a `.fripouille.yml` and is listed in the hub |
-| **instance file** | a repository's own `.fripouille.yml`, declaring what its components are for, and later which unit versions it has |
+| **instance file** | a repository's own `.fripouille.yml`, declaring what its components are for, which unit versions they have and which units they do without |
 | **status** | how discover reports a project: `known` (has a `.fripouille.yml`), `new` (has none) or `created` (frip just wrote one) |
 
 ## Inside a repository
@@ -40,7 +40,7 @@ vocabulary.
 
 | Term | Meaning |
 |---|---|
-| **strand** | one kind of engineering config frip understands. Today: make; later terraform, github, agents |
+| **strand** | one kind of engineering config frip understands. Today: make and github; later agents |
 | **fingerprint** | a hash of a file's, target's or unit's content, with line endings normalised, so equal content compares equal across repositories |
 | **variant** | one distinct fingerprint of the same file path or target across the components of a group |
 | **group** | the components that share languages and function, keyed `<languages>/<function>` (`go/cli`, `typescript/browser-extension`); only components in the same group are compared |
@@ -50,10 +50,13 @@ vocabulary.
 | **override** | a repository's own definition of a target its shared include also has. A line with only prerequisites (`qa: scenarios`) adds to the shared target and is not an override |
 | **required target** | a target every component of some languages and functions should have: `help`, `qa`, `lint`, `test` everywhere; `install` for go, rust, swift |
 | **local target** | a target that is neither shared nor required: listed, never compared |
-| **unit** | the piece of a strand that is versioned as a whole, keyed `<strand>/<name>`; for make, a shared include with its helper files (`make/go`). A single target, a `Makefile` and other `.mk` files are never units |
+| **unit** | the piece of a strand that is versioned as a whole, keyed `<strand>/<name>`; for make, a shared include with its helper files (`make/go`); for github, the **settings unit**. A single target, a `Makefile` and other `.mk` files are never units |
+| **settings unit** | `github/settings`: the Terraform module in `infra/` with a repository's GitHub settings, and the workflow that applies it. It belongs to the whole repository and is recorded under component `.`; `infra/main.tf` is the repository's own |
 | **version** | a unit's canonical content, numbered 1, 2, 3, ... per unit, kept in the store. Linear: no branches |
 | **synced** | in the instance file, the version of each unit the repository last received or adopted |
+| **not needed** | in the instance file (`not_needed`), a unit a component does without on purpose, so it is not reported as missing |
+| **missing unit** | a unit a component should have, that the hub has a version of, and that is neither there nor declared as not needed |
 | **mode** | how a unit is kept in a repository: `managed` (updated), `seeded` (written once) or `local` (never touched) |
 | **doctor** | `frip doctor`: print the config, store, root and supported strands; runs without a store |
-| **adopt** | `frip adopt <strand> <name>`: make a repository's committed unit (a shared include) the next version of it |
+| **adopt** | `frip adopt <strand> <name>`: make a repository's committed unit the next version of it |
 | **update** | `frip update`: bring a repository's managed units to the latest versions with a 3-way merge of each file, committed on a new branch `frip/update-<date>-<n>` |
