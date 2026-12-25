@@ -250,3 +250,17 @@ func Write(dir string, components map[string]string) error {
 	}
 	return nil
 }
+
+// Find walks up from dir to the folder holding an instance file.
+func Find(dir string) (string, bool) {
+	for d := filepath.Clean(dir); ; {
+		if _, err := os.Stat(filepath.Join(d, FileName)); err == nil {
+			return d, true
+		}
+		parent := filepath.Dir(d)
+		if parent == d {
+			return "", false
+		}
+		d = parent
+	}
+}

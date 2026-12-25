@@ -202,3 +202,20 @@ func TestParseAndWithSynced(t *testing.T) {
 		t.Error("Parse on broken YAML gave no warning")
 	}
 }
+
+func TestFind(t *testing.T) {
+	dir := t.TempDir()
+	if err := instance.Write(dir, map[string]string{".": "cli"}); err != nil {
+		t.Fatal(err)
+	}
+	deep := filepath.Join(dir, "a", "b")
+	if err := os.MkdirAll(deep, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := instance.Find(deep); !ok || got != dir {
+		t.Errorf("Find(%s) = %q, %v, want %q", deep, got, ok, dir)
+	}
+	if _, ok := instance.Find(t.TempDir()); ok {
+		t.Error("Find outside an instance succeeded")
+	}
+}

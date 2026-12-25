@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -131,16 +130,10 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 
 // findInstance walks up from cwd to the folder holding .fripouille.yml.
 func findInstance(cwd string) (string, error) {
-	for dir := filepath.Clean(cwd); ; {
-		if _, err := os.Stat(filepath.Join(dir, instance.FileName)); err == nil {
-			return dir, nil
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			return "", fmt.Errorf("%s is not inside an instance (a repository with %s): run frip discover to register it", cwd, instance.FileName)
-		}
-		dir = parent
+	if dir, ok := instance.Find(cwd); ok {
+		return dir, nil
 	}
+	return "", fmt.Errorf("%s is not inside an instance (a repository with %s): run frip discover to register it", cwd, instance.FileName)
 }
 
 func only(r report.Report) (string, report.Project, bool) {
