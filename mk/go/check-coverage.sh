@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Coverage gate behind `make test-cov`: coverage of at least COVERAGE_MIN
-# percent (85 unless set) in total AND in every package (a package with no
-# test files also fails).
+# percent (85 unless set) in total AND in every package under internal/ (one
+# with no test files also fails). Every test in the module runs, so a failing
+# test outside internal/ fails the gate too.
 set -euo pipefail
 
 min="${COVERAGE_MIN:-85}"
 
-go test -coverpkg=./... ./internal/... -coverprofile=coverage.out -count=1
+go test -coverpkg=./... ./... -coverprofile=coverage.out -count=1
 COVERAGE=$(go tool cover -func=coverage.out | grep "^total:" | awk '{print $3}' | tr -d '%')
 rm -f coverage.out
 echo "Total coverage: ${COVERAGE}%"

@@ -29,8 +29,12 @@ GOLANGCI_LINT := $(shell go env GOPATH)/bin/golangci-lint
 build: ## Build the binary into bin/
 	mkdir -p bin && go build -ldflags "$(LDFLAGS)" -o bin/$(BIN) $(CMD)
 
+# `go install` would name the binary after its folder, or after the module when
+# CMD is the root package; this uses BIN, in the same place.
 install: ## Install the binary to $GOPATH/bin
-	go install -ldflags "$(LDFLAGS)" $(CMD)
+	@dir="$$(go env GOBIN)"; dir="$${dir:-$$(go env GOPATH)/bin}"; mkdir -p "$$dir"; \
+	echo "installing $$dir/$(BIN)"; \
+	go build -ldflags "$(LDFLAGS)" -o "$$dir/$(BIN)" $(CMD)
 
 # Extra go test arguments, e.g. make test ARGS="./internal/cli -run TestRoot -v"
 ARGS ?= ./...
