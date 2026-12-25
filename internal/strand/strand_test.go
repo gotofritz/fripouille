@@ -288,3 +288,46 @@ func TestUnitKey(t *testing.T) {
 		}
 	}
 }
+
+func TestMake_targetSpecificVariables(t *testing.T) {
+	content := strings.Join([]string{
+		"demo: export DJANGO_DB_PATH = demo.sqlite3",
+		"test e2e: export DJANGO_SETTINGS_MODULE = app.settings",
+		"lint: GOFLAGS := -mod=mod",
+		"build: override CGO_ENABLED = 0",
+		"release: VERSION ?= dev",
+		"vet: FLAGS += -all",
+		"",
+		"demo:",
+		"\tpython manage.py runserver",
+		"",
+		"test:",
+		"\tpytest",
+	}, "\n")
+	got, order := items(t, content)
+	if want := []string{"demo", "test"}; !reflect.DeepEqual(order, want) {
+		t.Fatalf("targets = %v, want %v: a target-specific variable is not a rule", order, want)
+	}
+	if strings.Contains(got["demo"], "DJANGO_DB_PATH") {
+		t.Errorf("demo block = %q, holds the variable line", got["demo"])
+	}
+}
+
+func TestMake_targetsNamedLikeDirectives(t *testing.T) {
+	content := strings.Join([]string{
+		"export-tsv:",
+		"\t./export.sh",
+		"include-check:",
+		"\ttrue",
+		"override-env: export-tsv",
+		"\ttrue",
+		"export FOO",
+		"export BAR = 1",
+		"include mk/go.mk",
+		"-include local.mk",
+	}, "\n")
+	_, order := items(t, content)
+	if want := []string{"export-tsv", "include-check", "override-env"}; !reflect.DeepEqual(order, want) {
+		t.Errorf("targets = %v, want %v", order, want)
+	}
+}
