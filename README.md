@@ -155,16 +155,26 @@ components:
 ## Status
 
 `frip status` looks at the instances under the root (repositories with a
-`.fripouille.yml`, or only the current one when run inside it) and reports
-each instance's components (languages and function) and, for each strand,
-the files of each component with their last commit date
-and a fingerprint of their content. It never shows file content and never
-writes anything.
+`.fripouille.yml`, or only the current one when run inside it). It never
+shows file content and never writes anything.
 
 ```sh
-frip status                    # every strand, YAML on stdout
+frip status                    # the summary, YAML on stdout
+frip status --verbose          # every file and target, with dates and fingerprints
 frip status --make --format json
 ```
+
+By default it prints a summary: each instance's path, GitHub repository and
+components (languages, function and the strands they have files in), with
+an `issues` list of what needs attention: missing required targets,
+missing shared includes, and shared includes that are behind, modified or
+unsynced. `new` lists repositories under the root with no
+`.fripouille.yml` yet, and `missing` the known ones whose folder is gone.
+`by_strand` lists each file and target with the components it is in.
+
+`--verbose` gives the full report, described below: for each strand, the
+files of each component with their last commit date and a fingerprint of
+their content.
 
 The make strand reads every `Makefile`, `makefile`, `GNUmakefile` and
 `*.mk` file and splits it into targets. Some targets are required:

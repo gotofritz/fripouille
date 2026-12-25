@@ -131,6 +131,8 @@
       }
     }
   },
+  "new": {},
+  "missing": {},
   "by_strand": {
     "make": {
       "without": [],
