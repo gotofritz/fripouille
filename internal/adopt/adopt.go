@@ -207,10 +207,9 @@ func findUnit(s strand.Strand, name, comp, inst string, files []string) (strand.
 
 // committed returns the unit's files as committed at HEAD, keyed as in a
 // version. It fails when the working tree differs from HEAD in any of
-// them, or in the helper files' folder.
+// them, or in a file the unit gained or lost.
 func committed(ctx context.Context, git *gitx.Runner, dir, comp string, u strand.Unit) (map[string][]byte, error) {
-	helpers := strings.TrimSuffix(u.Main, path.Ext(u.Main))
-	for _, f := range append(slices.Clone(u.Files), helpers) {
+	for _, f := range append(slices.Clone(u.Files), u.Scope...) {
 		f = path.Join(comp, f)
 		clean, err := git.PathClean(ctx, dir, f)
 		if err != nil {

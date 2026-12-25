@@ -147,7 +147,7 @@ func onlyPrerequisites(rule string) bool {
 
 // Shared includes are "mk/<name>.mk", with helper files in "mk/<name>/".
 const (
-	includeFolder = "mk/"
+	includeFolder = "mk"
 	commonInclude = "common"
 )
 
@@ -160,16 +160,18 @@ func (makeStrand) UnitNames(languages []string) []string {
 func (m makeStrand) Units(files, languages []string) []Unit {
 	var units []Unit
 	for _, name := range m.UnitNames(languages) {
-		u := Unit{Name: name, Main: includeFolder + name + ".mk"}
+		helpers := path.Join(includeFolder, name)
+		u := Unit{Name: name, Main: helpers + ".mk", Base: includeFolder}
 		if !contains(files, u.Main) {
 			continue
 		}
 		for _, f := range files {
-			if f == u.Main || strings.HasPrefix(f, includeFolder+name+"/") {
+			if f == u.Main || strings.HasPrefix(f, helpers+"/") {
 				u.Files = append(u.Files, f)
 			}
 		}
 		sort.Strings(u.Files)
+		u.Scope = []string{u.Main, helpers}
 		units = append(units, u)
 	}
 	return units

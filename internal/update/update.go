@@ -233,7 +233,7 @@ func planUnit(ctx context.Context, opts Options, w *gitx.Writer, h hub.Hub, dir,
 		}
 		ours[unit.Rel(f)] = content
 	}
-	folder := path.Join(comp, path.Dir(unit.Main))
+	folder := path.Join(comp, unit.Base)
 	writes, conflicts, err := mergeUnit(ctx, w, base, theirs, ours)
 	if err != nil {
 		return nil, nil, err.Error()

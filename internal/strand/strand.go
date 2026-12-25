@@ -5,7 +5,6 @@
 package strand
 
 import (
-	"path"
 	"sort"
 	"strings"
 )
@@ -124,13 +123,19 @@ type Unit struct {
 	Name string
 	// Main is the file that makes the unit exist: "mk/go.mk".
 	Main string
-	// Files are Main and its helper files, sorted.
+	// Base is the folder the paths in the unit's versions start from:
+	// "mk" for make, "" for the component's own folder.
+	Base string
+	// Files are Main and the unit's other files, sorted.
 	Files []string
+	// Scope lists the files and folders that hold every file the unit can
+	// have, including deleted and new ones.
+	Scope []string
 }
 
-// Rel is file's path in the unit's versions: relative to Main's folder.
+// Rel is file's path in the unit's versions: relative to Base.
 func (u Unit) Rel(file string) string {
-	return strings.TrimPrefix(file, path.Dir(u.Main)+"/")
+	return strings.TrimPrefix(file, u.Base+"/")
 }
 
 // Unitizer is a strand that has units. languages are all the languages

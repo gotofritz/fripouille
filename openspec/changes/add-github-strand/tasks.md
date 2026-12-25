@@ -4,7 +4,7 @@ Every Go task is test first (`red -> green -> refactor`, see the `tdd` skill).
 
 ## 1. Units that belong to the whole repository
 
-- [ ] 1.1 Give `strand.Unit` its base folder and the paths to check for uncommitted files, and move make onto it; verify that the existing strand, adopt, update and status tests pass unchanged
+- [x] 1.1 Give `strand.Unit` its base folder and the paths to check for uncommitted files, and move make onto it; verify that the existing strand, adopt, update and status tests pass unchanged
 - [ ] 1.2 Add the github strand: its files, its one unit and when that is expected; verify with table tests for the GitHub files, settings unit, Missing settings unit and Unit identity scenarios
 
 ## 2. Status

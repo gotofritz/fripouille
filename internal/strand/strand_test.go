@@ -224,7 +224,7 @@ func TestMake_units(t *testing.T) {
 		{
 			"include with helper files",
 			[]string{"Makefile", "mk/go/check-coverage.sh", "mk/release.mk", "mk/go.mk", "mk/go/lib/x.sh", "mk/golang.sh"},
-			[]strand.Unit{{Name: "go", Main: "mk/go.mk", Files: []string{"mk/go.mk", "mk/go/check-coverage.sh", "mk/go/lib/x.sh"}}},
+			[]strand.Unit{{Name: "go", Main: "mk/go.mk", Base: "mk", Files: []string{"mk/go.mk", "mk/go/check-coverage.sh", "mk/go/lib/x.sh"}, Scope: []string{"mk/go.mk", "mk/go"}}},
 		},
 		{"folder without an include", []string{"mk/go/notes.sh"}, nil},
 		{"only directly under mk", []string{"go.mk", "tools/mk/go.mk", "mk/sub/go.mk"}, nil},
@@ -232,8 +232,8 @@ func TestMake_units(t *testing.T) {
 			"several, sorted",
 			[]string{"mk/python.mk", "mk/common.mk"},
 			[]strand.Unit{
-				{Name: "common", Main: "mk/common.mk", Files: []string{"mk/common.mk"}},
-				{Name: "python", Main: "mk/python.mk", Files: []string{"mk/python.mk"}},
+				{Name: "common", Main: "mk/common.mk", Base: "mk", Files: []string{"mk/common.mk"}, Scope: []string{"mk/common.mk", "mk/common"}},
+				{Name: "python", Main: "mk/python.mk", Base: "mk", Files: []string{"mk/python.mk"}, Scope: []string{"mk/python.mk", "mk/python"}},
 			},
 		},
 	}
@@ -244,9 +244,13 @@ func TestMake_units(t *testing.T) {
 			}
 		})
 	}
-	u := strand.Unit{Name: "go", Main: "mk/go.mk"}
+	u := strand.Unit{Main: "mk/go.mk", Base: "mk"}
 	if got := u.Rel("mk/go/x.sh"); got != "go/x.sh" {
 		t.Errorf("Rel() = %q, want go/x.sh", got)
+	}
+	u = strand.Unit{Main: "infra/modules/repository/main.tf"}
+	if got := u.Rel("infra/versions.tf"); got != "infra/versions.tf" {
+		t.Errorf("Rel() without a base = %q, want infra/versions.tf", got)
 	}
 }
 
