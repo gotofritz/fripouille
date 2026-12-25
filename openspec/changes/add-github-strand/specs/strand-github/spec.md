@@ -65,12 +65,16 @@ The github strand SHALL have one unit, `github/settings`, made of these files of
 - **THEN** it does not have the unit
 
 ### Requirement: Missing settings unit
-`frip status` SHALL list `settings` as a missing unit of an instance, under component `.`, when the hub has a version of the unit, the instance has a `.tf` file anywhere, and it does not have the unit. An instance with no `.tf` file SHALL NOT be reported as missing it.
+`frip status` SHALL list `settings` as a missing unit of every instance that does not have it, under component `.`, when the hub has a version of the unit, whether or not the instance has any Terraform. An instance that declares `github/settings` under `not_needed` SHALL NOT be reported as missing it.
 
 #### Scenario: Older single-file setup
 - **WHEN** the hub has a version of the unit and `luthor` has `infra/repository.tf` and no `infra/modules/repository/main.tf`
 - **THEN** `luthor` is reported as missing `settings`
 
 #### Scenario: No Terraform
-- **WHEN** the hub has a version of the unit and `yarkie` has no `.tf` file
-- **THEN** nothing is reported as missing from `yarkie`'s github strand
+- **WHEN** the hub has a version of the unit and `yarkie` has no file of the github strand and no `not_needed` entry
+- **THEN** `yarkie` is reported as missing `settings`
+
+#### Scenario: Private repository
+- **WHEN** the hub has a version of the unit and `events-calendar`'s `.fripouille.yml` has `not_needed: { .: [github/settings] }`
+- **THEN** `settings` is not listed as missing from `events-calendar`

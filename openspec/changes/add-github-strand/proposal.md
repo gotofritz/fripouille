@@ -25,8 +25,15 @@ the settings and the settings name the checks that workflows report.
 - A repository keeps two files of its own, `infra/main.tf` (its name,
   description, required checks, and anything only it has) and
   `infra/imports.tf`. frip never writes them.
-- `frip status` lists the unit as missing from a repository that has
-  Terraform files in any other shape or folder.
+- `frip status` lists the unit as missing from every repository that lacks it,
+  unless the repository says it does not need it. That goes in
+  `.fripouille.yml`, by hand, and works for every unit, make includes too:
+
+  ```yaml
+  not_needed:
+    .: [github/settings]
+  ```
+
 - **BREAKING** The verbose status report calls units `units` and
   `missing_units` instead of `includes` and `missing_includes`, since a unit
   is no longer always a make include. The summary's issues say `unit` too.
@@ -49,8 +56,10 @@ the settings and the settings name the checks that workflows report.
    publish a private repository, and an option could take the blog offline.
 3. **The folder is fixed.** The unit is looked for in `infra/` and nowhere
    else, so `terraform/github/` shows as missing the unit.
-4. **A repository without Terraform is not told it lacks the unit.** Eight have
-   none today, and two of those are private.
+4. **Missing until declared otherwise.** frip cannot tell "not yet" from "not
+   wanted", so it does not guess. Of the eight repositories without Terraform,
+   events-calendar and podcast-creator are private and get an entry in
+   `not_needed`; the other six show as missing the unit until each is decided.
 
 ### Not in this change
 
@@ -72,10 +81,11 @@ the settings and the settings name the checks that workflows report.
 ### Modified Capabilities
 
 - `versions`: a unit can belong to the whole repository, not only to a
-  component's `mk/` folder.
+  component's `mk/` folder, and a repository can declare the units it does not
+  need.
 - `adopt`: adopts a unit that belongs to the whole repository.
 - `update`: merges such a unit at its own paths.
-- `status`: reports `units` and `missing_units`.
+- `status`: reports `units`, `missing_units` and `not_needed`.
 
 ## Impact
 

@@ -13,6 +13,9 @@ Every Go task is test first (`red -> green -> refactor`, see the `tdd` skill).
 - [ ] 2.2 Rename `includes` and `missing_includes` to `units` and `missing_units`, and say `unit` in the summary's issues; verify with the golden files and a search that no code or guide still uses the old keys
 - [ ] 2.3 Add `--github` and describe the strand in the status section of `docs/user-guide.md`; verify the GitHub strand flag scenario with a CLI test
 
+- [ ] 2.4 Read `not_needed` from `.fripouille.yml`, leave those units out of `missing_units` and the issues, list them in the verbose report, and warn about unknown and present ones; verify the Units a repository does not need, Units not needed in status and Missing shared includes scenarios, and that `adopt` and `update` keep the entries when they write the file
+- [ ] 2.5 Describe `not_needed` in the instance file section of `docs/user-guide.md` and in `docs/glossary.md`; verify that the documented example gives the documented report
+
 ## 3. Adopt
 
 - [ ] 3.1 Adopt the unit from any folder of the instance, refuse another `--component`, and word the errors for units that are not includes; verify the Adopt a unit of the whole repository, Only committed content and Version content scenarios, including a new uncommitted file in the module
@@ -37,4 +40,4 @@ Every Go task is test first (`red -> green -> refactor`, see the `tdd` skill).
 ## Workflow follow-up
 
 - Archive the change (`/openspec-archive-change`) in the same PR, then mark the PR ready for review.
-- After the merge, run `frip adopt github settings` in fripouille.
+- After the merge, run `frip adopt github settings` in fripouille, and add `not_needed` to events-calendar and podcast-creator.

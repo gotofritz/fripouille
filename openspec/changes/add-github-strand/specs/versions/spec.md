@@ -1,5 +1,26 @@
 # Spec Delta
 
+## ADDED Requirements
+
+### Requirement: Units a repository does not need
+A repository's `.fripouille.yml` SHALL accept a `not_needed` map from component path to a list of unit keys, written by the user. It declares that the component does without those units on purpose. A key that is not a unit of any strand SHALL be a warning, and SHALL otherwise be ignored. No frip command SHALL add or remove entries. When the component holds a unit it declares as not needed, `frip status` SHALL warn, naming both, and report the unit as if it were not declared.
+
+#### Scenario: Declared
+- **WHEN** `.fripouille.yml` has `not_needed: { .: [github/settings] }`
+- **THEN** component `.` is recorded as not needing that unit
+
+#### Scenario: Declared and present
+- **WHEN** component `.` declares `make/go` as not needed and has `mk/go.mk`
+- **THEN** `frip status` warns that `make/go` is declared as not needed but is there, and reports its version state
+
+#### Scenario: Misspelt unit
+- **WHEN** `not_needed` lists `github/setings`
+- **THEN** a warning names it as not a unit, and the rest of the file is used
+
+#### Scenario: Changed mind
+- **WHEN** the user deletes the entry
+- **THEN** the next `frip status` lists the unit as missing again
+
 ## MODIFIED Requirements
 
 ### Requirement: Unit identity

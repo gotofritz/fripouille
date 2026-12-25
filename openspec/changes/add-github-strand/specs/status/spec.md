@@ -1,5 +1,14 @@
 # Spec Delta
 
+## ADDED Requirements
+
+### Requirement: Units not needed in status
+The verbose report SHALL list under `not_needed`, by strand and component path, the units an instance declares as not needed and does not have, and SHALL NOT list them under `missing_units`. The summary SHALL NOT raise an issue for them.
+
+#### Scenario: Missing and not needed told apart
+- **WHEN** the hub has a version of `github/settings`, neither `yarkie` nor `events-calendar` has the unit, and only `events-calendar` declares it as not needed
+- **THEN** the summary has an issue for `yarkie` only, and the verbose report lists `settings` under `missing_units` for `yarkie` and under `not_needed` for `events-calendar`
+
 ## MODIFIED Requirements
 
 ### Requirement: Unit versions in status
@@ -35,6 +44,10 @@ In the verbose report, for each instance that has files in the make strand, `fri
 #### Scenario: Include at the root
 - **WHEN** the hub has versions of `make/python`, and `nutrisho` has the python component `server` and `mk/python.mk` at its root
 - **THEN** `python` is not listed as missing for `server`
+
+#### Scenario: Include not needed
+- **WHEN** the hub has versions of `make/go`, go component `tools` has a `Makefile` and no `mk/go.mk`, and `.fripouille.yml` has `not_needed: { tools: [make/go] }`
+- **THEN** `go` is not listed as missing for `tools`, and is listed under `not_needed` for it
 
 ### Requirement: Issues in the summary
 In the summary, each instance SHALL have an `issues` list with one entry per problem, naming the strand and component: required targets it is missing, units it is missing, and units whose version state is `behind`, `modified` or `unsynced`, with the synced and latest versions. An instance with no problem SHALL have no `issues`.

@@ -78,6 +78,19 @@ Adopting it sends it to the others.
 names for one thing would double the code. `overrides` and target kinds are
 about make and stay.
 
+### Not needed is its own key
+
+`not_needed` sits next to `synced` in `.fripouille.yml`, keyed by component in
+the same way, so the decision is committed with the repository it is about.
+
+*Alternative:* a fourth `mode` under `synced`. Rejected: an entry there records
+a version the repository received, and here there is none. `mode: local` is
+also different: the unit is there, and frip leaves it alone.
+
+There is no command for it yet: it is one line in a file the user already
+edits. When `frip update` learns to add missing units (#16), it has to skip the
+ones listed here.
+
 ### What the module fixes and what it leaves open
 
 | Setting | In the module | In `infra/main.tf` |
