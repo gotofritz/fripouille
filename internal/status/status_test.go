@@ -409,7 +409,7 @@ func TestRun_noContentAndStable(t *testing.T) {
 		if strings.Contains(all, "abc123") {
 			t.Errorf("%s output holds file content", format)
 		}
-		golden(t, "testdata/status."+format, out.Bytes())
+		golden(t, "testdata/verbose."+format, out.Bytes())
 	}
 	if after := snapshot(t, root); !reflect.DeepEqual(before, after) {
 		t.Error("status changed files under the root")
@@ -537,5 +537,92 @@ func TestRun_deletedHelperFile(t *testing.T) {
 	}
 	if len(res.Warnings) != 0 {
 		t.Errorf("warnings = %q, want none", res.Warnings)
+	}
+}
+
+func TestRun_newAndMissing(t *testing.T) {
+	root := t.TempDir()
+	goCLI(t, filepath.Join(root, "a"), goMakefile)
+	write(t, filepath.Join(root, "b", "Makefile"), "all:\n")
+	commit(t, filepath.Join(root, "b"))
+	known := map[string]hub.Instance{
+		"a":       {Path: filepath.Join(root, "a")},
+		"old":     {Path: filepath.Join(root, "old")},
+		"outside": {Path: filepath.Join(t.TempDir(), "gone")},
+	}
+	res := run(t, status.Options{Root: root, Instances: known})
+	if want := map[string]string{"b": filepath.Join(root, "b")}; !reflect.DeepEqual(res.Report.New, want) {
+		t.Errorf("new = %v, want %v", res.Report.New, want)
+	}
+	if want := map[string]string{"old": filepath.Join(root, "old")}; !reflect.DeepEqual(res.Report.Missing, want) {
+		t.Errorf("missing = %v, want %v", res.Report.Missing, want)
+	}
+	if _, ok := res.Report.ByInstance["b"]; ok {
+		t.Error("b is in by_instance")
+	}
+	res = run(t, status.Options{Root: root, Instances: known, Cwd: filepath.Join(root, "a")})
+	if len(res.Report.New) != 0 || len(res.Report.Missing) != 0 {
+		t.Errorf("inside a: new %v, missing %v, want none", res.Report.New, res.Report.Missing)
+	}
+}
+
+func TestSummarize(t *testing.T) {
+	root := t.TempDir()
+	goCLI(t, filepath.Join(root, "api"), goMakefile)
+	worker := filepath.Join(root, "worker")
+	write(t, filepath.Join(worker, "mk", "go.mk"), "test:\n\tgo test ./...\nlint:\n\tgolangci-lint run\n")
+	goCLI(t, worker, "include mk/go.mk\nlint:\n\techo own\n")
+	units := map[string]hub.Unit{"make/go": {Versions: map[int]hub.Version{1: {Fingerprint: "sha256:other"}}}}
+	res := run(t, status.Options{Root: root, Units: units})
+	s := status.Summarize(res.Report)
+
+	api := s.ByInstance["api"]
+	if c := api.Components["."]; !reflect.DeepEqual(c.Languages, []string{"go"}) || c.Function != "cli" || !reflect.DeepEqual(c.Strands, []string{"make"}) {
+		t.Errorf("api component = %+v", c)
+	}
+	if want := []string{"make .: missing include go"}; !reflect.DeepEqual(api.Issues, want) {
+		t.Errorf("api issues = %q, want %q", api.Issues, want)
+	}
+	if want := []string{"make .: include go is unsynced (latest 1)", "make .: missing targets help, install, qa"}; !reflect.DeepEqual(s.ByInstance["worker"].Issues, want) {
+		t.Errorf("worker issues = %q, want %q", s.ByInstance["worker"].Issues, want)
+	}
+	if got := s.ByStrand["make"].Files["Makefile"]; !reflect.DeepEqual(got, []string{"api/.", "worker/."}) {
+		t.Errorf("by_strand Makefile = %v", got)
+	}
+	if got := s.ByStrand["make"].Targets["lint"]; !reflect.DeepEqual(got, []string{"api/.", "worker/."}) {
+		t.Errorf("by_strand lint = %v", got)
+	}
+
+	for _, format := range []string{"yaml", "json"} {
+		s.Root = "/home/me/work"
+		for name, in := range s.ByInstance {
+			in.Path = "/home/me/work/" + name
+			s.ByInstance[name] = in
+		}
+		var out bytes.Buffer
+		if err := status.Write(&out, s, format); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(out.String(), "sha256") || strings.Contains(out.String(), "2026-11-28") {
+			t.Errorf("%s summary holds fingerprints or dates:\n%s", format, out.String())
+		}
+		golden(t, "testdata/summary."+format, out.Bytes())
+	}
+}
+
+func TestSummarize_behindAndModified(t *testing.T) {
+	rep := status.Report{ByInstance: map[string]status.Instance{"a": {
+		Components: map[string]status.ComponentInfo{"ui": {Languages: []string{"typescript"}, Function: "spa"}},
+		Strands: map[string]*status.InstanceStrand{"make": {Components: map[string]status.Component{
+			"ui": {Includes: map[string]status.Include{
+				"common":     {Version: status.Version{State: status.StateBehind, Synced: 3, Latest: 4}},
+				"typescript": {Version: status.Version{State: status.StateModified, Synced: 2, Latest: 2}},
+				"x":          {Version: status.Version{State: status.StateCurrent, Synced: 1, Latest: 1}},
+			}},
+		}}},
+	}}}
+	want := []string{"make ui: include common is behind (synced 3, latest 4)", "make ui: include typescript is modified (synced 2)"}
+	if got := status.Summarize(rep).ByInstance["a"].Issues; !reflect.DeepEqual(got, want) {
+		t.Errorf("issues = %q, want %q", got, want)
 	}
 }

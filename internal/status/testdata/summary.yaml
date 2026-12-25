@@ -1,0 +1,53 @@
+root: /home/me/work
+status_at: "2026-12-24T09:00:00Z"
+strands:
+  - make
+by_instance:
+  api:
+    path: /home/me/work/api
+    github: ""
+    components:
+      .:
+        languages:
+          - go
+        function: cli
+        strands:
+          - make
+    issues:
+      - 'make .: missing include go'
+  worker:
+    path: /home/me/work/worker
+    github: ""
+    components:
+      .:
+        languages:
+          - go
+        function: cli
+        strands:
+          - make
+    issues:
+      - 'make .: include go is unsynced (latest 1)'
+      - 'make .: missing targets help, install, qa'
+new: {}
+missing: {}
+by_strand:
+  make:
+    files:
+      Makefile:
+        - api/.
+        - worker/.
+      mk/go.mk:
+        - worker/.
+    targets:
+      help:
+        - api/.
+      install:
+        - api/.
+      lint:
+        - api/.
+        - worker/.
+      qa:
+        - api/.
+      test:
+        - api/.
+        - worker/.

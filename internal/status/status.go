@@ -39,6 +39,9 @@ type Options struct {
 	Ignored []string
 	// Units are the hub's unit versions, for version states.
 	Units map[string]hub.Unit
+	// Instances are the hub's instances, to list those whose folder is
+	// gone.
+	Instances map[string]hub.Instance
 	// Strands are the strands to report; every strand when empty.
 	Strands []strand.Strand
 	// Now gives the report time; time.Now when nil.
@@ -53,11 +56,15 @@ type Result struct {
 
 // Report is the status report.
 type Report struct {
-	Root       string                  `yaml:"root" json:"root"`
-	StatusAt   string                  `yaml:"status_at" json:"status_at"`
-	Strands    []string                `yaml:"strands" json:"strands"`
-	ByInstance map[string]Instance     `yaml:"by_instance" json:"by_instance"`
-	ByStrand   map[string]StrandReport `yaml:"by_strand" json:"by_strand"`
+	Root       string              `yaml:"root" json:"root"`
+	StatusAt   string              `yaml:"status_at" json:"status_at"`
+	Strands    []string            `yaml:"strands" json:"strands"`
+	ByInstance map[string]Instance `yaml:"by_instance" json:"by_instance"`
+	// New maps projects under the root with no instance file to their
+	// path; Missing, the hub's instances whose folder is gone.
+	New      map[string]string       `yaml:"new" json:"new"`
+	Missing  map[string]string       `yaml:"missing" json:"missing"`
+	ByStrand map[string]StrandReport `yaml:"by_strand" json:"by_strand"`
 }
 
 // Instance is one instance's entry. A strand with no files is nil.
@@ -185,21 +192,40 @@ type Variant struct {
 	In          []string `yaml:"in" json:"in"`
 }
 
-// Write renders rep to w in format ("yaml" or "json").
-func Write(w io.Writer, rep Report, format string) error {
+// Write renders a Report or a Summary to w in format ("yaml" or "json").
+func Write(w io.Writer, v any, format string) error {
 	if err := report.ValidateFormat(format); err != nil {
 		return err
 	}
-	if rep.Strands == nil {
-		rep.Strands = []string{}
+	switch rep := v.(type) {
+	case Report:
+		rep.Strands = orEmpty(rep.Strands)
+		rep.ByInstance = mapOrEmpty(rep.ByInstance)
+		rep.New, rep.Missing = mapOrEmpty(rep.New), mapOrEmpty(rep.Missing)
+		rep.ByStrand = mapOrEmpty(rep.ByStrand)
+		v = rep
+	case Summary:
+		rep.Strands = orEmpty(rep.Strands)
+		rep.ByInstance = mapOrEmpty(rep.ByInstance)
+		rep.New, rep.Missing = mapOrEmpty(rep.New), mapOrEmpty(rep.Missing)
+		rep.ByStrand = mapOrEmpty(rep.ByStrand)
+		v = rep
 	}
-	if rep.ByInstance == nil {
-		rep.ByInstance = map[string]Instance{}
+	return report.Encode(w, v, format)
+}
+
+func orEmpty[T any](s []T) []T {
+	if s == nil {
+		return []T{}
 	}
-	if rep.ByStrand == nil {
-		rep.ByStrand = map[string]StrandReport{}
+	return s
+}
+
+func mapOrEmpty[V any](m map[string]V) map[string]V {
+	if m == nil {
+		return map[string]V{}
 	}
-	return report.Encode(w, rep, format)
+	return m
 }
 
 // noComponent is the group of files under "." when the root is not a
@@ -225,8 +251,25 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 		StatusAt:   now().UTC().Format(time.RFC3339),
 		Strands:    names(strands),
 		ByInstance: map[string]Instance{},
+		New:        map[string]string{},
+		Missing:    map[string]string{},
 		ByStrand:   map[string]StrandReport{},
 	}}
+	if !insideInstance(sc, opts.Cwd) {
+		for name, p := range sc.Report.ByProject {
+			if p.Status != scan.StatusKnown {
+				res.Report.New[name] = p.Path
+			}
+		}
+		for name, in := range opts.Instances {
+			if !within(in.Path, opts.Root) {
+				continue
+			}
+			if _, err := os.Stat(in.Path); err != nil {
+				res.Report.Missing[name] = in.Path
+			}
+		}
+	}
 	b := builder{ctx: ctx, git: opts.Git, units: opts.Units, groups: map[string]map[string]*groupAcc{}}
 	for _, name := range instances(sc, opts.Cwd) {
 		p := sc.Report.ByProject[name]
@@ -266,6 +309,16 @@ func names(strands []strand.Strand) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// insideInstance reports whether cwd is inside a known project.
+func insideInstance(sc scan.Result, cwd string) bool {
+	for _, p := range sc.Report.ByProject {
+		if cwd != "" && p.Status == scan.StatusKnown && within(cwd, p.Path) {
+			return true
+		}
+	}
+	return false
 }
 
 // instances returns the known projects in name order, or only the one
