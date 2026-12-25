@@ -8,8 +8,7 @@ by_instance:
     github: ""
     components:
       .:
-        languages:
-          - go
+        languages: [go]
         function: cli
     strands:
       make:
@@ -53,8 +52,7 @@ by_instance:
     github: ""
     components:
       .:
-        languages:
-          - go
+        languages: [go]
         function: cli
     strands:
       make:

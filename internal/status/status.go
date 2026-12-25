@@ -77,7 +77,7 @@ type Instance struct {
 
 // ComponentInfo is what groups a component: its languages and function.
 type ComponentInfo struct {
-	Languages []string `yaml:"languages" json:"languages"`
+	Languages []string `yaml:"languages,flow" json:"languages"`
 	Function  string   `yaml:"function" json:"function"`
 }
 

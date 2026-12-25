@@ -612,6 +612,9 @@ func TestSummarize(t *testing.T) {
 		if err := status.Write(&out, s, format); err != nil {
 			t.Fatal(err)
 		}
+		if format == "yaml" && !strings.Contains(out.String(), "languages: [go]\n        function: cli\n        strands: [make]\n") {
+			t.Errorf("languages and strands are not one line each:\n%s", out.String())
+		}
 		if strings.Contains(out.String(), "sha256") || strings.Contains(out.String(), "2026-11-28") {
 			t.Errorf("%s summary holds fingerprints or dates:\n%s", format, out.String())
 		}

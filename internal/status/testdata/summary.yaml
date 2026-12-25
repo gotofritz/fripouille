@@ -8,11 +8,9 @@ by_instance:
     github: ""
     components:
       .:
-        languages:
-          - go
+        languages: [go]
         function: cli
-        strands:
-          - make
+        strands: [make]
     issues:
       - 'make .: missing include go'
   worker:
@@ -20,11 +18,9 @@ by_instance:
     github: ""
     components:
       .:
-        languages:
-          - go
+        languages: [go]
         function: cli
-        strands:
-          - make
+        strands: [make]
     issues:
       - 'make .: include go is unsynced (latest 1)'
       - 'make .: missing targets help, install, qa'

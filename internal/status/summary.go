@@ -29,9 +29,9 @@ type SummaryEntry struct {
 // SummaryComponent is a component's languages, function and the strands
 // it has files in.
 type SummaryComponent struct {
-	Languages []string `yaml:"languages" json:"languages"`
+	Languages []string `yaml:"languages,flow" json:"languages"`
 	Function  string   `yaml:"function" json:"function"`
-	Strands   []string `yaml:"strands" json:"strands"`
+	Strands   []string `yaml:"strands,flow" json:"strands"`
 }
 
 // SummaryStrand lists each file path and target with the
