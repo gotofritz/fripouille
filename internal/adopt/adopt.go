@@ -72,13 +72,14 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 	if !ok {
 		return Result{}, fmt.Errorf("%s is not a repository frip can read", dir)
 	}
+	tracked := sc.Files[name] // keyed by the scan's name, which the hub's can differ from
 	name = instanceName(h, dir, name)
 	comp, err := pickComponent(opts.Component, opts.Cwd, dir, project.Components)
 	if err != nil {
 		return Result{}, err
 	}
 	res := Result{Instance: name, Component: comp, Unit: strand.UnitKey(opts.Strand, opts.Name)}
-	u, err := findUnit(opts.Strand, opts.Name, comp, name, owned(sc.Files[name], comp, project.Components))
+	u, err := findUnit(opts.Strand, opts.Name, comp, name, owned(tracked, comp, project.Components))
 	if err != nil {
 		return Result{}, err
 	}
