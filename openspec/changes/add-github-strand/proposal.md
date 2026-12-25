@@ -7,15 +7,20 @@ are the same. Three share a module, three use an older single file, and the
 blog has its own. Only fripouille's has ever been applied from CI. A fix made
 in one, such as a failed plan showing as a green check, stays there.
 
+Workflows drift the same way: five repositories check pull request titles, with
+five versions of the workflow. The two belong together, since a workflow applies
+the settings and the settings name the checks that workflows report.
+
 ## What Changes
 
-- A second strand, **terraform**: `frip status --terraform` lists each
-  repository's Terraform files and compares them.
-- It has one unit, `terraform/github-settings`: the module with the house
+- A second strand, **github**: `frip status --github` lists and
+  compares each repository's Terraform files and its files in `.github/`:
+  workflows, Dependabot, templates, code owners.
+- It has one unit for now, `github/settings`: the module with the house
   rules, the provider and state settings, the provider lock file, the README
   and the workflow that plans and applies. It always lives in `infra/`, apart
   from the workflow.
-- `frip adopt terraform github-settings` and `frip update` work on it as they
+- `frip adopt github settings` and `frip update` work on it as they
   do on shared make includes.
 - A repository keeps two files of its own, `infra/main.tf` (its name,
   description, required checks, and anything only it has) and
@@ -35,18 +40,23 @@ in one, such as a failed plan showing as a green check, stays there.
 
 ### Decisions
 
-1. **Public repositories only.** GitHub's free plan refuses rulesets on
+1. **One strand, named after the platform.** Every resource in the Terraform
+   files is a GitHub one, and the workflows are GitHub Actions. What would work
+   elsewhere is in the Makefiles, which the make strand covers. If Terraform is
+   later used for something else, that gets a strand of its own.
+2. **Public repositories only.** GitHub's free plan refuses rulesets on
    private ones. The module never changes visibility: a fixed `public` would
    publish a private repository, and an option could take the blog offline.
-2. **The folder is fixed.** The unit is looked for in `infra/` and nowhere
+3. **The folder is fixed.** The unit is looked for in `infra/` and nowhere
    else, so `terraform/github/` shows as missing the unit.
-3. **A repository without Terraform is not told it lacks the unit.** Eight have
+4. **A repository without Terraform is not told it lacks the unit.** Eight have
    none today, and two of those are private.
 
 ### Not in this change
 
 - HCP Terraform workspaces, GitHub variables and secrets:
-  `frip setup terraform`, issue #42.
+  `frip setup github`, issue #42.
+- Shared workflows other than the one that applies the settings: issue #44.
 - Moving the other repositories onto the unit: issue #43. The blog goes last,
   because it publishes to GitHub Pages.
 - Adding a unit to a repository that lacks it: issue #16.
@@ -56,8 +66,8 @@ in one, such as a failed plan showing as a green check, stays there.
 
 ### New Capabilities
 
-- `strand-terraform`: which files are Terraform, what the
-  `terraform/github-settings` unit is made of, and when it is missing.
+- `strand-github`: which files configure GitHub, what the
+  `github/settings` unit is made of, and when it is missing.
 
 ### Modified Capabilities
 

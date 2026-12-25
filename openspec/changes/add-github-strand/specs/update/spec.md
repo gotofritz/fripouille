@@ -2,8 +2,8 @@
 
 ## ADDED Requirements
 
-### Requirement: Update of the GitHub settings unit
-For `terraform/github-settings`, `frip update` SHALL write the unit's files at their paths from the instance's top folder, and SHALL NOT change `infra/main.tf`, `infra/imports.tf` or any other file outside the unit.
+### Requirement: Update of the settings unit
+For `github/settings`, `frip update` SHALL write the unit's files at their paths from the instance's top folder, and SHALL NOT change `infra/main.tf`, `infra/imports.tf` or any other file outside the unit.
 
 #### Scenario: New version of the module and workflow
 - **WHEN** instance `a` is synced to version 1, has not edited the unit, and version 2 changes the module and the workflow

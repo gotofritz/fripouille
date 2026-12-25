@@ -18,8 +18,8 @@ For each unit of each component, `frip status` SHALL report, under `units` by th
 - **THEN** status reports `python` as `untracked`
 
 #### Scenario: Unit of the whole repository
-- **WHEN** instance `a` is synced to version 1 of `terraform/github-settings`, the latest, and has since edited `.github/workflows/terraform.yml`
-- **THEN** status reports `github-settings` as `modified` with synced 1, under `a`'s component `.`
+- **WHEN** instance `a` is synced to version 1 of `github/settings`, the latest, and has since edited `.github/workflows/terraform.yml`
+- **THEN** status reports `settings` as `modified` with synced 1, under `a`'s component `.`
 
 ### Requirement: Missing shared includes
 In the verbose report, for each instance that has files in the make strand, `frip status` SHALL list under `missing_units`, by component path, the shared includes that component should have and does not: `common` for a component holding a `Makefile`, and for each of a component's languages the include of that name. An include SHALL be expected only when the hub has a version of it, and SHALL count as present when the component or a component folder above it, up to the instance's root, holds it.

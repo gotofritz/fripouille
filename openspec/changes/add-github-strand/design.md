@@ -11,7 +11,7 @@ Units exist for the make strand only, and three packages rely on its shape:
 - `adopt` checks for uncommitted helper files in the folder named after the
   main file.
 
-The Terraform unit spans `infra/` and `.github/`, so none of the three fits.
+The settings unit spans `infra/` and `.github/`, so none of the three fits.
 
 ## Goals / Non-Goals
 
@@ -47,13 +47,14 @@ infra/
 *Alternative:* two units, one per folder. Rejected: the workflow and the module
 rely on each other's paths, and two versions could be updated apart.
 
-*Alternative:* the workflow in the later github strand. Rejected for the same
-reason. That strand has to leave this file out.
+*Alternative:* a terraform strand and a separate workflows strand. Rejected: this
+workflow would belong to both, and the required checks in `main.tf` are job
+names from the other workflows.
 
 ### How a strand says so
 
 `strand.Unit` gets a base folder, which `Rel` strips and `update` puts back:
-`mk` for make, empty for terraform. A strand whose units belong to the whole
+`mk` for make, empty for github. A strand whose units belong to the whole
 repository says so with a small optional interface, like `Itemizer`. Callers
 then give it every file of the instance and use component `.`. They read a
 unit's own list of paths instead of deriving them from the main file.
@@ -73,7 +74,7 @@ Adopting it sends it to the others.
 
 ### The report says `units`
 
-`includes: { github-settings: ... }` would be wrong for Terraform, and two
+`includes: { settings: ... }` would be wrong for GitHub settings, and two
 names for one thing would double the code. `overrides` and target kinds are
 about make and stay.
 
@@ -124,10 +125,10 @@ repository".
 ## Migration Plan
 
 1. Merge, which applies the new settings to fripouille.
-2. In fripouille, run `frip adopt terraform github-settings` and commit
+2. In fripouille, run `frip adopt github settings` and commit
    `.fripouille.yml`.
 3. Move the other repositories one by one (#43): copy the unit, write
-   `main.tf` and `imports.tf`, then run `frip adopt terraform github-settings`,
+   `main.tf` and `imports.tf`, then run `frip adopt github settings`,
    which records the version without making a new one.
 
 To undo the settings, revert the pull request: the revert is planned and

@@ -5,13 +5,13 @@ Every Go task is test first (`red -> green -> refactor`, see the `tdd` skill).
 ## 1. Units that belong to the whole repository
 
 - [ ] 1.1 Give `strand.Unit` its base folder and the paths to check for uncommitted files, and move make onto it; verify that the existing strand, adopt, update and status tests pass unchanged
-- [ ] 1.2 Add the terraform strand: its files, its one unit and when that is expected; verify with table tests for the Terraform files, GitHub settings unit, Missing GitHub settings unit and Unit identity scenarios
+- [ ] 1.2 Add the github strand: its files, its one unit and when that is expected; verify with table tests for the GitHub files, settings unit, Missing settings unit and Unit identity scenarios
 
 ## 2. Status
 
-- [ ] 2.1 Report a unit of the whole repository under component `.`, also when `.` is not a component; verify the Unit versions in status, Missing GitHub settings unit and Terraform is only read scenarios
+- [ ] 2.1 Report a unit of the whole repository under component `.`, also when `.` is not a component; verify the Unit versions in status, Missing settings unit and Files are only read scenarios
 - [ ] 2.2 Rename `includes` and `missing_includes` to `units` and `missing_units`, and say `unit` in the summary's issues; verify with the golden files and a search that no code or guide still uses the old keys
-- [ ] 2.3 Add `--terraform` and describe the strand in the status section of `docs/user-guide.md`; verify the Terraform strand flag scenario with a CLI test
+- [ ] 2.3 Add `--github` and describe the strand in the status section of `docs/user-guide.md`; verify the GitHub strand flag scenario with a CLI test
 
 ## 3. Adopt
 
@@ -20,7 +20,7 @@ Every Go task is test first (`red -> green -> refactor`, see the `tdd` skill).
 
 ## 4. Update
 
-- [ ] 4.1 Merge the unit at its paths from the instance's top folder; verify the Update of the GitHub settings unit and Include removed locally scenarios, and that `infra/main.tf` never appears in a plan
+- [ ] 4.1 Merge the unit at its paths from the instance's top folder; verify the Update of the settings unit and Include removed locally scenarios, and that `infra/main.tf` never appears in a plan
 
 ## 5. fripouille's own infra/
 
@@ -37,4 +37,4 @@ Every Go task is test first (`red -> green -> refactor`, see the `tdd` skill).
 ## Workflow follow-up
 
 - Archive the change (`/openspec-archive-change`) in the same PR, then mark the PR ready for review.
-- After the merge, run `frip adopt terraform github-settings` in fripouille.
+- After the merge, run `frip adopt github settings` in fripouille.

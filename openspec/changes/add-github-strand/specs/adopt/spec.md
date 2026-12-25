@@ -3,11 +3,11 @@
 ## ADDED Requirements
 
 ### Requirement: Adopt a unit of the whole repository
-`frip adopt terraform github-settings`, run anywhere inside an instance, SHALL adopt that instance's unit whichever component holds the current folder, and record it under component `.` in `synced`. `--component` with any other component SHALL be an error that changes nothing.
+`frip adopt github settings`, run anywhere inside an instance, SHALL adopt that instance's unit whichever component holds the current folder, and record it under component `.` in `synced`. `--component` with any other component SHALL be an error that changes nothing.
 
 #### Scenario: From the infra folder
-- **WHEN** the user runs `frip adopt terraform github-settings` in fripouille's `infra` folder, the hub has no version of the unit, and the unit's files are committed
-- **THEN** the hub gets version 1 of `terraform/github-settings`, and `.fripouille.yml` records it for component `.`
+- **WHEN** the user runs `frip adopt github settings` in fripouille's `infra` folder, the hub has no version of the unit, and the unit's files are committed
+- **THEN** the hub gets version 1 of `github/settings`, and `.fripouille.yml` records it for component `.`
 
 #### Scenario: Workflow not committed
 - **WHEN** `.github/workflows/terraform.yml` has uncommitted changes
