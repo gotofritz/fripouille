@@ -108,11 +108,7 @@ func issues(strandName string, is *InstanceStrand) []string {
 	for _, comp := range sortedKeys(comps) {
 		prefix := strandName + " " + comp + ": "
 		if missing := is.MissingUnits[comp]; len(missing) > 0 {
-			word := "unit"
-			if len(missing) > 1 {
-				word = "units"
-			}
-			out = append(out, prefix+"missing "+word+" "+strings.Join(missing, ", "))
+			out = append(out, prefix+"missing "+plural("unit", len(missing))+" "+strings.Join(missing, ", "))
 		}
 		c := is.Components[comp]
 		for _, name := range sortedKeys(c.Units) {
@@ -125,13 +121,12 @@ func issues(strandName string, is *InstanceStrand) []string {
 			case StateUnsynced:
 				out = append(out, fmt.Sprintf("%sunit %s is unsynced (latest %d)", prefix, name, v.Latest))
 			}
+			if issue := setupIssue(name, c.Units[name].Setup); issue != "" {
+				out = append(out, prefix+issue)
+			}
 		}
 		if len(c.Missing) > 0 {
-			word := "target"
-			if len(c.Missing) > 1 {
-				word = "targets"
-			}
-			out = append(out, prefix+"missing "+word+" "+strings.Join(c.Missing, ", "))
+			out = append(out, prefix+"missing "+plural("target", len(c.Missing))+" "+strings.Join(c.Missing, ", "))
 		}
 	}
 	return out

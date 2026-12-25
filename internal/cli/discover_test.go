@@ -36,7 +36,12 @@ func surveyTree(t *testing.T) string {
 // TestMain points the config folder at an empty temp folder and the data
 // folder at one holding a new store, so no test reads or writes the real
 // config or store. Tests that need a config call writeConfig.
+//
+// As a fake gh (see fakeGH), the test binary answers and exits instead.
 func TestMain(m *testing.M) {
+	if answers := os.Getenv("FRIP_FAKE_GH"); answers != "" {
+		os.Exit(answerAsGH(answers))
+	}
 	dir, err := os.MkdirTemp("", "frip-cli-test")
 	if err != nil {
 		panic(err)

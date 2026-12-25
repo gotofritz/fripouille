@@ -5,6 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/gotofritz/fripouille/internal/ghx"
 	"github.com/gotofritz/fripouille/internal/gitx"
 	"github.com/gotofritz/fripouille/internal/report"
 	"github.com/gotofritz/fripouille/internal/status"
@@ -55,6 +56,7 @@ func newStatusCmd(getwd func() (string, error)) *cobra.Command {
 				Cwd:       cwd,
 				Config:    su.cfg,
 				Git:       gitx.NewRunner(),
+				GitHub:    ghx.NewRunner(),
 				Ignored:   h.Ignored,
 				Units:     h.Units,
 				Instances: h.Instances,

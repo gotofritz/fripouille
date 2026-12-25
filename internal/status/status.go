@@ -1,6 +1,7 @@
 // Package status builds the status report: for each instance under the
 // root, the files of each strand by component, and how they compare across
-// components with the same languages and function. It only reads.
+// components with the same languages and function, and whether the units
+// that need something on GitHub have it. It only reads.
 package status
 
 import (
@@ -47,6 +48,9 @@ type Options struct {
 	Strands []strand.Strand
 	// Now gives the report time; time.Now when nil.
 	Now func() time.Time
+	// GitHub answers whether the units' setup there works; nil leaves
+	// that check out.
+	GitHub GitHub
 }
 
 // Result is the report plus warnings for standard error.
@@ -121,6 +125,8 @@ type Unit struct {
 	Key         string  `yaml:"unit" json:"unit"`
 	Fingerprint string  `yaml:"fingerprint" json:"fingerprint"`
 	Version     Version `yaml:"version" json:"version"`
+	// Setup is set for a unit that needs something on GitHub to work.
+	Setup *Setup `yaml:"setup,omitempty" json:"setup,omitempty"`
 }
 
 // Target is an item of a strand file: kind is shared, required or local.
@@ -289,6 +295,9 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 		res.Report.ByStrand[s.Name()] = b.strandReport(s, res.Report.ByInstance)
 	}
 	res.Warnings = append(res.Warnings, b.warnings...)
+	if opts.GitHub != nil {
+		res.Warnings = append(res.Warnings, checkSetups(ctx, opts.GitHub, strands, res.Report.ByInstance)...)
+	}
 	return res, nil
 }
 
