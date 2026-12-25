@@ -3,10 +3,10 @@
 ## Context
 
 After `add-unit-versions`: the store (a git repository frip owns) holds the
-hub and one file per unit version (`units/<key>/<N>`, the text of one
-required target); `.fripouille.yml`
-has `synced`; `frip status`
-computes version states. `internal/gitx` is read-only by design and
+hub and, since `add-make-includes`, one folder per unit version
+(`units/<key>/<N>/`, the include and its helper files by their path under
+`mk/`; `Store.Version` returns them as a map). `.fripouille.yml` has
+`synced` per component; `frip status` computes version states. `internal/gitx` is read-only by design and
 `AGENTS.md` says so. See `proposal.md` for why.
 
 ## Goals / Non-Goals
@@ -23,7 +23,7 @@ computes version states. `internal/gitx` is read-only by design and
 - Adding units an instance does not have yet; templates; seeded/local
   behaviour beyond "skip".
 - Pushing branches or opening PRs (the v2 PR mode is issue #15).
-- `frip doctor` (issue #14).
+- Repairing the store (issue #14; `frip doctor` only reports so far).
 
 ## Decisions
 
@@ -33,7 +33,7 @@ computes version states. `internal/gitx` is read-only by design and
 type Writer struct{ r *Runner }        // same flags, timeout, env as Runner
 
 func (w *Writer) HashObject(ctx, dir string, content []byte) (string, error)
-func (w *Writer) CommitFiles(ctx, dir, parent string, files map[string]string /*path->blob*/, msg string) (string, error)
+func (w *Writer) CommitFiles(ctx, dir, parent string, files map[string]string /*path->blob, "" deletes*/, msg string) (string, error)
 func (w *Writer) CreateBranch(ctx, dir, name, commit string) error   // update-ref, refuses an existing ref
 func (w *Writer) AddWorktree(ctx, dir, path, branch string) error
 func MergeFile(ctx, base, ours, theirs []byte) (merged []byte, conflicts []LineRange, err error)
@@ -46,7 +46,8 @@ keep their guarantee by construction.
 ### Committing without a checkout
 
 `CommitFiles` uses a temporary index (`GIT_INDEX_FILE` in a temp dir):
-`read-tree <parent>`, then `update-index --add --cacheinfo` per file,
+`read-tree <parent>`, then `update-index --add --cacheinfo` per written
+file and `update-index --force-remove` per deleted one,
 `write-tree`, `commit-tree -p <parent>`. The instance's real index and
 working tree are never read or written. The branch is created with
 `update-ref refs/heads/<name> <commit> ""` (the empty old value makes git
@@ -60,35 +61,48 @@ repository (`os.MkdirTemp`). Exit status 0 is clean; a positive status is
 the number of conflicts, whose ranges are parsed from the markers for the
 report and then discarded.
 
+### Merging a unit's files
+
+For each path in base, theirs or ours (ours = the unit's files at
+`HEAD:<component>/mk/...`):
+
+| base | theirs | ours | result |
+|------|--------|------|--------|
+| B | T | O | `merge-file O B T` (B == T keeps O; O == B takes T) |
+| B | T | — | conflict unless T == B (stays deleted) |
+| B | — | O | delete if O == B, else conflict |
+| B | — | — | stays deleted |
+| — | T | — | add T |
+| — | T | O | keep if O == T, else conflict |
+| — | — | O | not the unit's file in any version we hold: keep |
+
+Any conflict marks the whole unit as conflicting; none of its files go in
+the plan. A missing `mk/<name>.mk` in ours skips the unit with a warning.
+
 ### Plan, review, apply
 
 ```text
 for instance in scope:
     for component, unit in synced (managed, behind):
-        base   = store.Version(key, synced)   # plain file read
+        base   = store.Version(key, synced)   # map of files, fingerprint checked
         theirs = store.Version(key, latest)
-        file   = git show HEAD:<path>          # head, not the working file
-        ours   = the target's block in file (strand Items; missing -> warn, skip)
-        merge -> clean: file with that block replaced | conflict
-    plan = changed files + new .fripouille.yml
+        ours   = the unit's files at HEAD      # not the working files
+        merge per the table -> clean: file writes and deletions | conflict
+    plan = file writes + deletions + new .fripouille.yml
 show plan (diff) -> confirm (tty) | --yes | print only
 apply: CommitFiles -> CreateBranch -> AddWorktree (root_subpath only)
 ```
 
-Using `HEAD:<path>` as ours means uncommitted edits are not included; the
-plan says so when the working file differs from head. Replacing a block
-needs the parser to give each item's line range in the file, so the make
-strand's `Items` gains start and end lines; several units in one file are
-replaced from the bottom up so earlier ranges stay valid.
+Using `HEAD` as ours means uncommitted edits are not included; the plan
+says so for each file whose working copy differs from head.
 
 ### Content from the store
 
-Base and theirs are plain file reads from the store, checked against the
-hub's fingerprint. No user repository is read for them, so a moved,
+Base and theirs are plain reads of the version folders in the store,
+checked against the hub's fingerprint. No user repository is read for them, so a moved,
 rewritten or deleted source repository does not matter. That is why the
 lookup-and-repair step of the first draft is gone. A missing or mismatched
-store file skips the unit with a warning. Repairing it is left to a later
-`frip doctor` (issue #14).
+store folder skips the unit with a warning. Repairing it is issue #14.
 
 ## Risks / Trade-offs
 

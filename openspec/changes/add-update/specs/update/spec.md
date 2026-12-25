@@ -20,33 +20,51 @@ Run inside an instance, `frip update` SHALL update that instance only; run anywh
 - **THEN** every instance under the root is considered
 
 ### Requirement: Units updated
-For each instance in scope, `frip update` SHALL update every `managed` unit in each component's `synced` map whose version is older than the latest in the store. `seeded` and `local` units, and required targets not in `synced`, SHALL NOT be changed.
+For each instance in scope, `frip update` SHALL update every `managed` unit in each component's `synced` map whose version is older than the latest in the store. `seeded` and `local` units, and shared includes not in `synced`, SHALL NOT be changed.
 
 #### Scenario: Behind unit
-- **WHEN** component `a/.` is synced to version 3 of `make/go/cli/test` in `managed` mode and the latest is 4
-- **THEN** `a`'s `test` target is updated toward version 4
+- **WHEN** component `a/.` is synced to version 3 of `make/go` in `managed` mode and the latest is 4
+- **THEN** `a`'s `mk/go.mk` and its helper files are updated toward version 4
 
 #### Scenario: Seeded unit
-- **WHEN** component `a/.` has `make/go/cli/help` in `seeded` mode and a newer version exists
-- **THEN** `a`'s `help` target is not changed
+- **WHEN** component `a/.` has `make/common` in `seeded` mode and a newer version exists
+- **THEN** `a`'s `mk/common.mk` and `mk/common/` are not changed
 
-### Requirement: Three-way merge of a target
-Each update SHALL merge the unit's text from the component's synced version (base) to the latest version (theirs) over the target's block in the committed file that holds it (ours), and SHALL replace only that block in the file, leaving every other line of the file as it is. A clean merge SHALL be applied and the unit's `synced` version set to the latest. A merge with conflicts SHALL NOT be applied: the unit SHALL be reported with its conflicting lines' locations and left at its synced version.
+### Requirement: Three-way merge of a unit
+Each update SHALL merge every file of the unit, by its path relative to the component's `mk/` folder, from the synced version (base) to the latest version (theirs) over the component's committed files (ours). A file changed on one side only SHALL take that side. A file changed on both sides SHALL be merged line by line. A clean unit SHALL be applied as a whole and its `synced` version set to the latest.
 
 #### Scenario: Local edit survives
-- **WHEN** `a` added a recipe line to its `test` target since version 3, and version 4 changed the comment above `test`
-- **THEN** `a`'s `test` target has both changes, its other targets are unchanged, and `synced` records version 4
+- **WHEN** `a` changed the `lint` recipe in `mk/go.mk` since version 3, and version 4 changed the comment above `test`
+- **THEN** `a`'s `mk/go.mk` has both changes and `synced` records version 4
+
+### Requirement: Helper files added and removed
+A helper file that the latest version adds or removes SHALL be added to or removed from the component, unless the component changed it. Files of the component that no version of the unit has SHALL NOT be touched.
+
+#### Scenario: Helper file added and removed
+- **WHEN** version 4 adds `go/check-licenses.sh` and removes `go/old.sh`, which `a` has not changed
+- **THEN** `a` gets `mk/go/check-licenses.sh` and loses `mk/go/old.sh`
+
+#### Scenario: Local helper file kept
+- **WHEN** `a` has `mk/go/local-notes.sh`, which no version of `make/go` has
+- **THEN** the update leaves `mk/go/local-notes.sh` as it is
+
+### Requirement: Conflicts leave the unit unchanged
+When any file of a unit conflicts (the same lines changed on both sides, a file the component changed and the latest version removed, or a file both sides added with different content), `frip update` SHALL apply none of that unit's files, SHALL report each conflicting file with its conflicting lines' locations, and SHALL leave the unit at its synced version. Other units SHALL still be updated.
 
 #### Scenario: Conflict
-- **WHEN** `a` and version 4 changed the same recipe line of `test`
-- **THEN** `a`'s Makefile is not changed for `test`, the conflict is reported, and `synced` stays at 3
+- **WHEN** `a` and version 4 changed the same line of `mk/go.mk`, and version 4 also changed `mk/go/check-coverage.sh`
+- **THEN** neither file is changed for `a`, the conflict in `mk/go.mk` is reported, and `synced` stays at 3
 
-### Requirement: Target removed locally
-When the component no longer has a synced unit's target, `frip update` SHALL skip that unit with a warning naming the target, and continue with the others.
+#### Scenario: Removed file changed locally
+- **WHEN** version 4 removes `go/old.sh` and `a` has edited `mk/go/old.sh`
+- **THEN** the unit is reported as conflicting on `mk/go/old.sh` and nothing of it is changed
 
-#### Scenario: Target removed locally
-- **WHEN** `a` is synced to version 3 of `make/go/cli/test` but its Makefiles no longer define `test`
-- **THEN** that unit is skipped for `a` with a warning naming `test`, and other units are updated
+### Requirement: Include removed locally
+When a component no longer has the include file of a synced unit (`mk/<name>.mk`), `frip update` SHALL skip that unit with a warning naming the file, and continue with the others.
+
+#### Scenario: Include removed locally
+- **WHEN** `a/.` is synced to version 3 of `make/go` but `mk/go.mk` was deleted and committed
+- **THEN** that unit is skipped for `a` with a warning naming `mk/go.mk`, and other units are updated
 
 ### Requirement: Changes land on a new branch
 `frip update` SHALL commit each instance's changes, including its updated `.fripouille.yml`, to a new branch named `frip/update-<date>-<n>` created from the instance's head commit, and SHALL NOT change the branch, index or files the user has checked out. When `root_subpath` is set, it SHALL also add a worktree for that branch next to the instance's folder. frip SHALL NOT push or make network requests.
@@ -67,8 +85,8 @@ When the component no longer has a synced unit's target, `frip update` SHALL ski
 `frip update` SHALL merge from the file at the instance's head commit, not the working file, and SHALL leave uncommitted changes in the instance as they are. For each file it updates whose working copy differs from the head commit, the plan SHALL say that the uncommitted changes are not included.
 
 #### Scenario: Edit in progress
-- **WHEN** instance `a` has an uncommitted edit in its `Makefile` and a newer version of `make/go/cli/test` exists
-- **THEN** the new branch's `Makefile` is the merge into the committed file, `a`'s working `Makefile` still has the edit, and the plan names `Makefile` as having uncommitted changes not included
+- **WHEN** instance `a` has an uncommitted edit in `mk/go.mk` and a newer version of `make/go` exists
+- **THEN** the new branch's `mk/go.mk` is the merge from the committed file, `a`'s working `mk/go.mk` still has the edit, and the plan names `mk/go.mk` as having uncommitted changes not included
 
 ### Requirement: Review before writing
 On a terminal, `frip update` SHALL show each instance's planned changes as a diff and ask before creating its branch. Without a terminal, it SHALL only print the plan unless `--yes` is given.
@@ -78,12 +96,12 @@ On a terminal, `frip update` SHALL show each instance's planned changes as a dif
 - **THEN** the plan is printed and no branch or file is created
 
 ### Requirement: Version content from the store
-frip SHALL read the base and latest versions' content from the store, never from the repositories the versions came from. When a version's content is missing from the store, or its fingerprint does not match the hub's entry, frip SHALL skip that unit with a warning naming the unit and version, and continue with the others.
+frip SHALL read the base and latest versions' content from the store, never from the repositories the versions came from. When a version's content is missing from the store, or the fingerprint of its files does not match the hub's entry, frip SHALL skip that unit with a warning naming the unit and version, and continue with the others.
 
 #### Scenario: Source repository gone
-- **WHEN** version 3 of `make/go/cli/test` came from instance `old`, whose folder no longer exists, and instance `a` is synced to version 3
+- **WHEN** version 3 of `make/go` came from instance `old`, whose folder no longer exists, and instance `a` is synced to version 3
 - **THEN** `a` is updated using version 3's content from the store
 
 #### Scenario: Damaged store
-- **WHEN** the store's `units/make/go/cli/test/3` is missing
+- **WHEN** the store's `units/make/go/3/` folder is missing
 - **THEN** that unit is skipped for every instance with a warning naming it and version 3, and other units are updated

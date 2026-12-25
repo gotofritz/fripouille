@@ -17,13 +17,15 @@ spec.
   force). It always prints the scope first.
 - Updates every **`managed`** unit whose synced version is behind the
   latest; `seeded` and `local` units are left alone.
-- **3-way merge of a target**: units are required make targets
-  (`add-unit-versions`), so base = the synced version's text, theirs = the
-  latest's, ours = the target's block in the file at the instance's head.
-  Only that block is replaced; local targets and the rest of the file are
-  never touched. Clean merges apply; conflicts are reported and that unit
-  is left unchanged, never forced. A target the component no longer has is
-  skipped with a warning.
+- **3-way merge of a unit**: a unit is a shared include with its helper
+  files (`add-make-includes`), so each file of the unit is merged from the
+  synced version (base) to the latest (theirs) over the component's
+  committed file (ours). Helper files the latest version adds or removes
+  are added or removed. The repository's own Makefile, its other `.mk`
+  files and helper files no version has are never touched. A unit applies
+  as a whole or not at all: any conflict, including a removed file the
+  repository edited, is reported and the unit is left unchanged, never
+  forced. A component whose include file is gone is skipped with a warning.
 - Changes, including the bumped `synced` versions, are committed to a
   **new branch** `frip/update-<date>-<n>` from head, without touching the
   checked-out branch, index or files. With `root_subpath`, a **worktree**
@@ -31,7 +33,7 @@ spec.
 - **Review first**: on a terminal, a diff per instance and a prompt;
   without a terminal, the plan only, unless `--yes`.
 - Base and latest content come from the **store**
-  (`add-unit-versions`). Source repositories that have moved or been
+  (`add-unit-versions`, as folders since `add-make-includes`). Source repositories that have moved or been
   deleted do not matter, and a damaged store entry skips that unit with a
   warning.
 - Never pushes; no network.
@@ -39,7 +41,9 @@ spec.
 ### Decisions
 
 1. Units not yet in an instance's `synced` are not added by update in this
-   change (copier's "new files" behaviour is issue #16).
+   change (copier's "new files" behaviour is issue #16). This is also how a
+   repository whose include differs will join a unit: `adopt` refuses it
+   today ("update to the latest version first").
 2. Conflicts skip the unit rather than writing conflict markers: the
    branch always holds files that are valid as committed.
 3. `git` does the merging and committing (`git merge-file`, plumbing
@@ -67,4 +71,4 @@ spec.
   the writer are stated there.
 - New update orchestrator and `update` command in `internal/cli`.
 - No new dependencies.
-- Applied after `add-unit-versions`.
+- Applied after `add-unit-versions` and `add-make-includes`, both merged.
