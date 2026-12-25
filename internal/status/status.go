@@ -11,6 +11,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -67,7 +68,7 @@ type Report struct {
 	ByStrand map[string]StrandReport `yaml:"by_strand" json:"by_strand"`
 }
 
-// Instance is one instance's entry. A strand with no files is nil.
+// Instance is one instance's entry. A strand with nothing to report is nil.
 type Instance struct {
 	Path       string                     `yaml:"path" json:"path"`
 	GitHub     string                     `yaml:"github" json:"github"`
@@ -85,16 +86,19 @@ type ComponentInfo struct {
 type InstanceStrand struct {
 	// LastCommit is the newest last_commit of the strand's files.
 	LastCommit string `yaml:"last_commit" json:"last_commit"`
-	// MissingUnits lists, by component, the shared includes the hub has
+	// MissingUnits lists, by component, the units the hub has
 	// versions of and the component should have. It is not part of
 	// Component because a component without strand files has no entry.
-	MissingUnits map[string][]string  `yaml:"missing_units,omitempty" json:"missing_units,omitempty"`
-	Components   map[string]Component `yaml:"components" json:"components"`
+	MissingUnits map[string][]string `yaml:"missing_units,omitempty" json:"missing_units,omitempty"`
+	// NotNeeded lists, by component, the units the instance declares it
+	// does without, and does not have.
+	NotNeeded  map[string][]string  `yaml:"not_needed,omitempty" json:"not_needed,omitempty"`
+	Components map[string]Component `yaml:"components" json:"components"`
 }
 
 // Component is one component's files for a strand, keyed by path relative
 // to the component. Targets and Missing are set for strands made of items,
-// Includes for strands with units.
+// Units for strands with units.
 type Component struct {
 	Files   map[string]File   `yaml:"files" json:"files"`
 	Units   map[string]Unit   `yaml:"units,omitempty" json:"units,omitempty"`
@@ -111,8 +115,8 @@ type File struct {
 	Fingerprint string `yaml:"fingerprint" json:"fingerprint"`
 }
 
-// Include is a shared include: a unit, with its version state. The
-// fingerprint covers its helper files too.
+// Unit is a unit, such as a shared include, with its version state. The
+// fingerprint covers all its files.
 type Unit struct {
 	Key         string  `yaml:"unit" json:"unit"`
 	Fingerprint string  `yaml:"fingerprint" json:"fingerprint"`
@@ -274,7 +278,7 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 	for _, name := range instances(sc, opts.Cwd) {
 		p := sc.Report.ByProject[name]
 		inst, _ := instance.Load(p.Path) // scan already reported its warnings
-		b.synced = inst.Synced
+		b.inst = inst
 		entry := Instance{Path: p.Path, GitHub: p.GitHub, Components: componentInfo(p.Components), Strands: map[string]*InstanceStrand{}}
 		for _, s := range strands {
 			entry.Strands[s.Name()] = b.instanceStrand(name, p, sc.Files[name], sc.HasGit[name], s)
@@ -352,7 +356,7 @@ type builder struct {
 	ctx      context.Context
 	git      *gitx.Runner
 	units    map[string]hub.Unit
-	synced   map[string]map[string]instance.Synced
+	inst     instance.File // the current instance's
 	warnings []string
 	// groups is keyed by strand name, then group key.
 	groups map[string]map[string]*groupAcc
@@ -376,11 +380,15 @@ func (b *builder) instanceStrand(name string, p report.Project, files []string, 
 		byComp[comp] = append(byComp[comp], f)
 		all = append(all, f)
 	}
-	if len(all) == 0 {
-		return nil
+	wide := strand.RepositoryWide(s)
+	if uz, ok := s.(strand.Unitizer); ok && wide {
+		owned = map[string][]string{".": files}
+		if len(uz.Units(files, stack.Languages())) > 0 && byComp["."] == nil {
+			byComp["."] = []string{} // every file is a component's, the unit is not
+		}
 	}
 	dates := map[string]string{}
-	if hasGit {
+	if hasGit && len(all) > 0 {
 		d, err := b.git.LastCommits(b.ctx, p.Path, all)
 		if err != nil {
 			b.warnings = append(b.warnings, fmt.Sprintf("%s: commit dates: %v", name, err))
@@ -401,20 +409,55 @@ func (b *builder) instanceStrand(name string, p report.Project, files []string, 
 		}
 		out.Components[comp] = c
 	}
-	out.MissingUnits = b.missingUnits(s, p.Components, out.Components, owned)
+	out.NotNeeded = b.notNeeded(name, s, out.Components)
+	comps := map[string]report.Component{".": noComponent}
+	if !wide {
+		maps.Copy(comps, p.Components)
+	}
+	if wide || len(all) > 0 {
+		out.MissingUnits = b.missingUnits(s, comps, out, owned)
+	}
+	if len(all) == 0 && len(out.MissingUnits) == 0 && len(out.NotNeeded) == 0 {
+		return nil
+	}
 	return out
 }
 
-// missingUnits lists, by component, the units it should have, that the
-// hub has versions of, and that neither it nor a folder above it holds.
-func (b *builder) missingUnits(s strand.Strand, comps map[string]report.Component, have map[string]Component, owned map[string][]string) map[string][]string {
+// notNeeded lists, by component, the strand's units the instance declares
+// as not needed. One the component has is a warning instead.
+func (b *builder) notNeeded(inst string, s strand.Strand, have map[string]Component) map[string][]string {
+	uz, ok := s.(strand.Unitizer)
+	if !ok {
+		return nil
+	}
+	out := map[string][]string{}
+	for _, comp := range sortedKeys(b.inst.NotNeeded) {
+		for _, name := range uz.UnitNames(stack.Languages()) {
+			key := strand.UnitKey(s, name)
+			if !slices.Contains(b.inst.NotNeeded[comp], key) {
+				continue
+			}
+			if _, ok := have[comp].Units[name]; ok {
+				b.warnings = append(b.warnings, fmt.Sprintf("%s/%s: %s is declared as not needed but is there", inst, comp, key))
+				continue
+			}
+			out[comp] = append(out[comp], name)
+		}
+	}
+	return out
+}
+
+// missingUnits lists, for each of comps, the units it should have, that the
+// hub has versions of, that neither it nor a folder above it holds, and
+// that are not declared as not needed.
+func (b *builder) missingUnits(s strand.Strand, comps map[string]report.Component, is *InstanceStrand, owned map[string][]string) map[string][]string {
 	uz, ok := s.(strand.Unitizer)
 	if !ok {
 		return nil
 	}
 	held := func(comp, name string) bool {
 		for d := comp; ; d = path.Dir(d) {
-			if _, ok := have[d].Units[name]; ok {
+			if _, ok := is.Components[d].Units[name]; ok {
 				return true
 			}
 			if d == "." {
@@ -422,12 +465,10 @@ func (b *builder) missingUnits(s strand.Strand, comps map[string]report.Componen
 			}
 		}
 	}
-	all := map[string]report.Component{".": noComponent}
-	maps.Copy(all, comps)
 	out := map[string][]string{}
-	for comp, info := range all {
+	for comp, info := range comps {
 		for _, name := range uz.Expected(info.Languages, owned[comp]) {
-			if b.units[strand.UnitKey(s, name)].Latest() > 0 && !held(comp, name) {
+			if b.units[strand.UnitKey(s, name)].Latest() > 0 && !held(comp, name) && !slices.Contains(is.NotNeeded[comp], name) {
 				out[comp] = append(out[comp], name)
 			}
 		}
@@ -448,7 +489,7 @@ func (b *builder) unitsOf(dir, comp string, s strand.Strand, uz strand.Unitizer,
 			content[u.Rel(f)] = data
 		}
 		key, fp := strand.UnitKey(s, u.Name), fingerprint.OfFiles(content)
-		sy, has := b.synced[comp][key]
+		sy, has := b.inst.Synced[comp][key]
 		out[u.Name] = Unit{Key: key, Fingerprint: fp, Version: versionState(b.units[key], sy, has, fp)}
 	}
 	return out
@@ -603,7 +644,7 @@ func add(m map[string]map[string]*Variant, key, fp, date, member string) {
 func (b *builder) strandReport(s strand.Strand, byInstance map[string]Instance) StrandReport {
 	out := StrandReport{Without: []string{}, Groups: map[string]Group{}}
 	for name, in := range byInstance {
-		if in.Strands[s.Name()] == nil {
+		if is := in.Strands[s.Name()]; is == nil || len(is.Components) == 0 {
 			out.Without = append(out.Without, name)
 		}
 	}
