@@ -4,8 +4,9 @@
 
 - `README.md` — project overview
 - The Architecture section below
-- `docs/glossary.md` — the project's vocabulary; use these terms, with these
-  meanings, in specs, code and replies
+- `docs/user-guide.md`, the Glossary section — the project's vocabulary; use
+  these terms, with these meanings, in specs, code and replies. The rest of the
+  guide is how to use the app: update it when what a user sees changes
 - `openspec/specs/` — what the app does today; `openspec/changes/` — what is
   proposed and not built yet
 - Not by default: `openspec/changes/archive/` holds every built change, with
@@ -173,7 +174,7 @@ Prioritize:
 
 - [Conventional Commits](https://www.conventionalcommits.org/) — enforced by
   `cz check` on the `commit-msg` pre-commit stage. The type also decides the
-  release (see README)
+  release (see `docs/developer-guide.md`)
 - Small, atomic commits
 - Imperative present tense
 - Subject ≤ 72 chars
@@ -220,8 +221,8 @@ instead of creating a new one.
 
 `mk/common.mk` and `mk/go.mk` are shared includes: other repositories get
 their content through frip, so nothing in them may name this one. What only
-fripouille needs goes in `Makefile`. The rules are in the README, under
-Shared includes.
+fripouille needs goes in `Makefile`. The rules are in `docs/user-guide.md`,
+under Shared includes.
 
 ## GitHub settings
 
