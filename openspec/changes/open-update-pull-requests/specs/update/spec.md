@@ -18,7 +18,7 @@ With `--pr`, `frip update` SHALL fetch each instance's default branch from GitHu
 - **THEN** there is nothing to update for `a`
 
 ### Requirement: Opening the pull requests
-With `--pr`, `frip update` SHALL push each instance's update to GitHub as one commit on a new branch `frip/update-<date>-<n>`, never changing a branch that exists there, and SHALL open a pull request from it into the default branch and print its address. frip SHALL NOT merge a pull request or turn on auto-merge.
+With `--pr`, `frip update` SHALL push each instance's update to GitHub as one commit on a new branch `frip/update-<date>-<n>`, never changing a branch that exists there, and SHALL open a pull request from it into the default branch and print its address.
 
 #### Scenario: One pull request per repository
 - **WHEN** `a` and `b` are behind on `github/settings`, and the user runs `frip update --pr` in the root and agrees
@@ -29,14 +29,44 @@ With `--pr`, `frip update` SHALL push each instance's update to GitHub as one co
 - **THEN** the conflicts are reported and nothing is pushed or opened for `a`
 
 ### Requirement: What the pull request says
-The pull request's title SHALL be the commit's subject. Its description SHALL list the units with their old and new versions, and the units left out because of a conflict. When `github/settings` is among the updated units, it SHALL say that merging applies the settings and that the Terraform plan should be read first.
+The pull request's title SHALL be the commit's subject. Its description SHALL list the units with their old and new versions, and the units left out because of a conflict. When `github/settings` is among the updated units, it SHALL say that merging applies the settings, and that the Terraform plan is to be read first if it shows changes.
 
 #### Scenario: Settings in the update
 - **WHEN** the update of `a` includes `github/settings` 1 to 2
-- **THEN** the description names both versions and says to read the Terraform plan before merging
+- **THEN** the description names both versions and says to read the Terraform plan before merging if it shows changes
+
+### Requirement: Merging when the checks pass
+With `--pr`, frip SHALL set each pull request it opened to be squash-merged once the checks that the default branch requires pass, provided its latest commit is still the one frip pushed. When the default branch requires no checks, or GitHub refuses, frip SHALL leave the pull request open and say why. frip SHALL NOT wait for those checks, and SHALL NOT get around a rule of the repository.
+
+#### Scenario: Required checks
+- **WHEN** `a`'s update is of `make/go` and `a`'s `main` requires the check `CI passed`
+- **THEN** the pull request merges by itself after `CI passed` succeeds, and stays open if it fails
+
+#### Scenario: No required checks
+- **WHEN** `b`'s `main` requires no checks
+- **THEN** `b`'s pull request stays open, and frip says that it is for the user to merge
+
+### Requirement: Merging a settings update
+When a pull request changes files of `github/settings`, frip SHALL first wait for its Terraform plan, for at most five minutes in all, and SHALL set it to merge only when the plan succeeded and says that there are no changes. In every other case, including a plan frip cannot read, frip SHALL leave the pull request open, say why, and print the address of the plan when there is one.
+
+#### Scenario: Plan without changes
+- **WHEN** the plan of `a`'s pull request says `No changes`
+- **THEN** the pull request is set to merge when `a`'s required checks pass
+
+#### Scenario: Plan with changes
+- **WHEN** the plan of `b`'s pull request would change a ruleset
+- **THEN** the pull request stays open, and frip prints the address of the plan
+
+#### Scenario: Plan not finished
+- **WHEN** five minutes pass and `c`'s plan is still waiting to run
+- **THEN** `c`'s pull request stays open and frip says that its plan has not finished
+
+#### Scenario: Only the version number changes
+- **WHEN** `d` already has the content of version 2, so the update only records the version in `.fripouille.yml`
+- **THEN** no plan is waited for, and the pull request is treated as one without settings
 
 ### Requirement: One question for all pull requests
-With `--pr` on a terminal, `frip update` SHALL show every instance's planned changes and then ask once, naming the repositories it will push to. `--yes` SHALL skip the question. When the answer is no, nothing SHALL be pushed or opened.
+With `--pr` on a terminal, `frip update` SHALL show every instance's planned changes and then ask once, naming the repositories it will push to and saying that pull requests merge by themselves when their checks pass. `--yes` SHALL skip the question. When the answer is no, nothing SHALL be pushed, opened or merged.
 
 #### Scenario: Agreeing once
 - **WHEN** 13 instances have updates and the user answers yes
