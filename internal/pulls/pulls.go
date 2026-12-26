@@ -17,6 +17,7 @@ import (
 const (
 	UpdatePrefix = "frip/update-"
 	SetupPrefix  = "frip/setup-"
+	AdoptPrefix  = "frip/adopt-"
 )
 
 // Merge looks at the Terraform plans every planPoll, for planPatience in all.
@@ -112,7 +113,7 @@ func Find(ctx context.Context, opts Options, dir string) (Start, error) {
 	}
 	// The origin may still have the name from before a rename.
 	s := Start{Repo: repo.FullName, Base: repo.DefaultBranch}
-	open, err := opts.GitHub.OpenPulls(ctx, s.Repo, UpdatePrefix, SetupPrefix)
+	open, err := opts.GitHub.OpenPulls(ctx, s.Repo, UpdatePrefix, SetupPrefix, AdoptPrefix)
 	if err != nil {
 		return s, err
 	}

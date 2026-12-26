@@ -65,10 +65,10 @@ Three things to know before you start:
 - **frip does not touch your work in progress.** What it adds or updates goes to
   a new branch for you to review. Your checked-out branch, index and files stay as
   they are.
-- **frip changes nothing on GitHub unless you ask.** Only two commands do, and both
-  ask first. With `--pr`, [`frip update`](#pull-requests) and
-  [`frip setup`](#setup-pull-requests) push a new branch and open a pull request in
-  each repository, and `frip setup github` also sets up what the
+- **frip changes nothing on GitHub unless you ask.** Only three commands do, and all
+  ask first. With `--pr`, [`frip update`](#pull-requests),
+  [`frip setup`](#setup-pull-requests) and [`frip adopt`](#adopt-pull-requests) push a
+  new branch and open a pull request in each repository, and `frip setup github` also sets up what the
   [GitHub settings](#github-settings) need. `frip status` only reads whether those
   work.
 - **frip never runs anything from your repositories.** It reads files and calls
@@ -361,6 +361,9 @@ Say you improve the `lint` target in `api`, and want it in every Go repository.
    If frip says to update first, `api` did not have the latest version. Run
    `frip update` there, merge the branch, and adopt again.
 
+   On GitHub, merge your change first, then run `frip adopt make go --pr`. It
+   [opens the pull request](#adopt-pull-requests) that records the version.
+
 3. **See who is behind:**
 
    ```bash
@@ -597,7 +600,7 @@ until the store exists, and tell you to run `frip init`.
 | [`frip discover`](#frip-discover) | find repositories and register new ones | the hub, and new `.fripouille.yml` files you agree to |
 | [`frip status`](#frip-status) | show how the repositories compare | nothing |
 | [`frip setup`](#frip-setup) | give a repository the units it is missing | a new branch in the repository; for GitHub settings, also a workspace in HCP Terraform, and Actions variables and secrets; with `--pr`, a branch and a pull request on GitHub instead |
-| [`frip adopt`](#frip-adopt) | make a repository's unit the next version | the store, the repository's `.fripouille.yml` |
+| [`frip adopt`](#frip-adopt) | make a repository's units the next version | the store, the repository's `.fripouille.yml`; with `--pr`, a branch and a pull request on GitHub instead of that file |
 | [`frip update`](#frip-update) | bring repositories to the latest versions | a new branch in each repository; with `--pr`, a branch and a pull request on GitHub instead |
 | [`frip doctor`](#frip-doctor) | show where frip's files are | nothing |
 | [`frip version`](#frip-version) | print the version | nothing |
@@ -886,6 +889,8 @@ cd ~/work/api && frip adopt make go            # mk/go.mk of the component you a
 frip adopt make typescript --component ui      # another component
 frip adopt github settings                     # the whole repository's settings
 frip adopt github pr-title                     # a shared workflow
+frip adopt make/go github/audit-go             # several at once
+frip adopt make go --pr                        # open a pull request that records it
 ```
 
 The unit's files, such as the include and its helper files, as committed (commit
@@ -898,6 +903,38 @@ adopted: move it into an include.
 
 `frip adopt github <name>` works from any folder of the repository, and takes
 no `--component`.
+
+To adopt several units, write each as `<strand>/<name>`, as in `.fripouille.yml`. When
+one is refused, none is adopted.
+
+#### Adopt pull requests
+
+`frip adopt --pr` saves the version in the store and opens a pull request that records
+it in `.fripouille.yml`, so there is nothing for you to commit:
+
+```text
+$ cd ~/work/api && frip adopt make go --pr
+api/.: make/go: version 2
+...
+Adopt make/go and open a pull request in me/api? It merges by itself when its checks pass. [y/N] y
+opened https://github.com/me/api/pull/12
+    ✅ merges when its checks pass
+once it is merged, run git pull here: until then this folder has the old .fripouille.yml
+```
+
+- **It adopts what is on GitHub's default branch**, so merge your change there first.
+  Your branches and files stay as they are.
+- **It stops when your copy of the unit is not the same**, and names the files. Either
+  you have an edit that is not merged, or your folder is behind and needs a
+  `git pull`.
+- **It asks once**, after showing what is new. `--yes` skips the question.
+- **One pull request at a time.** While one from frip is open in the repository, it
+  changes nothing and prints the address. Adopt several units together instead of
+  one after the other.
+- **It merges by itself** under the same rules as [an update](#pull-requests). It
+  never waits for a Terraform plan, because it changes no settings.
+- **If GitHub fails halfway**, the version is in the store already. Run the same
+  command again: it adds no version, and opens the pull request.
 
 ### `frip update`
 
@@ -944,8 +981,8 @@ signed in with `gh auth login`.
   is. Your branches and files stay as they are, and there is no local branch to
   clean up.
 - **It asks once**, after showing every diff. `--yes` skips the question.
-- **One pull request at a time.** A repository where one from `frip update` or
-  `frip setup` is still open is skipped, and frip prints its address.
+- **One pull request at a time.** A repository where one from `frip update`,
+  `frip setup` or `frip adopt` is still open is skipped, and frip prints its address.
 
 A pull request stays open for you, with the reason, when:
 
@@ -1191,11 +1228,10 @@ component `.` like the settings:
 `pr-title` is for every repository. The others are only for one with a component in
 the language, in any folder: `audit-javascript` for JavaScript and TypeScript.
 
-To share one, adopt it in the repository where it is right, and get `.fripouille.yml`
-with the new version onto its `main`:
+To share one, merge it in the repository where it is right, and adopt it there:
 
 ```bash
-cd ~/work/api && frip adopt github pr-title
+cd ~/work/api && frip adopt github pr-title --pr
 ```
 
 Then open the pull requests, in the root:
