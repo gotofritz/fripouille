@@ -25,10 +25,19 @@ type fakeGitHub struct {
 	secrets   map[string]string
 	fail      string
 	log       *[]string
+
+	// For pull requests, by "owner/name".
+	signedOut        error
+	open             map[string]string
+	pulls            map[string]ghx.PullRequest
+	private, noToken string // repositories that are
 }
 
-func (g *fakeGitHub) Repository(context.Context, string) (ghx.Repository, error) {
-	return g.repo, g.err
+func (g *fakeGitHub) Repository(_ context.Context, repo string) (ghx.Repository, error) {
+	r := g.repo
+	r.FullName = repo
+	r.Public = r.Public && repo != g.private
+	return r, g.err
 }
 
 func (g *fakeGitHub) BranchRulesets(context.Context, string) ([]ghx.Ruleset, error) {
@@ -43,10 +52,12 @@ func (g *fakeGitHub) Variables(context.Context, string) ([]string, error) { retu
 
 func (g *fakeGitHub) LastPushRun(context.Context, string, string) (*ghx.Run, error) { return nil, nil }
 
-func (g *fakeGitHub) Secrets(context.Context, string) ([]string, error) {
+func (g *fakeGitHub) Secrets(_ context.Context, repo string) ([]string, error) {
 	var out []string
 	for n := range g.secrets {
-		out = append(out, n)
+		if repo != g.noToken || n != "TF_GITHUB_TOKEN" {
+			out = append(out, n)
+		}
 	}
 	return out, nil
 }
@@ -360,7 +371,7 @@ func TestGitHub_interrupted(t *testing.T) {
 	w := newWorld(t)
 	dir := w.repo(t, "api", nil)
 	w.gh.fail = "TF_API_TOKEN"
-	err := setup.Apply(context.Background(), plan(t, w.options(t, dir)), func(string) {})
+	_, err := setup.Apply(context.Background(), plan(t, w.options(t, dir)), func(string) {})
 	if err == nil || strings.Contains(err.Error(), hcpToken) {
 		t.Fatalf("error = %v", err)
 	}
@@ -373,7 +384,7 @@ func TestGitHub_interrupted(t *testing.T) {
 	}
 
 	w.gh.fail = "TF_GITHUB_TOKEN"
-	if err := setup.Apply(context.Background(), plan(t, w.options(t, dir)), func(string) {}); err == nil {
+	if _, err := setup.Apply(context.Background(), plan(t, w.options(t, dir)), func(string) {}); err == nil {
 		t.Fatal("no error")
 	}
 	w.gh.fail = ""

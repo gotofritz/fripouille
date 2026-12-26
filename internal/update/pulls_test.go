@@ -3,31 +3,28 @@ package update_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/gotofritz/fripouille/internal/ghx"
 	"github.com/gotofritz/fripouille/internal/instance"
+	"github.com/gotofritz/fripouille/internal/pulls"
 	"github.com/gotofritz/fripouille/internal/update"
 )
 
 // github is a GitHub whose repositories are bare ones in a folder. The rest
 // it answers from its fields, by "owner/name".
 type github struct {
-	root      string
-	signedOut error
-	open      map[string][]string
-	checks    map[string][]string
-	// plans are the answers to each question about a plan; the last stays.
-	plans      map[string][]ghx.Plan
-	planErrors map[string]int // failures before the first answer
+	root       string
+	signedOut  error
+	open       map[string][]string
 	refusePull map[string]bool
-	refuseAuto map[string]bool
 	pulls      map[string]ghx.PullRequest
-	merged     map[string]string // the commit, by the pull request's address
 }
 
 func (g *github) SignedIn(context.Context) error { return g.signedOut }
@@ -36,36 +33,17 @@ func (g *github) Repository(_ context.Context, repo string) (ghx.Repository, err
 	return ghx.Repository{FullName: repo, DefaultBranch: "main"}, nil
 }
 
-func (g *github) OpenPulls(_ context.Context, repo, prefix string) ([]string, error) {
-	if prefix != "frip/update-" {
-		return nil, errors.New("wrong prefix " + prefix)
+func (g *github) OpenPulls(_ context.Context, repo string, prefixes ...string) ([]string, error) {
+	if !reflect.DeepEqual(prefixes, []string{"frip/update-", "frip/setup-"}) {
+		return nil, fmt.Errorf("wrong prefixes %v", prefixes)
 	}
 	return g.open[repo], nil
 }
 
-func (g *github) RequiredChecks(_ context.Context, repo, branch string) ([]string, error) {
-	if branch != "main" {
-		return nil, errors.New("wrong branch " + branch)
-	}
-	return g.checks[repo], nil
-}
+func (g *github) RequiredChecks(context.Context, string, string) ([]string, error) { return nil, nil }
 
-func (g *github) Plan(_ context.Context, repo, file, commit string) (ghx.Plan, error) {
-	if file != "terraform.yml" || len(commit) < 40 {
-		return ghx.Plan{}, errors.New("wrong question")
-	}
-	if g.planErrors[repo] > 0 {
-		g.planErrors[repo]--
-		return ghx.Plan{}, errors.New("GitHub cannot be reached")
-	}
-	left := g.plans[repo]
-	if len(left) == 0 {
-		return ghx.Plan{}, errors.New("GitHub cannot be reached")
-	}
-	if len(left) > 1 {
-		g.plans[repo] = left[1:]
-	}
-	return left[0], nil
+func (g *github) Plan(context.Context, string, string, string) (ghx.Plan, error) {
+	return ghx.Plan{}, nil
 }
 
 func (g *github) OpenPullRequest(_ context.Context, repo string, pr ghx.PullRequest) (string, error) {
@@ -76,20 +54,13 @@ func (g *github) OpenPullRequest(_ context.Context, repo string, pr ghx.PullRequ
 	return pullURL(repo), nil
 }
 
-func (g *github) MergeWhenReady(_ context.Context, url, commit string) error {
-	if g.refuseAuto[url] {
-		return errors.New("GitHub refused: Auto merge is not allowed for this repository")
-	}
-	g.merged[url] = commit
-	return nil
-}
+func (g *github) MergeWhenReady(context.Context, string, string) error { return nil }
 
 func pullURL(repo string) string { return "https://github.com/" + repo + "/pull/1" }
 
 func newGitHub(t *testing.T) *github {
 	t.Helper()
-	g := &github{root: t.TempDir(), open: map[string][]string{}, checks: map[string][]string{}, plans: map[string][]ghx.Plan{},
-		planErrors: map[string]int{}, refusePull: map[string]bool{}, refuseAuto: map[string]bool{}, pulls: map[string]ghx.PullRequest{}, merged: map[string]string{}}
+	g := &github{root: t.TempDir(), open: map[string][]string{}, refusePull: map[string]bool{}, pulls: map[string]ghx.PullRequest{}}
 	// git reaches git@github.com:<repo>.git through this instead of ssh: the
 	// last argument is the command to run there.
 	ssh := filepath.Join(t.TempDir(), "ssh")
@@ -125,20 +96,19 @@ func (g *github) branches(t *testing.T, name string) string {
 func (e *env) prOpts(g *github) update.Options {
 	o := e.opts(e.root)
 	now := o.Now()
-	o.Pulls, o.GitHub = true, g
 	o.Now = func() time.Time { return now }
-	o.Sleep = func(_ context.Context, d time.Duration) error { now = now.Add(d); return nil }
+	o.Pulls = &pulls.Options{Git: o.Git, GitHub: g, Now: o.Now, Sleep: func(_ context.Context, d time.Duration) error { now = now.Add(d); return nil }}
 	return o
 }
 
 // open plans and opens the pull requests of every instance.
-func open(t *testing.T, o update.Options) (update.Plan, []update.Pull, map[string]error) {
+func open(t *testing.T, o update.Options) (update.Plan, []pulls.Pull, map[string]error) {
 	t.Helper()
 	p, err := update.Make(context.Background(), o)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var pulls []update.Pull
+	var opened []pulls.Pull
 	failed := map[string]error{}
 	for _, ip := range p.Instances {
 		if len(ip.Files) == 0 {
@@ -149,22 +119,9 @@ func open(t *testing.T, o update.Options) (update.Plan, []update.Pull, map[strin
 			failed[ip.Name] = err
 			continue
 		}
-		pulls = append(pulls, pull)
+		opened = append(opened, pull)
 	}
-	return p, pulls, failed
-}
-
-func merge(t *testing.T, o update.Options, pulls []update.Pull) map[string]update.Outcome {
-	t.Helper()
-	got := map[string]update.Outcome{}
-	err := update.Merge(context.Background(), o, pulls, func(out update.Outcome) error {
-		got[out.Pull.Name] = out
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return got
+	return p, opened, failed
 }
 
 // behind is an instance at version 3 of make/go, while the store has 4.
@@ -201,9 +158,9 @@ func TestPulls_localMainBehindWithWorkInProgress(t *testing.T) {
 	write(t, filepath.Join(dir, "mk/go.mk"), "half an edit\n")
 	before := state(t, dir)
 
-	p, pulls, failed := open(t, e.prOpts(g))
-	if len(failed) != 0 || len(pulls) != 1 {
-		t.Fatalf("pulls = %+v, failed %v", pulls, failed)
+	p, opened, failed := open(t, e.prOpts(g))
+	if len(failed) != 0 || len(opened) != 1 {
+		t.Fatalf("pulls = %+v, failed %v", opened, failed)
 	}
 	if u := only(t, p).Uncommitted; len(u) != 0 {
 		t.Errorf("uncommitted = %v: they do not matter here", u)
@@ -228,8 +185,8 @@ func TestPulls_localMainBehindWithWorkInProgress(t *testing.T) {
 	if pr.Head != branch || pr.Base != "main" || pr.Title != "chore: frip update make/go to v4" || !strings.Contains(pr.Body, "`make/go` 3 to 4") || strings.Contains(pr.Body, "Terraform") {
 		t.Errorf("pull request = %+v", pr)
 	}
-	if pulls[0].URL != pullURL("me/a") {
-		t.Errorf("address = %q", pulls[0].URL)
+	if opened[0].URL != pullURL("me/a") {
+		t.Errorf("address = %q", opened[0].URL)
 	}
 }
 
@@ -261,9 +218,9 @@ func TestPulls_oneAlreadyOpen(t *testing.T) {
 	e, g := goEnv(t), newGitHub(t)
 	g.publish(t, behind(t, e, "a"), "a")
 	g.open["me/a"] = []string{pullURL("me/a")}
-	p, pulls, _ := open(t, e.prOpts(g))
-	if ip := only(t, p); ip.OpenPull != pullURL("me/a") || len(ip.Files) != 0 || len(pulls) != 0 {
-		t.Errorf("plan = %+v, pulls %+v", ip, pulls)
+	p, opened, _ := open(t, e.prOpts(g))
+	if ip := only(t, p); ip.OpenPull != pullURL("me/a") || len(ip.Files) != 0 || len(opened) != 0 {
+		t.Errorf("plan = %+v, pulls %+v", ip, opened)
 	}
 }
 
@@ -271,9 +228,9 @@ func TestPulls_onlyConflicts(t *testing.T) {
 	e, g := goEnv(t), newGitHub(t)
 	dir := e.instance(t, "a", map[string]string{"mk/go.mk": strings.Replace(v3MK, "the tests", "my tests", 1)}, "{ version: 3, path: mk/go.mk }")
 	g.publish(t, dir, "a")
-	p, pulls, _ := open(t, e.prOpts(g))
-	if ip := only(t, p); len(ip.Units) != 1 || len(ip.Units[0].Conflicts) != 1 || len(pulls) != 0 || g.branches(t, "a") != "" {
-		t.Errorf("plan = %+v, pulls %+v", ip, pulls)
+	p, opened, _ := open(t, e.prOpts(g))
+	if ip := only(t, p); len(ip.Units) != 1 || len(ip.Units[0].Conflicts) != 1 || len(opened) != 0 || g.branches(t, "a") != "" {
+		t.Errorf("plan = %+v, pulls %+v", ip, opened)
 	}
 }
 
@@ -291,9 +248,9 @@ func TestPulls_failures(t *testing.T) {
 	f := behind(t, e, "f")
 	git(t, f, "remote", "add", "origin", "git@github.com:me/f.git") // not there
 
-	p, pulls, failed := open(t, e.prOpts(g))
-	if len(pulls) != 1 || pulls[0].Name != "b" {
-		t.Errorf("pulls = %+v, want b's", pulls)
+	p, opened, failed := open(t, e.prOpts(g))
+	if len(opened) != 1 || opened[0].Name != "b" {
+		t.Errorf("pulls = %+v, want b's", opened)
 	}
 	if failed["a"] == nil || !strings.Contains(failed["a"].Error(), "push") {
 		t.Errorf("a: %v", failed["a"])
@@ -334,88 +291,19 @@ func settingsInstance(t *testing.T, e *env, g *github, name string, current bool
 	g.publish(t, e.instance(t, name, files, ""), name)
 }
 
-func TestMerge(t *testing.T) {
+func TestPulls_settings(t *testing.T) {
 	e, g := settingsEnv(t), newGitHub(t)
-	e.version(t, 3, map[string]string{"go.mk": v3MK})
-	e.version(t, 4, map[string]string{"go.mk": v4MK})
-	const run = "https://github.com/me/x/actions/runs/1"
-	waiting := ghx.Plan{State: ghx.PlanWaiting}
-	for _, name := range []string{"make", "nochecks", "refused"} {
-		g.publish(t, behind(t, e, name), name)
-	}
-	for name, plans := range map[string][]ghx.Plan{
-		"empty":         {waiting, waiting, {State: ghx.PlanEmpty, URL: run}},
-		"empty-nocheck": {{State: ghx.PlanEmpty, URL: run}},
-		"changes":       {waiting, {State: ghx.PlanChanges, URL: run}},
-		"failed":        {{State: ghx.PlanFailed, URL: run}},
-		"late":          {{State: ghx.PlanWaiting, URL: run}},
-		"unreadable":    nil,
-		"flaky":         {{State: ghx.PlanEmpty, URL: run}},
-	} {
-		settingsInstance(t, e, g, name, false)
-		g.plans["me/"+name] = plans
-	}
+	settingsInstance(t, e, g, "content", false)
 	settingsInstance(t, e, g, "number", true)
-	for name := range e.hub.Instances {
-		if !strings.Contains(name, "nocheck") {
-			g.checks["me/"+name] = []string{"qa"}
-		}
+	_, opened, failed := open(t, e.prOpts(g))
+	if len(failed) != 0 || len(opened) != 2 {
+		t.Fatal(opened, failed)
 	}
-	g.refuseAuto[pullURL("me/refused")] = true
-	g.planErrors["me/flaky"] = 2
-
-	o := e.prOpts(g)
-	start := o.Now()
-	_, pulls, failed := open(t, o)
-	if len(failed) != 0 {
-		t.Fatal(failed)
-	}
-	if body := g.pulls["me/empty"].Body; !strings.Contains(body, "`github/settings` 1 to 2") || !strings.Contains(body, "Terraform plan") {
+	if body := g.pulls["me/content"].Body; !strings.Contains(body, "`github/settings` 1 to 2") || !strings.Contains(body, "Terraform plan") {
 		t.Errorf("description of a settings update = %q", body)
 	}
-	got := merge(t, o, pulls)
-	if waited := o.Now().Sub(start); waited < 4*time.Minute || waited > 5*time.Minute {
-		t.Errorf("waited %s in all, want at most five minutes", waited)
-	}
-	for name, want := range map[string]struct {
-		merges      bool
-		reason, url string
-	}{
-		"make":          {true, "", ""},
-		"nochecks":      {false, "requires no checks", ""},
-		"refused":       {false, "Auto merge is not allowed", ""},
-		"empty":         {true, "", run},
-		"empty-nocheck": {false, "requires no checks", run},
-		"changes":       {false, "plan shows changes", run},
-		"failed":        {false, "plan failed", run},
-		"late":          {false, "plan has not finished", run},
-		"flaky":         {true, "", run},
-		"unreadable":    {false, "cannot be reached", ""},
-		"number":        {true, "", ""},
-	} {
-		out, ok := got[name]
-		if !ok || out.Merges != want.merges || !strings.Contains(out.Reason, want.reason) || out.PlanURL != want.url || (out.Merges && out.Reason != "") {
-			t.Errorf("%s = %+v (%v), want %+v", name, out, ok, want)
-		}
-		commit, set := g.merged[pullURL("me/"+name)]
-		if set != want.merges || (set && !strings.HasPrefix(git(t, filepath.Join(g.root, "me", name+".git"), "rev-parse", g.pulls["me/"+name].Head), commit)) {
-			t.Errorf("%s: set to merge at %q", name, commit)
-		}
-	}
-	if len(got) != 11 {
-		t.Errorf("%d outcomes, want 11", len(got))
-	}
-}
-
-func TestMerge_stops(t *testing.T) {
-	e, g := settingsEnv(t), newGitHub(t)
-	settingsInstance(t, e, g, "a", false)
-	g.plans["me/a"] = []ghx.Plan{{State: ghx.PlanWaiting}}
-	o := e.prOpts(g)
-	_, pulls, _ := open(t, o)
-	o.Sleep = func(context.Context, time.Duration) error { return context.Canceled }
-	if err := update.Merge(context.Background(), o, pulls, func(update.Outcome) error { return nil }); !errors.Is(err, context.Canceled) {
-		t.Errorf("error = %v", err)
+	if opened[0].Workflow != "terraform.yml" || opened[1].Workflow != "" {
+		t.Errorf("workflows = %q and %q, want one only where the settings change", opened[0].Workflow, opened[1].Workflow)
 	}
 }
 

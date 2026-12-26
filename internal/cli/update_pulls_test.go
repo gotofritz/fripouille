@@ -32,7 +32,9 @@ func (g *fakePulls) Repository(_ context.Context, repo string) (ghx.Repository, 
 	return ghx.Repository{FullName: repo, DefaultBranch: "main"}, nil
 }
 
-func (g *fakePulls) OpenPulls(context.Context, string, string) ([]string, error) { return g.open, nil }
+func (g *fakePulls) OpenPulls(context.Context, string, ...string) ([]string, error) {
+	return g.open, nil
+}
 
 func (g *fakePulls) RequiredChecks(_ context.Context, repo, _ string) ([]string, error) {
 	if g.unchecked[repo] {
@@ -121,7 +123,7 @@ func TestUpdatePR_nothingPushed(t *testing.T) {
 	}{
 		"declined":   {g: &fakePulls{}, c: &confirmAnswers{}, want: []string{"make/go 1 -> 2"}},
 		"piped":      {g: &fakePulls{}, want: []string{"make/go 1 -> 2", "plan only"}},
-		"open":       {g: &fakePulls{open: []string{"https://github.com/me/a/pull/3"}}, args: []string{"--yes"}, want: []string{"a: skipped, its last update is still open: https://github.com/me/a/pull/3"}},
+		"open":       {g: &fakePulls{open: []string{"https://github.com/me/a/pull/3"}}, args: []string{"--yes"}, want: []string{"a: skipped, a pull request from frip is still open: https://github.com/me/a/pull/3"}},
 		"signed out": {g: &fakePulls{signedOut: errors.New("run gh auth login")}, args: []string{"--yes"}, err: "gh auth login"},
 	} {
 		t.Run(name, func(t *testing.T) {

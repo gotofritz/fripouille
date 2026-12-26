@@ -14,6 +14,7 @@ import (
 	"github.com/gotofritz/fripouille/internal/gitx"
 	"github.com/gotofritz/fripouille/internal/hub"
 	"github.com/gotofritz/fripouille/internal/instance"
+	"github.com/gotofritz/fripouille/internal/pulls"
 	"github.com/gotofritz/fripouille/internal/scan"
 	"github.com/gotofritz/fripouille/internal/stack"
 	"github.com/gotofritz/fripouille/internal/strand"
@@ -28,6 +29,8 @@ type filesPlanner struct {
 	in   scan.Located
 	inst instance.File
 	comp string
+	// from is where the pull request starts from; nil for a local branch.
+	from *pulls.Start
 
 	files map[string][]byte // what the branch changes; nil deletes
 	first []string          // starters among them
@@ -47,20 +50,21 @@ func (f *filesPlanner) plan(ctx context.Context, p *Plan, settings *strand.Setti
 		branch += "-" + strings.ReplaceAll(f.comp, "/", "-")
 	}
 	branchExists := false
-	if _, err := f.opts.Git.Run(ctx, f.in.Dir, "rev-parse", "--verify", "-q", "refs/heads/"+branch); err == nil {
-		branchExists = true
+	if f.from == nil { // the name of a pull request's branch has a number
+		_, err := f.opts.Git.Run(ctx, f.in.Dir, "rev-parse", "--verify", "-q", "refs/heads/"+branch)
+		branchExists = err == nil
 	}
 
 	f.files = map[string][]byte{}
-	committed, err := f.opts.Git.CommittedFiles(ctx, f.in.Dir, ".")
+	committed, err := f.opts.Git.FilesAt(ctx, f.in.Dir, f.rev(), ".")
 	if err != nil {
 		return err
 	}
 	units := map[string]string{} // the component's, main file's text by name
 	for _, u := range f.uz.Units(owned, stack.Languages()) {
-		units[u.Name] = f.read(path.Join(f.comp, u.Main))
+		units[u.Name] = f.read(ctx, path.Join(f.comp, u.Main))
 	}
-	yml, err := f.opts.Git.Committed(ctx, f.in.Dir, instance.FileName)
+	yml, err := f.opts.Git.FileAt(ctx, f.in.Dir, f.rev(), instance.FileName)
 	if err != nil {
 		return err
 	}
@@ -83,9 +87,9 @@ func (f *filesPlanner) plan(ctx context.Context, p *Plan, settings *strand.Setti
 	}
 	var leave []Manual
 	if settings != nil {
-		leave = f.settingsStarter(*settings, committed, len(names) > 0)
+		leave = f.settingsStarter(ctx, *settings, committed, len(names) > 0)
 	} else {
-		leave = f.makefileStarter(owned, units)
+		leave = f.makefileStarter(ctx, owned, units)
 	}
 	switch {
 	case branchExists && len(f.files) > 0:
@@ -96,7 +100,7 @@ func (f *filesPlanner) plan(ctx context.Context, p *Plan, settings *strand.Setti
 		return nil
 	}
 	p.Leave = append(p.Leave, leave...)
-	step, err := f.step(ctx, branch, adds)
+	step, err := f.step(ctx, branch, adds, leave)
 	p.Steps = append(p.Steps, step)
 	return err
 }
@@ -158,7 +162,7 @@ func (f *filesPlanner) add(name string, version map[string][]byte, committed []s
 
 // makefileStarter adds a Makefile when there is none, else returns the lines
 // the user's own lacks.
-func (f *filesPlanner) makefileStarter(owned []string, units map[string]string) []Manual {
+func (f *filesPlanner) makefileStarter(ctx context.Context, owned []string, units map[string]string) []Manual {
 	if len(units) == 0 {
 		return nil
 	}
@@ -168,7 +172,7 @@ func (f *filesPlanner) makefileStarter(owned []string, units map[string]string) 
 		return nil
 	}
 	file := path.Join(f.comp, name)
-	lines := strand.MissingIncludes(f.read(file), sortedKeys(units))
+	lines := strand.MissingIncludes(f.read(ctx, file), sortedKeys(units))
 	if len(lines) == 0 {
 		return nil
 	}
@@ -180,7 +184,7 @@ func (f *filesPlanner) makefileStarter(owned []string, units map[string]string) 
 
 // settingsStarter adds the repository's own Terraform files when nothing
 // has its settings yet, else returns them for the user to merge.
-func (f *filesPlanner) settingsStarter(s strand.Settings, committed []string, adding bool) []Manual {
+func (f *filesPlanner) settingsStarter(ctx context.Context, s strand.Settings, committed []string, adding bool) []Manual {
 	var there []string
 	own := false // the unit's module is in use, or about to be
 	for _, p := range f.in.Files {
@@ -189,7 +193,7 @@ func (f *filesPlanner) settingsStarter(s strand.Settings, committed []string, ad
 		case p == strand.SettingsMain || p == strand.SettingsImports:
 			own = true
 			there = append(there, p)
-		case !unit && !f.inUnit(p) && strings.HasSuffix(p, ".tf") && strand.ManagesRepository(f.read(p)):
+		case !unit && !f.inUnit(p) && strings.HasSuffix(p, ".tf") && strand.ManagesRepository(f.read(ctx, p)):
 			there = append(there, p)
 		}
 	}
@@ -228,8 +232,24 @@ func (f *filesPlanner) start(p, content string) {
 	f.first = append(f.first, p)
 }
 
-// read is a file as it is in the working folder, "" when it cannot be read.
-func (f *filesPlanner) read(p string) string {
+// rev is the commit the branch starts from.
+func (f *filesPlanner) rev() string {
+	if f.from != nil {
+		return f.from.Head
+	}
+	return "HEAD"
+}
+
+// read is a file as it is in the working folder, or for a pull request in the
+// commit it starts from, "" when it cannot be read.
+func (f *filesPlanner) read(ctx context.Context, p string) string {
+	if f.from != nil {
+		data, err := f.opts.Git.FileAt(ctx, f.in.Dir, f.rev(), p)
+		if err != nil {
+			return ""
+		}
+		return string(data)
+	}
 	data, err := os.ReadFile(filepath.Join(f.in.Dir, filepath.FromSlash(p)))
 	if err != nil {
 		return ""
@@ -237,14 +257,15 @@ func (f *filesPlanner) read(p string) string {
 	return string(data)
 }
 
-// step is the commit of f.files on branch. adds are the units among them.
-func (f *filesPlanner) step(ctx context.Context, branch string, adds []string) (Step, error) {
+// step is the commit of f.files on branch. adds are the units among them, and
+// leave is what the user has to add to it.
+func (f *filesPlanner) step(ctx context.Context, branch string, adds []string, leave []Manual) (Step, error) {
 	var replaced, removed, untracked []string
 	for _, p := range sortedKeys(f.files) {
-		old, err := f.opts.Git.Committed(ctx, f.in.Dir, p)
+		old, err := f.opts.Git.FileAt(ctx, f.in.Dir, f.rev(), p)
 		switch {
 		case err != nil:
-			if slices.Contains(f.in.Files, p) {
+			if f.from == nil && slices.Contains(f.in.Files, p) {
 				untracked = append(untracked, p)
 			}
 		case p == instance.FileName:
@@ -261,7 +282,11 @@ func (f *filesPlanner) step(ctx context.Context, branch string, adds []string) (
 	if f.comp != "." {
 		what += " to " + f.comp
 	}
+	msg := fmt.Sprintf("chore: frip setup %s: add %s", f.opts.Strand.Name(), what)
 	s := Step{Text: fmt.Sprintf("add %s on the new branch %s", what, branch)}
+	if f.from != nil {
+		s.Text = fmt.Sprintf("add %s in a pull request", what)
+	}
 	if len(adds) > 0 && len(f.first) > 0 {
 		s.Details = append(s.Details, "with a first "+and(f.first))
 	}
@@ -273,6 +298,17 @@ func (f *filesPlanner) step(ctx context.Context, branch string, adds []string) (
 	}
 	for _, p := range untracked {
 		s.Details = append(s.Details, p+" is in your working folder but not committed: move it before you switch to the branch")
+	}
+
+	if f.from != nil {
+		c := f.change(branch+"-", msg, description{adds: adds, first: f.first, replaced: replaced, removed: removed, leave: leave, applies: f.applies()})
+		if c.LeaveOpen == "" {
+			s.Details = append(s.Details, "it merges by itself when its required checks pass")
+		} else {
+			s.Details = append(s.Details, "it stays open for you: "+c.LeaveOpen)
+		}
+		s.open = func(ctx context.Context) (pulls.Pull, error) { return pulls.Open(ctx, *f.opts.Pulls, c) }
+		return s, nil
 	}
 
 	worktree := ""
@@ -287,7 +323,6 @@ func (f *filesPlanner) step(ctx context.Context, branch string, adds []string) (
 		if err != nil {
 			return "", err
 		}
-		msg := fmt.Sprintf("chore: frip setup %s: add %s", f.opts.Strand.Name(), what)
 		if err := gitx.NewWriter(f.opts.Git).CommitBranch(ctx, f.in.Dir, strings.TrimSpace(head), f.files, msg, branch, worktree); err != nil {
 			return "", err
 		}

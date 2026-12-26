@@ -248,3 +248,18 @@ func TestUnignore(t *testing.T) {
 		t.Errorf("removing an absent entry changed the list: %v", h.Ignored)
 	}
 }
+
+func TestHub_instances(t *testing.T) {
+	root := t.TempDir()
+	h := hub.Hub{Instances: map[string]hub.Instance{
+		"web": {Path: filepath.Join(root, "web")}, "mine": {Path: filepath.Join(root, "api") + "/"}, "away": {Path: t.TempDir()},
+	}}
+	if got, want := h.Under(root), []string{"mine", "web"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Under() = %v, want %v", got, want)
+	}
+	for dir, want := range map[string]string{"api": "mine", "other": "other"} {
+		if got := h.NameOf(filepath.Join(root, dir)); got != want {
+			t.Errorf("NameOf(%s) = %q, want %q", dir, got, want)
+		}
+	}
+}

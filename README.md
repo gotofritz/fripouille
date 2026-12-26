@@ -5,7 +5,7 @@
 It finds the repositories under a folder, shows how their Makefiles and GitHub
 settings compare, and keeps numbered versions of the parts they share. Improve a
 shared part in one repository, and frip brings the others up to date, each on a
-new branch for you to review, or in a pull request with `frip update --pr`. It never
+new branch for you to review, or in a pull request with `--pr`. It never
 touches your work in progress.
 
 It is at an early stage. It expects your repositories to live under one folder

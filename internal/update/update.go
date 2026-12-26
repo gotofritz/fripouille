@@ -20,6 +20,7 @@ import (
 	"github.com/gotofritz/fripouille/internal/gitx"
 	"github.com/gotofritz/fripouille/internal/hub"
 	"github.com/gotofritz/fripouille/internal/instance"
+	"github.com/gotofritz/fripouille/internal/pulls"
 	"github.com/gotofritz/fripouille/internal/stack"
 	"github.com/gotofritz/fripouille/internal/store"
 	"github.com/gotofritz/fripouille/internal/strand"
@@ -39,12 +40,9 @@ type Options struct {
 	Store  *store.Store
 	// Now dates the branch names.
 	Now func() time.Time
-	// Pulls plans from each repository's default branch on GitHub, for Open
-	// and Merge, instead of from its head commit, for Apply.
-	Pulls  bool
-	GitHub GitHub
-	// Sleep waits between two looks at the Terraform plans.
-	Sleep func(context.Context, time.Duration) error
+	// Pulls plans from each repository's default branch on GitHub, for Open,
+	// instead of from its head commit, for Apply. Nil without pull requests.
+	Pulls *pulls.Options
 }
 
 // Plan is what update would do, per instance in scope.
@@ -74,7 +72,7 @@ type InstancePlan struct {
 	// The rest is only set with Options.Pulls. Repo is the repository on
 	// GitHub ("owner/name") and Base its default branch.
 	Repo, Base string
-	// OpenPull is the address of an update that is open already, in which
+	// OpenPull is the address of a pull request that is open already, in which
 	// case nothing is planned.
 	OpenPull string
 	// Workflow is the workflow that plans the settings this update changes;
@@ -119,18 +117,15 @@ func Make(ctx context.Context, opts Options) (Plan, error) {
 	type target struct{ name, dir string }
 	var targets []target
 	if inside && !opts.All {
-		targets = []target{{instanceName(h, dir), dir}}
+		targets = []target{{h.NameOf(dir), dir}}
 	} else {
 		p.All = true
-		for name, in := range h.Instances {
-			if under(opts.Root, in.Path) {
-				targets = append(targets, target{name, filepath.Clean(in.Path)})
-			}
+		for _, name := range h.Under(opts.Root) {
+			targets = append(targets, target{name, filepath.Clean(h.Instances[name].Path)})
 		}
-		sort.Slice(targets, func(i, j int) bool { return targets[i].name < targets[j].name })
 	}
-	if opts.Pulls {
-		if err := opts.GitHub.SignedIn(ctx); err != nil {
+	if opts.Pulls != nil {
+		if err := opts.Pulls.GitHub.SignedIn(ctx); err != nil {
 			return Plan{}, err
 		}
 	}
@@ -138,7 +133,7 @@ func Make(ctx context.Context, opts Options) (Plan, error) {
 	for _, t := range targets {
 		ip, err := planInstance(ctx, opts, w, h, t.name, t.dir)
 		switch {
-		case err != nil && opts.Pulls:
+		case err != nil && opts.Pulls != nil:
 			ip = InstancePlan{Name: t.name, Dir: t.dir, Err: err}
 		case err != nil:
 			ip = InstancePlan{Name: t.name, Dir: t.dir, Warnings: []string{err.Error()}}
@@ -148,24 +143,10 @@ func Make(ctx context.Context, opts Options) (Plan, error) {
 	return p, nil
 }
 
-func instanceName(h hub.Hub, dir string) string {
-	for name, in := range h.Instances {
-		if filepath.Clean(in.Path) == dir {
-			return name
-		}
-	}
-	return filepath.Base(dir)
-}
-
-func under(root, p string) bool {
-	rel, err := filepath.Rel(root, p)
-	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
-}
-
 func planInstance(ctx context.Context, opts Options, w *gitx.Writer, h hub.Hub, name, dir string) (InstancePlan, error) {
 	ip := InstancePlan{Name: name, Dir: dir, Files: map[string][]byte{}, Old: map[string][]byte{}}
-	if opts.Pulls {
-		if err := startOnGitHub(ctx, opts, w, &ip); err != nil || ip.Head == "" {
+	if opts.Pulls != nil {
+		if err := startOnGitHub(ctx, opts, &ip); err != nil || ip.Head == "" {
 			return ip, err
 		}
 	} else {
@@ -202,7 +183,7 @@ func planInstance(ctx context.Context, opts Options, w *gitx.Writer, h hub.Hub, 
 			for p, c := range writes {
 				ip.Files[p] = c
 			}
-			if opts.Pulls && len(writes) > 0 && ip.Workflow == "" {
+			if opts.Pulls != nil && len(writes) > 0 && ip.Workflow == "" {
 				ip.Workflow = settingsWorkflow(key)
 			}
 			newYML, err = instance.WithSynced(newYML, comp, key, instance.Synced{Version: latest, Path: s.Path, Mode: s.Mode})
@@ -218,7 +199,7 @@ func planInstance(ctx context.Context, opts Options, w *gitx.Writer, h hub.Hub, 
 		if old, err := opts.Git.FileAt(ctx, dir, ip.Head, p); err == nil {
 			ip.Old[p] = old
 		}
-		if opts.Pulls {
+		if opts.Pulls != nil {
 			continue
 		}
 		if clean, err := opts.Git.PathClean(ctx, dir, p); err == nil && !clean {
@@ -370,7 +351,7 @@ func Apply(ctx context.Context, opts Options, ip InstancePlan) (Result, error) {
 		if n > 1000 {
 			return Result{}, errors.New("no free frip/update branch name")
 		}
-		res.Branch = branchName(now, n)
+		res.Branch = pulls.BranchName(pulls.UpdatePrefix, now, n)
 		if worktrees {
 			res.Worktree = filepath.Join(filepath.Dir(ip.Dir), strings.ReplaceAll(res.Branch, "/", "-"))
 			if _, err := os.Stat(res.Worktree); err == nil {

@@ -60,6 +60,6 @@ vocabulary.
 | **mode** | how a unit is kept in a repository: `managed` (updated), `seeded` (written once) or `local` (never touched) |
 | **doctor** | `frip doctor`: print the config, store, root and supported strands; runs without a store |
 | **adopt** | `frip adopt <strand> <name>`: make a repository's committed unit the next version of it |
-| **set up** | `frip setup <strand>`: give a repository the units of a strand it is missing, on a new branch `frip/setup-<strand>`, and for github also what the **setup** of the settings unit needs |
+| **set up** | `frip setup <strand>`: give a repository the units of a strand it is missing, on a new branch `frip/setup-<strand>`, and for github also what the **setup** of the settings unit needs. With `--pr`, in a pull request on GitHub |
 | **starter** | the first version of a file that is the repository's own, which `frip setup` writes when there is none: a `Makefile`, or `infra/main.tf` and `infra/imports.tf`. Never recorded or updated |
 | **update** | `frip update`: bring a repository's managed units to the latest versions with a 3-way merge of each file, committed on a new branch `frip/update-<date>-<n>`, or with `--pr` in a pull request on GitHub |

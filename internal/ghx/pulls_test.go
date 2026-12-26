@@ -26,10 +26,10 @@ func TestRunner_OpenPulls(t *testing.T) {
 		return `{"html_url":"` + url + `","head":{"ref":"` + ref + `","repo":` + from + `},"base":{"repo":{"full_name":"me/api"}}}`
 	}
 	r := fake(t, "["+pull("u1", "feature", `{"full_name":"me/api"}`)+","+pull("u2", "frip/update-x-1", `{"full_name":"other/api"}`)+"]"+
-		"["+pull("u3", "frip/update-x-2", `{"full_name":"me/api"}`)+","+pull("u4", "frip/update-x-3", "null")+"]")
-	got, err := r.OpenPulls(context.Background(), "me/api", "frip/update-")
-	if err != nil || !reflect.DeepEqual(got, []string{"u3"}) {
-		t.Errorf("OpenPulls() = %v, %v; want the repository's own u3", got, err)
+		"["+pull("u3", "frip/update-x-2", `{"full_name":"me/api"}`)+","+pull("u4", "frip/update-x-3", "null")+","+pull("u5", "frip/setup-x", `{"full_name":"me/api"}`)+"]")
+	got, err := r.OpenPulls(context.Background(), "me/api", "frip/update-", "frip/setup-")
+	if err != nil || !reflect.DeepEqual(got, []string{"u3", "u5"}) {
+		t.Errorf("OpenPulls() = %v, %v; want the repository's own u3 and u5", got, err)
 	}
 }
 

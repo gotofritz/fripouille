@@ -104,6 +104,29 @@ func (h Hub) RootDir() (string, error) {
 	return filepath.Join(home, filepath.FromSlash(strings.TrimPrefix(h.Root, "~"))), nil
 }
 
+// NameOf is the name of the instance at dir, else dir's own.
+func (h Hub) NameOf(dir string) string {
+	for name, in := range h.Instances {
+		if filepath.Clean(in.Path) == filepath.Clean(dir) {
+			return name
+		}
+	}
+	return filepath.Base(dir)
+}
+
+// Under lists the names of the instances in root, sorted.
+func (h Hub) Under(root string) []string {
+	var names []string
+	for name, in := range h.Instances {
+		rel, err := filepath.Rel(root, in.Path)
+		if err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+	return names
+}
+
 // Ignore adds path to the ignored list, once.
 func (h *Hub) Ignore(path string) {
 	if !h.IsIgnored(path) {

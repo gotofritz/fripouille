@@ -14,8 +14,8 @@ import (
 	"github.com/gotofritz/fripouille/internal/fingerprint"
 	"github.com/gotofritz/fripouille/internal/gitx"
 	"github.com/gotofritz/fripouille/internal/hub"
+	"github.com/gotofritz/fripouille/internal/pulls"
 	"github.com/gotofritz/fripouille/internal/store"
-	"github.com/gotofritz/fripouille/internal/update"
 )
 
 const (
@@ -101,7 +101,7 @@ func (e updateEnv) runWith(t *testing.T, g *fakePulls, c *confirmAnswers, cwd st
 		terminal:  func(io.Reader, io.Writer) bool { return c != nil },
 		getwd:     func() (string, error) { return cwd, nil },
 		now:       func() time.Time { return time.Date(2026, 12, 25, 9, 0, 0, 0, time.UTC) },
-		github:    func() update.GitHub { return g },
+		github:    func() pulls.GitHub { return g },
 		sleep:     sleep,
 	})
 	var out bytes.Buffer
