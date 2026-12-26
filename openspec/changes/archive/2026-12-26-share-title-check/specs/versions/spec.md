@@ -3,10 +3,10 @@
 ## ADDED Requirements
 
 ### Requirement: Who writes not_needed
-The user SHALL write the `not_needed` entries. frip SHALL add one only when the user marks a repository in the list of `frip setup --pr`, in a pull request, and SHALL never remove one.
+The user SHALL write the `not_needed` entries. frip SHALL add one only when the user unticks a repository in the list of `frip setup --pr`, in a pull request, and SHALL never remove one.
 
 #### Scenario: Unit set up elsewhere
-- **WHEN** the user runs `frip setup`, `frip update`, `frip adopt` or `frip status` without marking a repository
+- **WHEN** the user runs `frip setup`, `frip update`, `frip adopt` or `frip status` without unticking a repository
 - **THEN** no `not_needed` entry changes
 
 ## MODIFIED Requirements

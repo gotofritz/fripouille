@@ -257,11 +257,11 @@ When it covers every instance, on a terminal and without `--all` or `--yes`, `fr
 - **THEN** frip prints the reasons and asks nothing
 
 ### Requirement: Ticking and unticking
-In the list, entering numbers SHALL tick or untick those repositories, `all` and `none` SHALL set every checkbox, and Enter alone SHALL go on with the ticked and marked ones.
+In the list, entering numbers SHALL tick or untick those repositories, `all` and `none` SHALL set every checkbox, and Enter alone SHALL go on. Each row SHALL say what happens to its repository as it stands.
 
 #### Scenario: One unticked
 - **WHEN** `anklipper`, `blog` and `yarkie` lack `github/pr-title`, and the user runs `frip setup github pr-title --pr` in the root, enters the number of `blog` and presses Enter
-- **THEN** frip shows the changes for `anklipper` and `yarkie` only, and its question names those two
+- **THEN** frip shows that `anklipper` and `yarkie` get the unit and that `blog` is recorded as not needing it, and its question names the two groups apart
 
 #### Scenario: Ticked again
 - **WHEN** the user enters the same number twice
@@ -269,38 +269,38 @@ In the list, entering numbers SHALL tick or untick those repositories, `all` and
 
 #### Scenario: Only one of many
 - **WHEN** the user enters `none`, then `3`, then presses Enter
-- **THEN** only the third repository is set up
+- **THEN** only the third repository is set up, and the others are recorded as not needing the unit
 
 #### Scenario: Not a number in the list
 - **WHEN** the user enters `99` or `blgo`
 - **THEN** no checkbox changes, frip says what can be entered, and asks again
 
-#### Scenario: None ticked
-- **WHEN** the user presses Enter with nothing ticked or marked, or ends the input
-- **THEN** nothing is created or changed
+#### Scenario: Changed mind
+- **WHEN** the user ends the input in the list, or answers no to the question
+- **THEN** nothing is created, changed or recorded
 
-### Requirement: Marking a repository as not needed
-In the list, a number with `-` in front SHALL mark that repository as doing without the units it would get, shown as `[-]`, and the same again SHALL unmark it. A marked repository SHALL get a pull request that adds those units to `not_needed` in its `.fripouille.yml` and changes nothing else. The changes and the question SHALL name it like the others. A repository that would get no unit SHALL NOT be markable, and frip SHALL say so.
+### Requirement: Unticked means not needed
+An unticked repository SHALL get a pull request that adds the units it lacks to `not_needed` in its `.fripouille.yml` and changes nothing else. When it lacks no unit, there is nothing to record: frip SHALL say so in its row and leave it alone.
 
-#### Scenario: One marked
-- **WHEN** `anklipper` and `blog` lack `github/pr-title`, and the user runs `frip setup github pr-title --pr` in the root, enters `-2` for `blog`, presses Enter and answers yes
-- **THEN** `anklipper` gets a pull request with the workflow, and `blog` one that only adds `github/pr-title` to `not_needed`
+#### Scenario: One unticked
+- **WHEN** the user unticks `blog`, which lacks `github/pr-title`, goes on and answers yes
+- **THEN** `blog` gets a pull request that only adds `github/pr-title` to `not_needed`
 
 #### Scenario: After the merge
 - **WHEN** the pull request of `blog` is merged and the user runs `frip setup github pr-title --pr`, with or without `--all`
 - **THEN** `blog` is left out as not needed
 
-#### Scenario: Back to a tick
-- **WHEN** the user enters `-2` and then `2`
-- **THEN** the second repository is ticked, and nothing is recorded as not needed
-
 #### Scenario: Own file
-- **WHEN** `griot` has its own `.github/workflows/pr-title.yml`, not recorded, and the user marks it
+- **WHEN** `griot` has its own `.github/workflows/pr-title.yml`, not recorded, and the user unticks it
 - **THEN** its pull request leaves the file as it is
 
 #### Scenario: Entries and comments that are there
 - **WHEN** `.fripouille.yml` has comments and a `not_needed` entry for another unit
 - **THEN** they are kept
+
+#### Scenario: Only a first file is missing
+- **WHEN** a repository has the settings recorded but no `infra/main.tf`, and the user unticks it
+- **THEN** it gets no pull request, and nothing is recorded
 
 ### Requirement: Setting up all without choosing
 With `--all`, `frip setup` SHALL NOT show the list, and SHALL take every instance that would have a checkbox in it. It SHALL still leave out the ones "Repositories left out" names, and ask the one question of "Setup confirmation" unless `--yes` is given. `--yes` without `--all` SHALL skip the list too.
@@ -308,13 +308,6 @@ With `--all`, `frip setup` SHALL NOT show the list, and SHALL take every instanc
 #### Scenario: Not needed
 - **WHEN** `blog` declares `github/pr-title` as not needed and the user runs `frip setup github pr-title --pr --all`
 - **THEN** no list is shown, and the question names every instance that lacks the unit but `blog`
-
-### Requirement: Unticking is for one run
-frip SHALL NOT record which repositories were unticked: `frip status` SHALL go on listing the unit as missing there, and the next setup SHALL offer it again. Only `not_needed` leaves a repository out for good, which marking it does.
-
-#### Scenario: Next run
-- **WHEN** the user unticked `blog` in the last run and runs the same command again
-- **THEN** `blog` is in the list, ticked
 
 ### Requirement: Repositories left out
 When it covers several instances, `frip setup` SHALL skip one that declares every unit asked for as not needed, and one that setup refuses or that needs a token, a workspace or a choice from the user, naming the reason and, where it helps, the command to run there. A skipped instance SHALL NOT change the exit status.
