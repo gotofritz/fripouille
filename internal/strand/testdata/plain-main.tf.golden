@@ -8,7 +8,8 @@ module "miyagi" {
   name        = "miyagi"
   description = "Katas"
 
-  # The checks a pull request waits for, by job name. Rename a job here too, or
-  # a pull request waits for a check that never reports.
+  # The checks a pull request waits for, by job name, besides the one of its
+  # title. Rename a job here too, or a pull request waits for a check that never
+  # reports.
   required_checks = []
 }

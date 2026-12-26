@@ -37,6 +37,9 @@ type githubUnit struct {
 	languages []string
 	// needs is what it needs on GitHub; nil when nothing.
 	needs *Needs
+	// neverRequired is true when a default branch need not wait for the
+	// unit's workflow.
+	neverRequired bool
 }
 
 func (u githubUnit) holds(rel string) bool {
@@ -52,7 +55,7 @@ func (u githubUnit) holds(rel string) bool {
 // more row.
 func githubUnits() []githubUnit {
 	const (
-		workflows = ".github/workflows/"
+		workflows = workflowsDir + "/"
 		module    = "infra/modules/repository"
 	)
 	// workflow is a unit made of workflows; the first makes it exist.
@@ -62,10 +65,17 @@ func githubUnits() []githubUnit {
 		}
 		return githubUnit{name: name, main: files[0], scope: files, languages: languages}
 	}
+	// An audit fails when a vulnerability is published, whatever the pull
+	// request does.
+	audit := func(name string, languages ...string) githubUnit {
+		u := workflow(name, languages, name+".yml")
+		u.neverRequired = true
+		return u
+	}
 	return []githubUnit{
-		workflow("audit-go", []string{"go"}, "audit-go.yml"),
-		workflow("audit-javascript", []string{"javascript", "typescript"}, "audit-javascript.yml"),
-		workflow("audit-python", []string{"python"}, "audit-python.yml"),
+		audit("audit-go", "go"),
+		audit("audit-javascript", "javascript", "typescript"),
+		audit("audit-python", "python"),
 		workflow("pr-title", nil, "pr-title.yml"),
 		workflow("release-go", []string{"go"}, "auto-release.yml", "release.yml"),
 		// The module that holds a repository's settings and the workflow
@@ -77,6 +87,7 @@ func githubUnits() []githubUnit {
 				module, "infra/versions.tf", "infra/" + lockFile, "infra/.gitignore",
 				"infra/README.md", workflows + "terraform.yml",
 			},
+			neverRequired: true, // it runs only when the settings change
 			needs: &Needs{
 				Variables: []string{"TF_CLOUD_ORGANIZATION", "TF_WORKSPACE"},
 				Secrets:   []string{"TF_API_TOKEN", "TF_GITHUB_TOKEN"},

@@ -277,6 +277,15 @@ func (f *filesPlanner) settingsStarter(ctx context.Context, s strand.Settings, a
 			there = append(there, p)
 		}
 	}
+	texts := map[string]string{}
+	for _, p := range f.in.Files {
+		if strand.IsWorkflow(p) {
+			texts[p] = f.read(ctx, p)
+		}
+	}
+	// One that cannot be read gives no checks; status warns about it.
+	s.Workflows, _ = strand.ReadWorkflows(texts)
+	s.NotRequired = f.inst.NotRequired
 	starters := strand.SettingsFiles(s)
 	if len(there) == 0 {
 		for _, p := range sortedKeys(starters) {

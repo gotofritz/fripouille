@@ -713,8 +713,8 @@ frip status --github           # one strand only
 By default it prints a summary: each instance's path, GitHub repository and
 components (languages, function and the strands they have files in), with
 an `issues` list of what needs attention: missing required targets,
-missing units, units that are behind, modified or unsynced, and GitHub settings
-that do not work. `new` lists repositories under the root with no
+missing units, units that are behind, modified or unsynced, GitHub settings
+that do not work, and workflows `main` does not wait for. `new` lists repositories under the root with no
 `.fripouille.yml` yet, and `missing` the known ones whose folder is gone.
 `by_strand` lists each file and target with the components it is in.
 
@@ -768,6 +768,20 @@ about them through `gh`, and puts the answer in the unit's `setup`:
 Without `gh`, a login or a network, the rest of the report is still complete.
 A token that expires is noticed at the next run, so look at the date under
 `last_run` too. `frip status --make` does not use the network.
+
+For the same repositories, `frip status` names the workflows that run on every pull
+request and that `main` does not wait for, so that one can be merged before they
+pass:
+
+```text
+github .: a pull request can be merged before ci.yml passes: infra/main.tf requires no job of it
+```
+
+Add the name of one of its jobs to `required_checks` in `infra/main.tf`, best one that
+waits for the others. If `main` is right not to wait, list the file under
+`not_required` in [the instance file](#the-instance-file). A workflow is never named
+when a filter on paths can skip it, when each of its jobs has a condition, or when it is one of
+[the audits](#the-audits). `--verbose` has the list in the unit's `setup`.
 
 The summary is made to be piped to `yq`: see
 [Ask questions with yq](#ask-questions-with-yq).
@@ -1028,6 +1042,7 @@ synced:
     make/python: {version: 1, path: mk/python.mk}
 not_needed:
   .: [github/settings]    # private: no rulesets on the free plan
+not_required: [site.yaml] # the weekly update's pull request starts no checks
 ```
 
 - `components` declares what each component is for: `cli`, `rest-server`, `spa`,
@@ -1045,6 +1060,8 @@ not_needed:
   and `--verbose` lists them under `not_needed`. Delete the entry when you
   change your mind. If the component has the unit after all, `frip status` warns
   and reports it as usual.
+- `not_required` lists the file names of workflows that `main` does not wait for on
+  purpose, so that `frip status` does not name them. Only you write it.
 
 ### Shared includes
 
@@ -1110,6 +1127,10 @@ infra/
 checks, plus what only it needs: `is_template`, or a resource of its own, such as
 Actions permissions. Any other `.tf` file is the repository's own too.
 
+`main` also requires `Conventional Commit title` wherever
+[`github/pr-title`](#shared-workflows) is there, with no line in `main.tf`. Adding that
+workflow later runs Terraform, which then requires it.
+
 - **The repository must be public.** GitHub's free plan has no rulesets for
   private ones, so the plan fails on them. List `github/settings` under
   `not_needed` there.
@@ -1141,6 +1162,8 @@ Go ahead? [y/N]
 - **`main.tf` starts from what GitHub has now**, so the plan on the pull request
   shows only what the house rules change. If the settings are already in Terraform
   files of yours, frip prints `main.tf` and `imports.tf` for you to merge instead.
+- **If `main` requires no checks yet**, `main.tf` starts with the jobs that run on every
+  pull request. A comment names the ones it leaves out, such as those with a matrix.
 - **If something fails**, run the command again. It does what is left.
 - `--org` and `--workspace` choose other names in HCP Terraform. frip refuses a
   workspace that holds another repository's state.
@@ -1190,9 +1213,10 @@ frip update --pr                   # for those that have an older version
   [the instance file](#the-instance-file) yourself.
 - **A unit is the whole file.** Put a repository's own jobs in a workflow of their own,
   and name no repository in a shared one.
-- **`main` does not wait for the check by itself.** Add its name, such as
-  `Conventional Commit title`, to `required_checks` in `infra/main.tf`, after the
-  workflow is on `main`: a check that never runs blocks every pull request.
+- **`main` waits for the title check by itself**, with
+  [the settings](#github-settings). For another one, add its name to `required_checks`
+  in `infra/main.tf`, after the workflow is on `main`: a check that never runs blocks
+  every pull request.
 - If GitHub refuses the push of a workflow over HTTPS, run
   `gh auth refresh -s workflow`.
 

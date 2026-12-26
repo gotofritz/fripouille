@@ -14,11 +14,12 @@ module "fripouille" {
   has_wiki     = true
   has_projects = true
 
-  # The checks a pull request into main waits for, by job name. "CI passed"
-  # stands for every job of .github/workflows/ci.yml; the others are the jobs of
-  # quality-check.yml and audit-go.yml. Rename a job there and here together, or a pull request
-  # waits for a check that never reports. Terraform's own plan is not here: it
-  # runs only when infra/ changes.
+  # The checks a pull request into main waits for, by job name, besides the one
+  # of its title, which the module adds. "CI passed" stands for every job of
+  # .github/workflows/ci.yml; the others are the jobs of quality-check.yml and
+  # audit-go.yml. Rename a job there and here together, or a pull request waits
+  # for a check that never reports. Terraform's own plan is not here: it runs
+  # only when infra/ or pr-title.yml changes.
   required_checks = [
     "CI passed",
     "Lint",

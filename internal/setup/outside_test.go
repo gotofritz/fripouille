@@ -559,3 +559,17 @@ func TestGitHub_settingsNotRecorded(t *testing.T) {
 		t.Errorf("starters: %s", text)
 	}
 }
+
+func TestGitHub_requiredChecks(t *testing.T) {
+	w := newWorld(t)
+	w.ready()
+	dir := w.repo(t, "podcast-creator", map[string]string{
+		".fripouille.yml":              "components: {}\nnot_required: [site.yml]\n",
+		".github/workflows/ci.yml":     "on: pull_request\njobs:\n  build: { name: Build & Test }\n",
+		".github/workflows/lint.yml":   "on: pull_request\njobs:\n  lint: { name: Lint }\n",
+		".github/workflows/site.yml":   "on: pull_request\njobs:\n  site: {}\n",
+		".github/workflows/broken.yml": "on: [\n",
+	})
+	apply(t, plan(t, w.options(t, dir)))
+	wants(t, git(t, dir, "show", "frip/setup-github:infra/main.tf"), "required_checks = [\n    \"Build & Test\",\n    \"Lint\",\n  ]\n")
+}

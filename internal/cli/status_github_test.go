@@ -57,6 +57,7 @@ func settingsInstance(t *testing.T, root, name string) {
 	dir := filepath.Join(root, name)
 	writeFile(t, filepath.Join(dir, ".fripouille.yml"), "components: {}\n")
 	writeFile(t, filepath.Join(dir, "infra", "modules", "repository", "main.tf"), "resource {}\n")
+	writeFile(t, filepath.Join(dir, ".github", "workflows", "ci.yml"), "on: pull_request\njobs:\n  qa: {}\n")
 	cleanRepo(t, dir)
 	gitIn(t, dir, "remote", "add", "origin", "https://github.com/me/"+name+".git")
 }
@@ -68,6 +69,9 @@ func TestStatus_githubSetup(t *testing.T) {
 		"variables":                    `{"variables":[{"name":"TF_WORKSPACE","value":"my-workspace"},{"name":"TF_CLOUD_ORGANIZATION","value":"my-org"}]}`,
 		"secrets":                      `{"secrets":[]}`,
 		"workflows/terraform.yml/runs": `{"workflow_runs":[]}`,
+		"repos/me/griot":               `{"full_name":"me/griot","default_branch":"main"}`,
+
+		"repos/me/griot/rules/branches/main": `[]`,
 	})
 	before := tree(t, e.root)
 	for _, args := range [][]string{nil, {"--verbose"}} {
@@ -77,6 +81,9 @@ func TestStatus_githubSetup(t *testing.T) {
 		}
 		if !strings.Contains(stdout, "TF_API_TOKEN") || strings.Contains(stdout, "never_applied") {
 			t.Errorf("status %v does not report the missing secrets:\n%s", args, stdout)
+		}
+		if !strings.Contains(stdout, "ci.yml") || stderr != "" {
+			t.Errorf("status %v does not name the workflow that main does not wait for:\n%s%s", args, stdout, stderr)
 		}
 		if strings.Contains(stdout+stderr, "my-workspace") || strings.Contains(stdout+stderr, "my-org") {
 			t.Errorf("status %v shows a variable's value:\n%s%s", args, stdout, stderr)

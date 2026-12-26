@@ -18,6 +18,10 @@ type Settings struct {
 	DefaultBranch                                   string
 	// Rulesets are those for branches.
 	Rulesets []Ruleset
+	// Workflows are the repository's, and NotRequired the names of those that
+	// the default branch does not wait for on purpose.
+	Workflows   Workflows
+	NotRequired []string
 }
 
 // Ruleset is a branch ruleset of a repository.
@@ -103,10 +107,18 @@ module %q {
 		block([2]string{"default_branch", hclString(s.DefaultBranch)})
 	}
 	b.WriteString(`
-  # The checks a pull request waits for, by job name. Rename a job here too, or
-  # a pull request waits for a check that never reports.
+  # The checks a pull request waits for, by job name, besides the one of its
+  # title. Rename a job here too, or a pull request waits for a check that never
+  # reports.
 `)
-	if checks := s.checks(); len(checks) > 0 {
+	checks, others := s.requiredChecks()
+	if len(others) > 0 {
+		fmt.Fprintf(&b, `  # GitHub required none, so these are the jobs that run on every pull request.
+  # Left out: %s.
+  # Add what you want to wait for, by the names that a pull request shows.
+`, strings.Join(others, ", "))
+	}
+	if len(checks) > 0 {
 		b.WriteString("  required_checks = [\n")
 		for _, c := range checks {
 			fmt.Fprintf(&b, "    %s,\n", hclString(c))
@@ -190,6 +202,22 @@ func (s Settings) checks() []string {
 		}
 	}
 	return out
+}
+
+// requiredChecks are those to start with: the ones on GitHub, or the jobs of
+// the repository's workflows when it requires none there but the title's.
+// others are the jobs of these workflows that are left for the user to add.
+func (s Settings) requiredChecks() (checks, others []string) {
+	checks = s.checks()
+	for _, c := range checks {
+		if c != titleCheck {
+			return checks, nil
+		}
+	}
+	if names, left := s.Workflows.checks(s.DefaultBranch, s.NotRequired); len(names)+len(left) > 0 {
+		return names, left
+	}
+	return checks, nil
 }
 
 func (r Ruleset) covers(branch string) bool {
