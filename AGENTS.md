@@ -45,7 +45,7 @@ internal/scan/      orchestration: config + discover + git + stack + instance ->
 internal/strand/    strands (kinds of config frip compares): make, its targets and shared includes; github, its files and settings unit
 internal/fingerprint/ content hash with line endings normalised
 internal/status/    orchestration: scan + strand + fingerprint + git dates + ghx -> status report
-internal/adopt/     orchestration: scan + strand + store -> a new unit version
+internal/adopt/     orchestration: scan + strand + store -> new unit versions; with --pr and pulls, recorded in a pull request
 internal/pulls/      a commit on a new branch on GitHub and its pull request, and which ones merge by themselves; gitx writer + ghx
 internal/setup/     orchestration: scan + store + strand + gitx writer, and for github ghx + hcp -> a strand a repository lacks; with --pr and pulls, in a pull request
 internal/update/    orchestration: store + strand + gitx writer -> merged units on a new branch; with --pr and pulls, on GitHub in a pull request
@@ -99,7 +99,7 @@ units are missing, for `status` and `setup`. Starters (`strand.Makefile`,
 repository and the settings' starters belong to units with `Needs`, not to the github
 strand: without one among the units to set up, none of them run.
 
-Only `status`, `setup` of `github/settings` and, with `--pr`, `setup` and `update` use the network, through `ghx`,
+Only `status`, `setup` of `github/settings` and, with `--pr`, `setup`, `update` and `adopt` use the network, through `ghx`,
 `hcp` and git's `origin`; every other command stays offline. `setup github` changes
 things there through `ghx.Writer` (set a variable, set a secret) and `hcp`.
 `--pr` pushes a new branch, opens a pull request and sets it to merge
@@ -110,7 +110,7 @@ standard input, and `gh` itself asks for the GitHub one.
 frip commits in two places only. The store (`internal/store`) runs
 `init`, `add`, `reset` and `commit`, inside the store only, after
 checking it is clean, with hooks off and a fixed `frip` author. In users'
-repositories, only `setup` and `update` write, and only through `gitx.Writer`, whose
+repositories, only `setup`, `update` and `adopt --pr` write, and only through `gitx.Writer`, whose
 fixed methods make objects, a commit built in a temporary index, a new
 branch (refusing an existing one) and a new worktree: never a checkout, an
 index change or a working-file change, with hooks off and a fixed `frip`
@@ -120,10 +120,12 @@ and only `internal/pulls` uses it. The read-only `Runner` has no write method. E
 with its helper files (`make/go`), the repository's settings
 (`github/settings`) or a shared workflow (`github/pr-title`), and a version is a folder holding its files
 (`units/make/go/<N>/`); `adopt` writes a version to the store first, then
-the instance's `synced` entry, which it never commits.
+the instance's `synced` entry, which it never commits. With `--pr` it takes the unit
+from the default branch on GitHub, refuses when the folder's copy differs, and records
+the entry in a pull request instead.
 
-`--pr` plans from the default branch on GitHub (`Options.Pulls` of `update` and
-`setup`), so the local copy's state does not matter and does not change. The setup
+`--pr` plans from the default branch on GitHub (`Options.Pulls` of `update`,
+`setup` and `adopt`), so the local copy's state does not matter and does not change. The setup
 planner reads files through one function, from the folder or from that commit
 (`scan.LocateAt`). It never gets around a
 repository's rules: a pull request is set to merge only when the default branch
