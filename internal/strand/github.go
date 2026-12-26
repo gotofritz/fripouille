@@ -33,6 +33,8 @@ type githubUnit struct {
 	main string
 	// scope are the files and folders that hold every file of the unit.
 	scope []string
+	// languages are those it is for; nil when it is for every repository.
+	languages []string
 	// needs is what it needs on GitHub; nil when nothing.
 	needs *Needs
 }
@@ -50,11 +52,22 @@ func (u githubUnit) holds(rel string) bool {
 // more row.
 func githubUnits() []githubUnit {
 	const (
-		title  = ".github/workflows/pr-title.yml"
-		module = "infra/modules/repository"
+		workflows = ".github/workflows/"
+		module    = "infra/modules/repository"
 	)
+	// workflow is a unit made of workflows; the first makes it exist.
+	workflow := func(name string, languages []string, files ...string) githubUnit {
+		for i, f := range files {
+			files[i] = workflows + f
+		}
+		return githubUnit{name: name, main: files[0], scope: files, languages: languages}
+	}
 	return []githubUnit{
-		{name: "pr-title", main: title, scope: []string{title}},
+		workflow("audit-go", []string{"go"}, "audit-go.yml"),
+		workflow("audit-javascript", []string{"javascript", "typescript"}, "audit-javascript.yml"),
+		workflow("audit-python", []string{"python"}, "audit-python.yml"),
+		workflow("pr-title", nil, "pr-title.yml"),
+		workflow("release-go", []string{"go"}, "auto-release.yml", "release.yml"),
 		// The module that holds a repository's settings and the workflow
 		// that applies it. The Terraform files beside them, such as
 		// infra/main.tf, are the repository's own.
@@ -62,7 +75,7 @@ func githubUnits() []githubUnit {
 			name: "settings", main: module + "/main.tf",
 			scope: []string{
 				module, "infra/versions.tf", "infra/" + lockFile, "infra/.gitignore",
-				"infra/README.md", ".github/workflows/terraform.yml",
+				"infra/README.md", workflows + "terraform.yml",
 			},
 			needs: &Needs{
 				Variables: []string{"TF_CLOUD_ORGANIZATION", "TF_WORKSPACE"},
@@ -105,7 +118,9 @@ func (githubStrand) UnitNames([]string) []string {
 func (githubStrand) Main(name string) string { return githubUnitNamed(name).main }
 
 func (g githubStrand) NotUnit(name string, _ []string) string {
-	return name + " is not a unit of the github strand: its units are " + strings.Join(g.UnitNames(nil), " and ")
+	names := g.UnitNames(nil)
+	last := len(names) - 1
+	return name + " is not a unit of the github strand: its units are " + strings.Join(names[:last], ", ") + " and " + names[last]
 }
 
 func (githubStrand) Units(files, _ []string) []Unit {
@@ -126,9 +141,17 @@ func (githubStrand) Units(files, _ []string) []Unit {
 	return out
 }
 
-// Expected is every unit whatever the repository holds: one that does
-// without it says so in its own file.
-func (g githubStrand) Expected(_, _ []string) []string { return g.UnitNames(nil) }
+// Expected is every unit for languages or for all repositories, whatever the
+// repository holds: one that does without it says so in its own file.
+func (githubStrand) Expected(languages, _ []string) []string {
+	var names []string
+	for _, u := range githubUnits() {
+		if u.languages == nil || overlaps(u.languages, languages) {
+			names = append(names, u.name)
+		}
+	}
+	return names
+}
 
 // Needs are the names and file name of the unit's workflow.
 func (githubStrand) Needs(name string) (Needs, bool) {

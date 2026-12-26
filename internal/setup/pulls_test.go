@@ -388,6 +388,23 @@ func TestMakeAll_oneUnit(t *testing.T) {
 	}
 }
 
+func TestMakeAll_unitOfALanguage(t *testing.T) {
+	o := newOnline(t)
+	o.version(t, "github/audit-go", 1, map[string]string{".github/workflows/audit-go.yml": "go\n"})
+	o.repo(t, "api", map[string]string{"cmd/api/go.mod": "module x\n"})
+	o.repo(t, "shop", map[string]string{"pyproject.toml": ""})
+	opts := o.options(t, "github", o.root)
+	opts.Unit = "audit-go"
+	got := all(t, opts)
+	if p := got["me/api"]; p.Brief != "adds github/audit-go" || len(p.Steps) != 1 {
+		t.Errorf("api = %+v", p)
+	}
+	shop := got["me/shop"]
+	if _, ok := shop.DoWithout(); ok || len(shop.Steps) != 0 || shop.Skipped != "" || shop.Err != nil {
+		t.Errorf("shop = %+v", shop)
+	}
+}
+
 func TestDoWithout(t *testing.T) {
 	o := newOnline(t)
 	o.titleCheck(t)

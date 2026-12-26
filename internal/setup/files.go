@@ -15,6 +15,7 @@ import (
 	"github.com/gotofritz/fripouille/internal/hub"
 	"github.com/gotofritz/fripouille/internal/instance"
 	"github.com/gotofritz/fripouille/internal/pulls"
+	"github.com/gotofritz/fripouille/internal/report"
 	"github.com/gotofritz/fripouille/internal/scan"
 	"github.com/gotofritz/fripouille/internal/stack"
 	"github.com/gotofritz/fripouille/internal/strand"
@@ -167,7 +168,7 @@ func (f *filesPlanner) keys(names []string) []string {
 
 // places are the components, as far as missing units go.
 func (f *filesPlanner) places() map[string]strand.Place {
-	places := map[string]strand.Place{".": {Files: f.in.Files}}
+	places := map[string]strand.Place{".": {Languages: report.Languages(f.in.Components), Files: f.in.Files}}
 	if !strand.RepositoryWide(f.opts.Strand) {
 		places = map[string]strand.Place{".": {Files: f.in.Owned(".")}}
 		for comp, c := range f.in.Components {

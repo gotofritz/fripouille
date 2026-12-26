@@ -111,6 +111,27 @@ func TestRun_titleUnit(t *testing.T) {
 	}
 }
 
+// The languages are the whole repository's, wherever its components are.
+func TestRun_languageUnits(t *testing.T) {
+	units := map[string]hub.Unit{}
+	for _, name := range []string{"audit-go", "audit-javascript", "audit-python"} {
+		units["github/"+name] = hub.Unit{Versions: map[int]hub.Version{1: {Fingerprint: "x"}}}
+	}
+	root := t.TempDir()
+	repoWith(t, filepath.Join(root, "nutrisho"), "components: {}\n", map[string][]byte{
+		"server/pyproject.toml": nil, "extension/package.json": []byte("{}\n"), "extension/tsconfig.json": []byte("{}\n"),
+	})
+	repoWith(t, filepath.Join(root, "luthor"), "components: {}\n", map[string][]byte{"Package.swift": nil, ".github/workflows/ci.yml": nil})
+
+	res := run(t, status.Options{Root: root, Units: units})
+	if got, want := github(t, res, "nutrisho").MissingUnits, (map[string][]string{".": {"audit-javascript", "audit-python"}}); !reflect.DeepEqual(got, want) {
+		t.Errorf("nutrisho: missing = %v, want %v", got, want)
+	}
+	if got := github(t, res, "luthor").MissingUnits; len(got) != 0 {
+		t.Errorf("luthor: missing = %v, want none", got)
+	}
+}
+
 func TestRun_missingRepositoryUnit(t *testing.T) {
 	root := t.TempDir()
 	repoWith(t, filepath.Join(root, "luthor"), "components: {}\n", map[string][]byte{"infra/repository.tf": []byte("x\n")})
