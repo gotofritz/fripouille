@@ -26,4 +26,3 @@ None.
 - `internal/ghx`: a question for a branch's latest commit. `internal/gitx`: whether a commit is in the copy's history, and a pull of its own type, apart from `Writer`. A new package, `internal/refresh`, decides which copies to pull. `internal/status` and `internal/cli`.
 - The architecture rule that frip never changes a user's checkout gets one exception, `--pull`: AGENTS.md says so.
 - User guide and glossary. No change to the hub, `.fripouille.yml` or the other commands.
-- PR #71 (`frip adopt --pr`) touches the same paragraphs of AGENTS.md and the same user guide, but no code this needs. Whichever merges second takes in the other.

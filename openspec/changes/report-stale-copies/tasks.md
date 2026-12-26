@@ -19,5 +19,4 @@
 - [ ] 3.1 AGENTS.md: the architecture section, with `refresh`, `Puller` and the exception for `--pull`
 - [ ] 3.2 User guide and glossary
 - [ ] 3.3 Every scenario has a test; `make qa` passes
-- [ ] 3.4 Take in `main` if #71 is merged, and run the checks again
-- [ ] 3.5 Archive the change
+- [ ] 3.4 Archive the change
