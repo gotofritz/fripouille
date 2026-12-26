@@ -73,7 +73,8 @@ targets), and those with parts every component needs implement
 `Requirer`: a new required make target is one row in `requiredTargets`
 plus a test. Strands with pieces versioned as a whole implement
 `Unitizer` (make: shared includes, `mk/common.mk` and `mk/<language>.mk`
-with helper files in `mk/<name>/`; github: `github/settings`, in
+with helper files in `mk/<name>/`; github: `github/settings` and
+shared workflows such as `github/pr-title`, one row each in the table in
 `internal/strand/github.go`); the caller passes the language names, since
 `strand` does not import `stack`. A unit names its own files, base folder and
 scope: callers never derive them from its main file. When a strand's units
@@ -91,9 +92,11 @@ were. Components are compared within
 and stops at a failure. A step is left out of the plan when its result is there,
 so running it again finishes the rest. One function, `strand.Missing`, says which
 units are missing, for `status` and `setup`. Starters (`strand.Makefile`,
-`strand.SettingsFiles`) are pure functions of plain data.
+`strand.SettingsFiles`) are pure functions of plain data. The steps outside the
+repository and the settings' starters belong to units with `Needs`, not to the github
+strand: without one among the units to set up, none of them run.
 
-Only `status`, `setup github` and, with `--pr`, `setup` and `update` use the network, through `ghx`,
+Only `status`, `setup` of `github/settings` and, with `--pr`, `setup` and `update` use the network, through `ghx`,
 `hcp` and git's `origin`; every other command stays offline. `setup github` changes
 things there through `ghx.Writer` (set a variable, set a secret) and `hcp`.
 `--pr` pushes a new branch, opens a pull request and sets it to merge
@@ -111,8 +114,8 @@ index change or a working-file change, with hooks off and a fixed `frip`
 author. Its only push makes a new branch on `origin` (refusing an existing one),
 and only `internal/pulls` uses it. The read-only `Runner` has no write method. Every command except `init`, `doctor`, `version` and
 `help` stops until the store exists. A unit is a shared include
-with its helper files (`make/go`) or the repository's settings
-(`github/settings`), and a version is a folder holding its files
+with its helper files (`make/go`), the repository's settings
+(`github/settings`) or a shared workflow (`github/pr-title`), and a version is a folder holding its files
 (`units/make/go/<N>/`); `adopt` writes a version to the store first, then
 the instance's `synced` entry, which it never commits.
 
@@ -268,7 +271,8 @@ under Shared includes (read only that section).
 `infra/modules/repository/`, the other files in `infra/` except `main.tf` and
 `imports.tf`, and `.github/workflows/terraform.yml` are the `github/settings`
 unit: they name no repository either. What only fripouille needs goes in
-`infra/main.tf`.
+`infra/main.tf`. `.github/workflows/pr-title.yml` is the `github/pr-title` unit: it
+names no repository, and works in one of any language.
 
 ## GitHub settings
 
