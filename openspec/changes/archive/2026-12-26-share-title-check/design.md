@@ -31,8 +31,8 @@ The five copies of the title check:
     [x]  1  me/anklipper   adds github/pr-title
     [-]  2  me/blog        adds github/pr-title: recorded as not needed instead
     [x]  3  me/griot       adds github/pr-title, replacing .github/workflows/pr-title.yml
-            me/api         nothing to add
-            me/shop        skipped: github/pr-title is under not_needed
+          me/api: nothing to add
+          me/shop: skipped: github/pr-title is under not_needed in .fripouille.yml: take it out first
   Numbers tick or untick, -1 records 1 as not needed for good, all and none work too.
   Enter alone goes on (run with --all to skip this step):
   ```

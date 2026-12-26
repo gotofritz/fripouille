@@ -21,11 +21,11 @@ Each task starts with its failing tests.
 
 ## 4. Choosing the repositories
 
-- [ ] 4.1 Show the list and take the answers; verify the scenarios of "Choosing the repositories" and "Ticking and unticking"
-- [ ] 4.2 Skip the list with `--all` and `--yes`; verify "Setting up all without choosing", "Unticking is for one run", "Several repositories" and "Ten lack the unit"
-- [ ] 4.3 Mark a repository as not needed and open its pull request; verify "Marking a repository as not needed", "Who writes not_needed" and "Not needed" of "Merging a setup"
-- [ ] 4.4 Update the user guide (`frip setup`, setup pull requests, the rollout of a new unit), the command's help and, if the boundaries change, `AGENTS.md`; try the list with the built `frip` in a real terminal session
-- [ ] 4.5 Run `make qa`
+- [x] 4.1 Show the list and take the answers; verify the scenarios of "Choosing the repositories" and "Ticking and unticking"
+- [x] 4.2 Skip the list with `--all` and `--yes`; verify "Setting up all without choosing", "Unticking is for one run", "Several repositories" and "Ten lack the unit"
+- [x] 4.3 Mark a repository as not needed and open its pull request; verify "Marking a repository as not needed", "Who writes not_needed" and "Not needed" of "Merging a setup"
+- [x] 4.4 Update the user guide (`frip setup`, setup pull requests, the rollout of a new unit), the command's help and, if the boundaries change, `AGENTS.md`; try the list with the built `frip` in a real terminal session
+- [x] 4.5 Run `make qa`
 
 ## Workflow follow-up
 

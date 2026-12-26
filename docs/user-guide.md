@@ -820,6 +820,8 @@ leaves your copy as it is, asks once, and needs `gh`, signed in.
 - **`frip setup github --pr` covers every repository** when you run it outside one, or
   with `--all`. It asks one question for all of them. `frip setup make` works on one
   repository at a time.
+- **You choose the repositories from a list first**, unless you pass `--all` or `--yes`;
+  see [below](#choosing-the-repositories).
 - **A repository that needs you is skipped**, with the command to run in it: one that
   lacks a token, for example. So is one that has a pull request from frip open, does
   not need the units, or has no `.fripouille.yml` on GitHub yet, and a private one when
@@ -827,6 +829,43 @@ leaves your copy as it is, asks once, and needs `gh`, signed in.
   `frip setup github pr-title --pr`, and tokens and visibility do not matter.
 
 If one fails, the others carry on, and the exit status is not zero.
+
+#### Choosing the repositories
+
+Outside a repository, `frip setup github --pr` starts with a list of all of them:
+
+```text
+$ cd ~/work && frip setup github pr-title --pr
+scope: every instance under ~/work
+Which repositories? [x] opens a pull request there, [ ] does nothing this time.
+  [x]  1  me/api     adds github/pr-title
+  [x]  2  me/blog    adds github/pr-title
+  [x]  3  me/worker  adds github/pr-title, replacing .github/workflows/pr-title.yml
+          me/tools: nothing to add
+Numbers tick or untick, -1 records 1 as not needed for good, all and none work too.
+Enter alone goes on (run with --all to skip this step):
+```
+
+| You type | What it does |
+|---|---|
+| `2` | unticks the second repository, or ticks it again |
+| `1 3` | the same for several |
+| `-2` | marks the second as not needed, shown as `[-]`; the same again takes the mark off |
+| `none`, `all` | unticks or ticks all: `none`, then `3`, leaves only the third |
+| Enter alone | goes on |
+
+frip then shows the changes for the repositories you chose, and asks before it opens
+anything.
+
+- **Unticking is for this time only.** `frip status` still reports the unit as missing,
+  and the next run lists the repository again.
+- **Marking as not needed is for good.** frip opens a pull request that adds the units it
+  would have got to `not_needed` in that repository's
+  [instance file](#the-instance-file), and changes nothing else. It counts once merged,
+  and for `frip status` once you have pulled it.
+- **`--all` skips the list** and takes every repository that would have a checkbox, so
+  not those with the units under `not_needed`. It still asks its one question; `--yes`
+  skips both.
 
 ### `frip adopt`
 
@@ -1005,7 +1044,8 @@ not_needed:
   that unit. What else the two modes will do is [TBD]
   ([#17](https://github.com/gotofritz/fripouille/issues/17)).
 - `not_needed` lists, by component, the units it does without on purpose. You
-  write it; frip never does. `frip status` then stops reporting them as missing,
+  write it, or mark the repository in the list of
+  [`frip setup github --pr`](#choosing-the-repositories). `frip status` then stops reporting them as missing,
   and `--verbose` lists them under `not_needed`. Delete the entry when you
   change your mind. If the component has the unit after all, `frip status` warns
   and reports it as usual.
@@ -1135,15 +1175,16 @@ cd ~/work/api && frip adopt github pr-title
 Then open the pull requests, in the root:
 
 ```bash
-frip setup github pr-title --pr    # for the repositories that lack it
+frip setup github pr-title --pr    # for those you choose among the ones that lack it
 frip update --pr                   # for those that have an older version
 ```
 
 - **A repository's own copy is replaced.** When the file is there and not recorded,
   `frip setup` puts the shared one in its place. It names the file first, and the
   pull request stays open for you.
-- **To keep your own, or do without**, list the unit under `not_needed` in
-  [the instance file](#the-instance-file).
+- **To keep your own, or do without**, mark the repository as not needed
+  [in the list](#choosing-the-repositories), or write the unit under `not_needed` in
+  [the instance file](#the-instance-file) yourself.
 - **A unit is the whole file.** Put a repository's own jobs in a workflow of their own,
   and name no repository in a shared one.
 - **`main` does not wait for the check by itself.** Add `Conventional Commit title` to
