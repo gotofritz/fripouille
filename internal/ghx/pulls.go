@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -47,8 +48,8 @@ func (r *Runner) SignedIn(ctx context.Context) error {
 }
 
 // OpenPulls are the addresses of repo's open pull requests from its own
-// branches whose names start with prefix.
-func (r *Runner) OpenPulls(ctx context.Context, repo, prefix string) ([]string, error) {
+// branches whose names start with one of prefixes.
+func (r *Runner) OpenPulls(ctx context.Context, repo string, prefixes ...string) ([]string, error) {
 	type repository struct {
 		FullName string `json:"full_name"`
 	}
@@ -66,7 +67,8 @@ func (r *Runner) OpenPulls(ctx context.Context, repo, prefix string) ([]string, 
 		}
 		err := d.Decode(&page)
 		for _, p := range page {
-			if p.Head.Repo == p.Base.Repo && strings.HasPrefix(p.Head.Ref, prefix) {
+			ours := slices.ContainsFunc(prefixes, func(prefix string) bool { return strings.HasPrefix(p.Head.Ref, prefix) })
+			if ours && p.Head.Repo == p.Base.Repo {
 				out = append(out, p.URL)
 			}
 		}

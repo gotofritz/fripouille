@@ -13,8 +13,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/gotofritz/fripouille/internal/ghx"
 	"github.com/gotofritz/fripouille/internal/gitx"
+	"github.com/gotofritz/fripouille/internal/pulls"
 	"github.com/gotofritz/fripouille/internal/update"
 )
 
@@ -58,31 +58,8 @@ type updateDeps struct {
 	terminal  func(in io.Reader, errOut io.Writer) bool
 	getwd     func() (string, error)
 	now       func() time.Time
-	github    func() update.GitHub
+	github    func() pulls.GitHub
 	sleep     func(ctx context.Context, d time.Duration) error
-}
-
-// sleep waits for d, or until ctx is cancelled.
-func sleep(ctx context.Context, d time.Duration) error {
-	t := time.NewTimer(d)
-	defer t.Stop()
-	select {
-	case <-t.C:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	}
-}
-
-// gitHub is GitHub through the user's gh.
-type gitHub struct {
-	*ghx.Runner
-	*ghx.Writer
-}
-
-func newGitHub() update.GitHub {
-	r := ghx.NewRunner()
-	return gitHub{r, ghx.NewWriter(r)}
 }
 
 func newUpdateCmd(deps updateDeps) *cobra.Command {
@@ -126,7 +103,9 @@ func newUpdateCmd(deps updateDeps) *cobra.Command {
 			opts := update.Options{
 				Cwd: cwd, Here: here, All: all, Root: root,
 				Config: su.cfg, Git: gitx.NewRunner(), Store: su.store, Now: deps.now,
-				Pulls: pr, GitHub: deps.github(), Sleep: deps.sleep,
+			}
+			if pr {
+				opts.Pulls = &pulls.Options{Git: opts.Git, GitHub: deps.github(), Now: deps.now, Sleep: deps.sleep}
 			}
 			plan, err := update.Make(cmd.Context(), opts)
 			if err != nil {
@@ -229,7 +208,7 @@ func updatePulls(cmd *cobra.Command, opts update.Options, plan update.Plan, ask 
 			}
 		}
 	}
-	var pulls []update.Pull
+	var opened []pulls.Pull
 	for _, ip := range ready {
 		pull, err := update.Open(cmd.Context(), opts, ip)
 		msg := "opened " + pull.URL
@@ -237,32 +216,13 @@ func updatePulls(cmd *cobra.Command, opts update.Options, plan update.Plan, ask 
 			failed = append(failed, ip.Name)
 			msg = "failed: " + err.Error()
 		} else {
-			pulls = append(pulls, pull)
+			opened = append(opened, pull)
 		}
 		if _, err := fmt.Fprintf(out, "%s: %s\n", ip.Name, msg); err != nil {
 			return err
 		}
 	}
-	for _, p := range pulls {
-		if p.Workflow != "" {
-			if _, err := fmt.Fprintln(out, "waiting for the Terraform plans, for up to five minutes"); err != nil {
-				return err
-			}
-			break
-		}
-	}
-	err := update.Merge(cmd.Context(), opts, pulls, func(o update.Outcome) error {
-		msg := "merges when its checks pass"
-		if !o.Merges {
-			msg = "left open: " + o.Reason
-			if o.PlanURL != "" {
-				msg += "\n  plan: " + o.PlanURL
-			}
-		}
-		_, err := fmt.Fprintf(out, "%s: %s\n", o.Pull.Name, msg)
-		return err
-	})
-	if err != nil {
+	if err := mergePulls(cmd.Context(), out, *opts.Pulls, opened); err != nil {
 		return err
 	}
 	if len(failed) > 0 {
@@ -293,7 +253,7 @@ func renderPlan(cmd *cobra.Command, git *gitx.Runner, ip update.InstancePlan) er
 	case ip.Err != nil:
 		fmt.Fprintf(&b, "%s: failed: %v\n", ip.Name, ip.Err)
 	case ip.OpenPull != "":
-		fmt.Fprintf(&b, "%s: skipped, its last update is still open: %s\n", ip.Name, ip.OpenPull)
+		fmt.Fprintf(&b, "%s: skipped, a pull request from frip is still open: %s\n", ip.Name, ip.OpenPull)
 	case len(ip.Units) == 0 && len(ip.Files) == 0:
 		fmt.Fprintf(&b, "%s: nothing to update\n", ip.Name)
 	}

@@ -40,12 +40,7 @@ func Locate(ctx context.Context, cwd string, cfg config.Config, git *gitx.Runner
 	}
 	var out Located
 	for name, p := range res.Report.ByProject {
-		out = Located{Dir: dir, Name: name, GitHub: p.GitHub, Components: p.Components, Files: res.Files[name]}
-	}
-	for name, in := range h.Instances {
-		if filepath.Clean(in.Path) == dir {
-			out.Name = name
-		}
+		out = Located{Dir: dir, Name: h.NameOf(dir), GitHub: p.GitHub, Components: p.Components, Files: res.Files[name]}
 	}
 	return out, nil
 }
