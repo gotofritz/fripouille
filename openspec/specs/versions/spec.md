@@ -9,7 +9,7 @@ it last received, so drift and updates can be stated exactly.
 ## Requirements
 
 ### Requirement: Unit identity
-A unit SHALL be a piece of a strand that frip versions as a whole, identified by the strand and the unit's name, written `<strand>/<name>`. The make units SHALL be the shared includes, each held by a component; no other target or Makefile SHALL be a unit. The only github unit SHALL be `github/settings`, held by component `.` for the whole instance. Neither function nor repository SHALL be part of the key.
+A unit SHALL be a piece of a strand that frip versions as a whole, identified by the strand and the unit's name, written `<strand>/<name>`. The make units SHALL be the shared includes, each held by a component; no other target or Makefile SHALL be a unit. The github units SHALL be `github/settings` and `github/pr-title`, held by component `.` for the whole instance. Neither function nor repository SHALL be part of the key.
 
 #### Scenario: Unit key
 - **WHEN** go cli component `api/.` and go library component `lib/.` both have `mk/go.mk`
@@ -23,6 +23,10 @@ A unit SHALL be a piece of a strand that frip versions as a whole, identified by
 - **WHEN** component `api/.` has `mk/release.mk` and a `seed-db` target in its `Makefile`
 - **THEN** neither is a unit
 
+#### Scenario: Other workflow
+- **WHEN** an instance has `.github/workflows/ci.yml`
+- **THEN** it is not a unit
+
 ### Requirement: Canonical versions in the hub
 The hub SHALL hold a `units` map from unit key to numbered versions. Each version SHALL record the instance it came from, the commit, the path of the unit's main file in that repository (for `make`, the include; for `github/settings`, `infra/modules/repository/main.tf`), and the unit's fingerprint. Numbers SHALL start at 1 and increase by 1 per adopted version of that unit.
 
@@ -31,7 +35,7 @@ The hub SHALL hold a `units` map from unit key to numbered versions. Each versio
 - **THEN** the hub has `make/go` version 1 with `from: fripouille`, `commit: a939817`, `path: mk/go.mk` and the unit's fingerprint
 
 ### Requirement: Version content in the store
-The content of each version SHALL be kept in the store in the folder `units/<unit key>/<number>/`, holding the unit's files byte for byte as adopted: a shared include and its helper files under their paths relative to the component's `mk/` folder, and `github/settings` under its paths from the instance's top folder. It SHALL NOT be changed once written, and reading it SHALL NOT depend on the repository it came from.
+The content of each version SHALL be kept in the store in the folder `units/<unit key>/<number>/`, holding the unit's files byte for byte as adopted: a shared include and its helper files under their paths relative to the component's `mk/` folder, and a github unit under its paths from the instance's top folder. It SHALL NOT be changed once written, and reading it SHALL NOT depend on the repository it came from.
 
 #### Scenario: Content kept
 - **WHEN** version 1 of `make/go` was adopted from fripouille's `mk/go.mk` and `mk/go/check-coverage.sh`
@@ -68,7 +72,7 @@ A unit SHALL have one fingerprint, over the path, as in the store, and content o
 - **THEN** their `make/go` fingerprints are equal
 
 ### Requirement: Units a repository does not need
-A repository's `.fripouille.yml` SHALL accept a `not_needed` map from component path to a list of unit keys, written by the user. It declares that the component does without those units on purpose. A key that is not a unit of any strand SHALL be a warning, and SHALL otherwise be ignored. No frip command SHALL add or remove entries. When the component holds a unit it declares as not needed, `frip status` SHALL warn, naming both, and report the unit as if it were not declared.
+A repository's `.fripouille.yml` SHALL accept a `not_needed` map from component path to a list of unit keys. It declares that the component does without those units on purpose. A key that is not a unit of any strand SHALL be a warning, and SHALL otherwise be ignored. When the component holds a unit it declares as not needed, `frip status` SHALL warn, naming both, and report the unit as if it were not declared.
 
 #### Scenario: Declared
 - **WHEN** `.fripouille.yml` has `not_needed: { .: [github/settings] }`
@@ -85,3 +89,10 @@ A repository's `.fripouille.yml` SHALL accept a `not_needed` map from component 
 #### Scenario: Changed mind
 - **WHEN** the user deletes the entry
 - **THEN** the next `frip status` lists the unit as missing again
+
+### Requirement: Who writes not_needed
+The user SHALL write the `not_needed` entries. frip SHALL add one only when the user unticks a repository in the list of `frip setup --pr`, in a pull request, and SHALL never remove one.
+
+#### Scenario: Unit set up elsewhere
+- **WHEN** the user runs `frip setup`, `frip update`, `frip adopt` or `frip status` without unticking a repository
+- **THEN** no `not_needed` entry changes

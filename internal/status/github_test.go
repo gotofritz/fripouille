@@ -89,6 +89,28 @@ func TestRun_repositoryUnit(t *testing.T) {
 	}
 }
 
+func TestRun_titleUnit(t *testing.T) {
+	const file = ".github/workflows/pr-title.yml"
+	title := map[string][]byte{file: []byte("name: PR title\n")}
+	units := settingsUnits("x")
+	units["github/pr-title"] = hub.Unit{Versions: map[int]hub.Version{1: {Fingerprint: fingerprint.OfFiles(title)}}}
+	root := t.TempDir()
+	repoWith(t, filepath.Join(root, "title"), "components: {}\nsynced:\n  .:\n    github/pr-title: { version: 1, path: "+file+" }\n", title)
+	repoWith(t, filepath.Join(root, "settings"), "components: {}\n", settingsFiles())
+
+	res := run(t, status.Options{Root: root, Units: units})
+	s := github(t, res, "title")
+	u := s.Components["."].Units["pr-title"]
+	if u.Version != (status.Version{State: "current", Synced: 1, Latest: 1}) || u.Setup != nil {
+		t.Errorf("unit = %+v", u)
+	}
+	for name, want := range map[string][]string{"title": {"settings"}, "settings": {"pr-title"}} {
+		if got := github(t, res, name).MissingUnits["."]; !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: missing = %v, want %v", name, got, want)
+		}
+	}
+}
+
 func TestRun_missingRepositoryUnit(t *testing.T) {
 	root := t.TempDir()
 	repoWith(t, filepath.Join(root, "luthor"), "components: {}\n", map[string][]byte{"infra/repository.tf": []byte("x\n")})

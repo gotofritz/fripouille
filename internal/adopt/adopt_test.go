@@ -438,6 +438,24 @@ func TestRepositoryUnit(t *testing.T) {
 	}
 }
 
+func TestRepositoryUnit_title(t *testing.T) {
+	const file = ".github/workflows/pr-title.yml"
+	e := newEnv(t)
+	dir := filepath.Join(e.root, "api")
+	write(t, filepath.Join(dir, file), "name: PR title\n")
+	withSettings(t, dir)
+	res, err := e.adoptFrom(t, "github", dir, "pr-title", "")
+	if want := (adopt.Result{Instance: "api", Component: ".", Unit: "github/pr-title", Version: 1, Created: true}); err != nil || res != want {
+		t.Fatalf("Run() = %+v, %v; want %+v", res, err, want)
+	}
+	if files, err := e.store.Version("github/pr-title", 1); err != nil || !reflect.DeepEqual(files, map[string][]byte{file: []byte("name: PR title\n")}) {
+		t.Errorf("version 1 = %q, %v", files, err)
+	}
+	if h, err := e.store.Hub(); err != nil || h.Units[unitSettings].Latest() != 0 {
+		t.Errorf("settings have version %d, %v; want none", h.Units[unitSettings].Latest(), err)
+	}
+}
+
 func TestRepositoryUnit_refusals(t *testing.T) {
 	tests := []struct {
 		name            string
@@ -446,7 +464,7 @@ func TestRepositoryUnit_refusals(t *testing.T) {
 		want            string
 	}{
 		{name: "another component", unit: "settings", component: "infra", want: "whole repository"},
-		{name: "not a unit", unit: "ci", want: "ci is not a unit"},
+		{name: "not a unit", unit: "ci", want: "ci is not a unit of the github strand: its units are pr-title and settings"},
 		{name: "workflow edited", change: func(t *testing.T, dir string) { write(t, filepath.Join(dir, workflow), "x\n") }, unit: "settings", want: workflow},
 		{name: "new module file", change: func(t *testing.T, dir string) {
 			write(t, filepath.Join(dir, "infra/modules/repository/new.tf"), "x\n")

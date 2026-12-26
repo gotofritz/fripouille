@@ -40,6 +40,7 @@ it works, how to do the usual tasks, and what each command does.
   - [The instance file](#the-instance-file)
   - [Shared includes](#shared-includes)
   - [GitHub settings](#github-settings)
+  - [Shared workflows](#shared-workflows)
 - [Glossary](#glossary)
 
 ## Introduction
@@ -445,7 +446,7 @@ If the new version removed helper files, delete them by hand: `cp` does not.
 3. Run `frip setup make`. With no old targets to move, all that is left is to give
    the settings the new `Makefile` asks for, such as `BIN`.
 4. If the repository is on GitHub and public, run `frip setup github` too, for its
-   [GitHub settings](#github-settings).
+   [GitHub settings](#github-settings) and [shared workflows](#shared-workflows).
 
 From then on `frip update` keeps it current, like the others.
 
@@ -746,12 +747,12 @@ The github strand reads the files GitHub does, from the repository's top folder:
 workflows, `action.yml` files, `dependabot.yml`, `CODEOWNERS`, and the pull
 request and issue templates in `.github/`. It also reads Terraform files
 (`*.tf`, `*.tfvars` and the lock file) anywhere. It compares them whole, and never
-runs `terraform`. Its one unit, `github/settings`, belongs to the whole
-repository: it is listed under component `.`, and every repository should have
-it or say that it does not need it.
+runs `terraform`. Its units, `github/settings` and `github/pr-title`, belong to the
+whole repository: they are listed under component `.`, and every repository should
+have them or say that it does not need them.
 
-That unit also needs two variables and two secrets on GitHub, and a workflow run
-that applies it. For each repository that has the unit, `frip status` asks GitHub
+The settings also need two variables and two secrets on GitHub, and a workflow run
+that applies it. For each repository that has them, `frip status` asks GitHub
 about them through `gh`, and puts the answer in the unit's `setup`:
 
 | `state` | Meaning | In `issues` |
@@ -779,7 +780,8 @@ The summary is made to be piped to `yq`: see
 ```bash
 cd ~/work/worker && frip setup make    # the component you are in
 frip setup make --component ui         # another component
-frip setup github                      # the GitHub settings, and what they need
+frip setup github                      # shared workflows, and the settings with what they need
+frip setup github pr-title             # only that unit
 frip setup make --pr                   # open a pull request instead
 frip setup github --pr                 # in the root: every repository that lacks something
 ```
@@ -792,14 +794,15 @@ makes its own: nothing you have checked out changes, and nothing is pushed.
 
 On a terminal frip lists everything it will do, including the files it replaces, and
 asks once. Without a terminal it only prints the list, unless you pass `--yes`.
-What is there already is left alone, so you can run it again at any time. Units
-under `not_needed`, and ones that are there but not recorded, are left alone too.
+What is there already is left alone, so you can run it again at any time, and so are
+units under `not_needed`. A shared include that is there but not recorded is left alone
+too. A github unit that is not recorded is replaced by the shared one.
 
 If the branch already exists, frip adds no files. Merge the branch, or delete it to
 start again.
 
 What `frip setup github` does outside the repository, and its options, is under
-[GitHub settings](#github-settings). `frip setup make` uses the network only with `--pr`.
+[GitHub settings](#github-settings). Other units use the network only with `--pr`.
 
 #### Setup pull requests
 
@@ -817,11 +820,45 @@ leaves your copy as it is, asks once, and needs `gh`, signed in.
 - **`frip setup github --pr` covers every repository** when you run it outside one, or
   with `--all`. It asks one question for all of them. `frip setup make` works on one
   repository at a time.
+- **You choose the repositories from a list first**, unless you pass `--all` or `--yes`;
+  see [below](#choosing-the-repositories).
 - **A repository that needs you is skipped**, with the command to run in it: one that
   lacks a token, for example. So is one that has a pull request from frip open, does
-  not need the unit, is private, or has no `.fripouille.yml` on GitHub yet.
+  not need the units, or has no `.fripouille.yml` on GitHub yet, and a private one when
+  the settings are among the units. Name another unit, as in
+  `frip setup github pr-title --pr`, and tokens and visibility do not matter.
 
 If one fails, the others carry on, and the exit status is not zero.
+
+#### Choosing the repositories
+
+Outside a repository, `frip setup github --pr` starts with a list of all of them:
+
+```text
+$ cd ~/work && frip setup github pr-title --pr
+scope: every instance under ~/work
+Which repositories? [x] gets the units, [ ] is recorded as not needing them.
+  [x]  1  me/api     adds github/pr-title
+  [x]  2  me/blog    adds github/pr-title
+  [x]  3  me/worker  adds github/pr-title, replacing .github/workflows/pr-title.yml
+          me/tools: nothing to add
+Numbers tick or untick, all and none work too.
+Enter alone goes on (run with --all to skip this step):
+```
+
+Type `2` to untick the second repository, and again to tick it; `1 3` does several. `none`,
+then `3`, leaves only the third ticked. Enter alone goes on. frip then shows the changes,
+and asks before it opens anything.
+
+- **Ticked** repositories get a pull request with the units they lack.
+- **Unticked** ones do without them: frip opens a pull request that adds the units to
+  `not_needed` in the repository's [instance file](#the-instance-file), and changes
+  nothing else. It counts once merged, and for `frip status` once you have pulled it.
+- **To leave everything as it is**, answer no, or press Ctrl-C in the list.
+- **To try a unit in one repository first**, run the command inside it.
+- **`--all` skips the list** and takes every repository that would have a checkbox, so
+  not those with the units under `not_needed`. It still asks its one question; `--yes`
+  skips both.
 
 ### `frip adopt`
 
@@ -832,6 +869,7 @@ canonical version of it:
 cd ~/work/api && frip adopt make go            # mk/go.mk of the component you are in
 frip adopt make typescript --component ui      # another component
 frip adopt github settings                     # the whole repository's settings
+frip adopt github pr-title                     # a shared workflow
 ```
 
 The unit's files, such as the include and its helper files, as committed (commit
@@ -842,7 +880,7 @@ the latest version, so you update first. A unit that already matches the
 latest version is recorded, not added again. A single target cannot be
 adopted: move it into an include.
 
-`frip adopt github settings` works from any folder of the repository, and takes
+`frip adopt github <name>` works from any folder of the repository, and takes
 no `--component`.
 
 ### `frip update`
@@ -999,7 +1037,8 @@ not_needed:
   that unit. What else the two modes will do is [TBD]
   ([#17](https://github.com/gotofritz/fripouille/issues/17)).
 - `not_needed` lists, by component, the units it does without on purpose. You
-  write it; frip never does. `frip status` then stops reporting them as missing,
+  write it, or untick the repository in the list of
+  [`frip setup github --pr`](#choosing-the-repositories). `frip status` then stops reporting them as missing,
   and `--verbose` lists them under `not_needed`. Delete the entry when you
   change your mind. If the component has the unit after all, `frip status` warns
   and reports it as usual.
@@ -1109,6 +1148,43 @@ Then push the branch and open a pull request, or let `--pr` do both. The merge a
 the settings, and
 [`frip status`](#frip-status) says whether they work. `infra/README.md` has the
 same setup step by step, to do or check by hand.
+
+### Shared workflows
+
+A workflow that does the same thing everywhere is a unit of its own, recorded under
+component `.` like the settings:
+
+| Unit | File | What it does |
+|---|---|---|
+| `github/pr-title` | `.github/workflows/pr-title.yml` | checks that a pull request's title is a [Conventional Commit](https://www.conventionalcommits.org), since a squash merge makes it the commit |
+
+To share one, adopt it in the repository where it is right, and get `.fripouille.yml`
+with the new version onto its `main`:
+
+```bash
+cd ~/work/api && frip adopt github pr-title
+```
+
+Then open the pull requests, in the root:
+
+```bash
+frip setup github pr-title --pr    # for those you choose among the ones that lack it
+frip update --pr                   # for those that have an older version
+```
+
+- **A repository's own copy is replaced.** When the file is there and not recorded,
+  `frip setup` puts the shared one in its place. It names the file first, and the
+  pull request stays open for you.
+- **To keep your own, or do without**, untick the repository
+  [in the list](#choosing-the-repositories), or write the unit under `not_needed` in
+  [the instance file](#the-instance-file) yourself.
+- **A unit is the whole file.** Put a repository's own jobs in a workflow of their own,
+  and name no repository in a shared one.
+- **`main` does not wait for the check by itself.** Add `Conventional Commit title` to
+  `required_checks` in `infra/main.tf`, after the workflow is on `main`: a check that
+  never runs blocks every pull request.
+- If GitHub refuses the push of a workflow over HTTPS, run
+  `gh auth refresh -s workflow`.
 
 ## Glossary
 

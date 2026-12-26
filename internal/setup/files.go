@@ -20,6 +20,8 @@ import (
 	"github.com/gotofritz/fripouille/internal/strand"
 )
 
+const mergesItself = "it merges by itself when its required checks pass"
+
 // filesPlanner plans the branch with the units a component lacks and the
 // first version of the files that are its own.
 type filesPlanner struct {
@@ -29,6 +31,9 @@ type filesPlanner struct {
 	in   scan.Located
 	inst instance.File
 	comp string
+	// names are the units to set up, and notStored those asked for that the
+	// store lacks.
+	names, notStored []string
 	// from is where the pull request starts from; nil for a local branch.
 	from *pulls.Start
 
@@ -40,11 +45,12 @@ type filesPlanner struct {
 // put on it, and what is left to the user. settings are the repository's on
 // GitHub, for the strand that needs them.
 func (f *filesPlanner) plan(ctx context.Context, p *Plan, settings *strand.Settings) error {
+	wide := strand.RepositoryWide(f.opts.Strand)
 	owned := f.in.Files
-	if !strand.RepositoryWide(f.opts.Strand) {
+	if !wide {
 		owned = f.in.Owned(f.comp)
 	}
-	names := f.missing(p, owned)
+	names, unrecorded := f.missing(p, owned)
 	branch := "frip/setup-" + f.opts.Strand.Name()
 	if f.comp != "." {
 		branch += "-" + strings.ReplaceAll(f.comp, "/", "-")
@@ -68,7 +74,7 @@ func (f *filesPlanner) plan(ctx context.Context, p *Plan, settings *strand.Setti
 	if err != nil {
 		return err
 	}
-	adds := make([]string, 0, len(names))
+	without, adds := yml, make([]string, 0, len(names))
 	for _, name := range names {
 		key := strand.UnitKey(f.opts.Strand, name)
 		n := f.hub.Units[key].Latest()
@@ -79,6 +85,9 @@ func (f *filesPlanner) plan(ctx context.Context, p *Plan, settings *strand.Setti
 		if yml, err = instance.WithSynced(yml, f.comp, key, instance.Synced{Version: n, Path: path.Join(f.comp, f.uz.Main(name))}); err != nil {
 			return err
 		}
+		if without, err = instance.WithNotNeeded(without, f.comp, key); err != nil {
+			return err
+		}
 		units[name] = f.add(name, version, committed)
 		adds = append(adds, fmt.Sprintf("%s version %d", key, n))
 	}
@@ -86,10 +95,12 @@ func (f *filesPlanner) plan(ctx context.Context, p *Plan, settings *strand.Setti
 		f.files[instance.FileName] = yml
 	}
 	var leave []Manual
-	if settings != nil {
-		leave = f.settingsStarter(ctx, *settings, committed, len(names) > 0)
-	} else {
+	settingsUnit := func(n string) bool { return needsOutside(f.opts.Strand, n) }
+	switch {
+	case !wide:
 		leave = f.makefileStarter(ctx, owned, units)
+	case settings != nil && !slices.ContainsFunc(unrecorded, settingsUnit):
+		leave = f.settingsStarter(ctx, *settings, slices.ContainsFunc(names, settingsUnit))
 	}
 	switch {
 	case branchExists && len(f.files) > 0:
@@ -102,11 +113,60 @@ func (f *filesPlanner) plan(ctx context.Context, p *Plan, settings *strand.Setti
 	p.Leave = append(p.Leave, leave...)
 	step, err := f.step(ctx, branch, adds, leave)
 	p.Steps = append(p.Steps, step)
+	if err == nil && f.from != nil {
+		p.Brief = f.brief(names, step)
+		if len(names) > 0 {
+			p.without = f.withoutStep(branch, names, without)
+			p.withoutBrief = fmt.Sprintf("records %s as not needed", and(f.keys(names)))
+		}
+	}
 	return err
 }
 
-// missing lists the units to add, and notes the ones left alone.
-func (f *filesPlanner) missing(p *Plan, owned []string) []string {
+// brief says what step does in a few words.
+func (f *filesPlanner) brief(names []string, step Step) string {
+	text := "adds a first " + and(f.first)
+	if len(names) > 0 {
+		text = "adds " + and(f.keys(names))
+	}
+	switch len(step.changed) {
+	case 0:
+		return text
+	case 1:
+		return text + ", replacing " + step.changed[0]
+	default:
+		return fmt.Sprintf("%s, replacing %d files", text, len(step.changed))
+	}
+}
+
+// withoutStep opens a pull request whose only change is yml, the instance file
+// that declares the units called names as not needed.
+func (f *filesPlanner) withoutStep(branch string, names []string, yml []byte) *Step {
+	keys := and(f.keys(names))
+	c := pulls.Change{
+		Start: *f.from, Name: f.from.Repo, Dir: f.in.Dir, Files: map[string][]byte{instance.FileName: yml}, Branch: branch + "-",
+		Title: fmt.Sprintf("chore: frip setup %s: do without %s", f.opts.Strand.Name(), keys),
+		Body: fmt.Sprintf("From `frip setup %s`:\n\n- records %s as not needed, in `%s`\n\nfrip then stops offering it here. Delete the entry to change your mind.\n",
+			f.opts.Strand.Name(), keys, instance.FileName),
+	}
+	return &Step{
+		Text:    fmt.Sprintf("record %s as not needed in a pull request", keys),
+		Details: []string{mergesItself},
+		open:    func(ctx context.Context) (pulls.Pull, error) { return pulls.Open(ctx, *f.opts.Pulls, c) },
+	}
+}
+
+// keys are the unit keys of names.
+func (f *filesPlanner) keys(names []string) []string {
+	keys := make([]string, 0, len(names))
+	for _, n := range names {
+		keys = append(keys, strand.UnitKey(f.opts.Strand, n))
+	}
+	return keys
+}
+
+// places are the components, as far as missing units go.
+func (f *filesPlanner) places() map[string]strand.Place {
 	places := map[string]strand.Place{".": {Files: f.in.Files}}
 	if !strand.RepositoryWide(f.opts.Strand) {
 		places = map[string]strand.Place{".": {Files: f.in.Owned(".")}}
@@ -119,25 +179,44 @@ func (f *filesPlanner) missing(p *Plan, owned []string) []string {
 		place.Files = append(slices.Clone(place.Files), "Makefile") // it is about to have one
 	}
 	places[f.comp] = place
-	var names []string
-	for _, name := range strand.Missing(f.opts.Strand, places, stack.Languages(), func(string) bool { return true })[f.comp] {
-		key := strand.UnitKey(f.opts.Strand, name)
+	return places
+}
+
+// lacks lists the units the component should have and does not.
+func (f *filesPlanner) lacks() []string {
+	return strand.Missing(f.opts.Strand, f.places(), stack.Languages(), func(string) bool { return true })[f.comp]
+}
+
+// expects reports whether the component lacks the unit called key.
+func (f *filesPlanner) expects(key string) bool {
+	return slices.ContainsFunc(f.lacks(), func(n string) bool { return strand.UnitKey(f.opts.Strand, n) == key })
+}
+
+// missing lists the units to add, and those among them that are there but not
+// recorded, and notes the ones left alone.
+func (f *filesPlanner) missing(p *Plan, owned []string) (names, unrecorded []string) {
+	for _, name := range f.lacks() {
 		switch {
-		case slices.Contains(f.inst.NotNeeded[f.comp], key):
-			p.Notes = append(p.Notes, key+" is declared as not needed: left out")
-		case f.hub.Units[key].Latest() == 0:
-			p.Notes = append(p.Notes, fmt.Sprintf("the store has no %s: %s in a repository that has it adds it", key, adoptCommand(f.opts.Strand, name, ".")))
-		default:
+		case slices.Contains(f.names, name):
 			names = append(names, name)
+		case slices.Contains(f.notStored, name):
+			p.Notes = append(p.Notes, notStored(f.opts.Strand, name))
 		}
 	}
 	for _, u := range f.uz.Units(owned, stack.Languages()) {
 		key := strand.UnitKey(f.opts.Strand, u.Name)
-		if _, ok := f.inst.Synced[f.comp][key]; !ok {
+		_, recorded := f.inst.Synced[f.comp][key]
+		wanted := slices.Contains(f.names, u.Name)
+		switch {
+		case recorded || !wanted && !slices.Contains(f.notStored, u.Name):
+		case wanted && strand.RepositoryWide(f.opts.Strand):
+			names, unrecorded = append(names, u.Name), append(unrecorded, u.Name)
+		default:
 			p.Notes = append(p.Notes, fmt.Sprintf("%s is there but not recorded: left alone; %s records it", key, adoptCommand(f.opts.Strand, u.Name, f.comp)))
 		}
 	}
-	return names
+	sort.Strings(names)
+	return names, unrecorded
 }
 
 // add puts a unit's files on the branch, in place of any at its paths, and
@@ -184,7 +263,7 @@ func (f *filesPlanner) makefileStarter(ctx context.Context, owned []string, unit
 
 // settingsStarter adds the repository's own Terraform files when nothing
 // has its settings yet, else returns them for the user to merge.
-func (f *filesPlanner) settingsStarter(ctx context.Context, s strand.Settings, committed []string, adding bool) []Manual {
+func (f *filesPlanner) settingsStarter(ctx context.Context, s strand.Settings, adding bool) []Manual {
 	var there []string
 	own := false // the unit's module is in use, or about to be
 	for _, p := range f.in.Files {
@@ -296,6 +375,7 @@ func (f *filesPlanner) step(ctx context.Context, branch string, adds []string, l
 	if len(removed) > 0 {
 		s.Details = append(s.Details, "removing "+and(removed))
 	}
+	s.changed = slices.Concat(replaced, removed)
 	for _, p := range untracked {
 		s.Details = append(s.Details, p+" is in your working folder but not committed: move it before you switch to the branch")
 	}
@@ -303,7 +383,7 @@ func (f *filesPlanner) step(ctx context.Context, branch string, adds []string, l
 	if f.from != nil {
 		c := f.change(branch+"-", msg, description{adds: adds, first: f.first, replaced: replaced, removed: removed, leave: leave, applies: f.applies()})
 		if c.LeaveOpen == "" {
-			s.Details = append(s.Details, "it merges by itself when its required checks pass")
+			s.Details = append(s.Details, mergesItself)
 		} else {
 			s.Details = append(s.Details, "it stays open for you: "+c.LeaveOpen)
 		}

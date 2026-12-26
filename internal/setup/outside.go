@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gotofritz/fripouille/internal/hcp"
+	"github.com/gotofritz/fripouille/internal/instance"
 	"github.com/gotofritz/fripouille/internal/strand"
 )
 
@@ -79,7 +80,7 @@ func readSettings(ctx context.Context, gh GitHub, repo string) (*strand.Settings
 	case err != nil:
 		return nil, err
 	case !r.Public:
-		return nil, refuse("%s is private, and these settings need a public repository: on GitHub's free plan a private one has no rulesets", repo)
+		return nil, refuse("%s is private, and these settings need a public repository: on GitHub's free plan a private one has no rulesets. To do without them, put github/settings under not_needed in %s", repo, instance.FileName)
 	case !r.Admin:
 		return nil, refuse("the account gh uses is not an admin of %s", repo)
 	}

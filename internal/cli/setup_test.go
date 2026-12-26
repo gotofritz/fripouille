@@ -60,6 +60,7 @@ func addSetupUnits(t *testing.T, u updateEnv) *setupEnv {
 	files := map[string][]byte{}
 	for key, content := range map[string]map[string][]byte{
 		"make/common":     {"common.mk": []byte("help:\n\techo\n")},
+		"github/pr-title": {".github/workflows/pr-title.yml": []byte("name: PR title\n")},
 		"github/settings": {"infra/modules/repository/main.tf": []byte("resource {}\n")},
 	} {
 		h.Units[key] = hub.Unit{Versions: map[int]hub.Version{1: {From: "x", Commit: "abc", Path: "x", Fingerprint: fingerprint.OfFiles(content)}}}
@@ -141,15 +142,31 @@ func TestSetup_make(t *testing.T) {
 func TestSetup_misuse(t *testing.T) {
 	e := newSetupEnv(t)
 	for want, args := range map[string][]string{
-		`unknown strand "docker"`: {"docker"},
-		"--org is for":            {"make", "--org", "x"},
-		"--renew is for":          {"make", "--renew"},
-		"--workspace is for":      {"make", "--workspace", "x"},
-		"accepts 1 arg":           {},
+		`unknown strand "docker"`:                 {"docker"},
+		"--org is for":                            {"make", "--org", "x"},
+		"--renew is for":                          {"make", "--renew"},
+		"--workspace is for":                      {"make", "--workspace", "x"},
+		"accepts between 1 and 2 arg":             {},
+		"ci is not a unit":                        {"github", "ci"},
+		"--org is for frip setup github settings": {"github", "pr-title", "--org", "x"},
 	} {
 		if _, _, err := e.run(t, "", args...); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("setup %v: error = %v, want %q", args, err, want)
 		}
+	}
+}
+
+func TestSetup_oneUnit(t *testing.T) {
+	e := newSetupEnv(t)
+	calls := fakeGH(t, map[string]string{})
+	if _, stderr, err := e.run(t, "", "github", "pr-title", "--yes"); err != nil || !strings.Contains(stderr, "created branch frip/setup-github") {
+		t.Errorf("stderr = %s, error = %v", stderr, err)
+	}
+	if _, err := os.Stat(calls); err == nil {
+		t.Error("frip setup github pr-title ran gh")
+	}
+	if got := gitT(t, e.inst, "show", "frip/setup-github:.github/workflows/pr-title.yml"); strings.TrimSpace(got) != "name: PR title" {
+		t.Errorf("workflow = %q", got)
 	}
 }
 

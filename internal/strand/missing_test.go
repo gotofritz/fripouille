@@ -45,7 +45,7 @@ func TestMissing(t *testing.T) {
 			"a unit of the whole repository", "github",
 			map[string]strand.Place{".": {}},
 			everything,
-			map[string][]string{".": {"settings"}},
+			map[string][]string{".": {"pr-title", "settings"}},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

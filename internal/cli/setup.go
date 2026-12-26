@@ -28,6 +28,9 @@ type setupAsker interface {
 	confirmer
 	// Pick has the user choose one of names.
 	Pick(question string, names []string) (string, error)
+	// Choose has the user tick which of rows to set up; others are shown only.
+	// It returns nil when the user breaks off.
+	Choose(rows []row, others []string) ([]bool, error)
 }
 
 func newTerminalSetupAsker(in io.Reader, out io.Writer) setupAsker {
@@ -85,32 +88,34 @@ func newSetupCmd(deps setupDeps) *cobra.Command {
 	var component, org, workspace string
 	var renew, yes, pr, all bool
 	cmd := &cobra.Command{
-		Use:   "setup <strand>",
+		Use:   "setup <strand> [<unit>]",
 		Short: "Give this repository a strand: what it is missing, on a new branch",
 		Long: "Setup adds the units of a strand that this repository is missing, and a first\n" +
 			"version of the files that are its own, on a new branch frip/setup-<strand>.\n" +
-			"Your checked-out branch, index and files are not changed, and nothing is pushed.\n\n" +
+			"Your checked-out branch, index and files are not changed, and nothing is pushed.\n" +
+			"With a unit, such as github pr-title, it adds only that one.\n\n" +
 			"frip setup github also sees to what the settings need outside the repository:\n" +
 			"a workspace in HCP Terraform, and Actions variables and secrets on GitHub.\n\n" +
 			"With --pr it starts from the default branch on GitHub instead, makes no local\n" +
 			"branch, and opens a pull request. GitHub merges it once its required checks pass\n" +
 			"if it only adds shared files; else it stays open for you. frip setup github --pr\n" +
-			"covers every repository when you run it outside one, or with --all.\n\n" +
+			"covers every repository when you run it outside one, or with --all. Outside one,\n" +
+			"it first lists them for you to choose from; --all skips the list.\n\n" +
 			"It shows everything first and asks once. What is there already is left alone, so\n" +
 			"it can be run again.",
-		Example: "  frip setup make\n  frip setup make --component ui\n  frip setup github\n  frip setup github --renew\n  frip setup github --pr",
-		Args:    cobra.ExactArgs(1),
+		Example: "  frip setup make\n  frip setup make --component ui\n  frip setup github\n  frip setup github --renew\n  frip setup github --pr\n  frip setup github pr-title --pr",
+		Args:    cobra.RangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := findStrand(args[0])
 			if err != nil {
 				return err
 			}
-			if _, ok := s.(strand.Needer); !ok {
-				for _, name := range []string{"org", "workspace", "renew"} {
-					if cmd.Flags().Changed(name) {
-						return fmt.Errorf("--%s is for frip setup github", name)
-					}
-				}
+			unit := ""
+			if len(args) == 2 {
+				unit = args[1]
+			}
+			if err := settingsFlags(cmd, s, unit); err != nil {
+				return err
 			}
 			if all && !pr {
 				return errors.New("--all needs --pr")
@@ -124,7 +129,7 @@ func newSetupCmd(deps setupDeps) *cobra.Command {
 				return fmt.Errorf("working folder: %w", err)
 			}
 			opts := setup.Options{
-				Cwd: cwd, Component: component, Strand: s,
+				Cwd: cwd, Component: component, Strand: s, Unit: unit,
 				Config: env.cfg, Git: env.store.Git(), Store: env.store,
 				Outside: setup.Outside{
 					GitHub: ghx.NewRunner(),
@@ -159,12 +164,12 @@ func newSetupCmd(deps setupDeps) *cobra.Command {
 					return fmt.Errorf("--%s is for one repository: run it there, without --all", name)
 				}
 			}
-			return setupEverywhere(cmd, opts, env, ask, yes)
+			return setupEverywhere(cmd, opts, env, ask, yes, all)
 		},
 	}
 	cmd.Flags().StringVar(&component, "component", "", "component path in the repository, for make (default: the component holding the current folder)")
 	cmd.Flags().BoolVar(&pr, "pr", false, "open a pull request on GitHub, and merge it when its checks pass if there is nothing for you to look at")
-	cmd.Flags().BoolVar(&all, "all", false, "github: set up every repository under the root, with --pr")
+	cmd.Flags().BoolVar(&all, "all", false, "github: set up every repository under the root without choosing from a list, with --pr")
 	cmd.Flags().BoolVar(&yes, "yes", false, "go ahead without asking")
 	cmd.Flags().StringVar(&org, "org", "", "github: the HCP Terraform organization (default: your only one)")
 	cmd.Flags().StringVar(&workspace, "workspace", "", "github: the HCP Terraform workspace (default: <repository>-workspace)")
@@ -172,8 +177,26 @@ func newSetupCmd(deps setupDeps) *cobra.Command {
 	return cmd
 }
 
-// setupEverywhere sets up every instance under the root.
-func setupEverywhere(cmd *cobra.Command, opts setup.Options, env environment, ask setupAsker, yes bool) error {
+// settingsFlags refuses the flags for the settings with a strand or unit that
+// needs nothing outside the repository.
+func settingsFlags(cmd *cobra.Command, s strand.Strand, unit string) error {
+	command := "frip setup github"
+	n, ok := s.(strand.Needer)
+	if ok && unit != "" {
+		_, ok = n.Needs(unit)
+		command += " settings"
+	}
+	for _, name := range []string{"org", "workspace", "renew"} {
+		if !ok && cmd.Flags().Changed(name) {
+			return fmt.Errorf("--%s is for %s", name, command)
+		}
+	}
+	return nil
+}
+
+// setupEverywhere sets up every instance under the root, or those the user
+// chooses among them unless yes or all.
+func setupEverywhere(cmd *cobra.Command, opts setup.Options, env environment, ask setupAsker, yes, all bool) error {
 	h, err := env.store.Hub()
 	if err != nil {
 		return err
@@ -192,6 +215,18 @@ func setupEverywhere(cmd *cobra.Command, opts setup.Options, env environment, as
 	if _, err := fmt.Fprintf(cmd.OutOrStdout(), "scope: every instance under %s\n", tidy(opts.Root, home)); err != nil {
 		return err
 	}
+	if ask != nil && !yes && !all && slices.ContainsFunc(plans, func(p setup.Plan) bool { return len(p.Steps) > 0 }) {
+		chosen, err := choose(ask, plans)
+		if err != nil {
+			return err
+		}
+		if !slices.ContainsFunc(chosen, func(p setup.Plan) bool { return len(p.Steps) > 0 }) {
+			if _, err := fmt.Fprintln(cmd.ErrOrStderr(), "nothing chosen, nothing changed"); err != nil {
+				return err
+			}
+		}
+		return setupPulls(cmd, opts, chosen, ask, yes, true)
+	}
 	var show []setup.Plan
 	for _, p := range plans {
 		if len(p.Steps)+len(p.Notes)+len(p.Leave) > 0 || p.Skipped != "" || p.Err != nil {
@@ -206,6 +241,38 @@ func setupEverywhere(cmd *cobra.Command, opts setup.Options, env environment, as
 	return setupPulls(cmd, opts, show, ask, yes, true)
 }
 
+// choose returns the plans for the repositories the user ticks, those to record
+// the others as not needing the units, and any with an error or with work left
+// to the user.
+func choose(ask setupAsker, plans []setup.Plan) ([]setup.Plan, error) {
+	var ready, chosen []setup.Plan
+	var rows []row
+	var others []string
+	for _, p := range plans {
+		if len(p.Steps) > 0 {
+			r := row{name: p.Subject, ticked: p.Brief, unticked: "left alone: it lacks no unit"}
+			if without, ok := p.DoWithout(); ok {
+				r.unticked = without.Brief
+			}
+			ready, rows = append(ready, p), append(rows, r)
+			continue
+		}
+		others = append(others, "          "+headline(p))
+		if p.Err != nil || len(p.Leave) > 0 {
+			chosen = append(chosen, p)
+		}
+	}
+	ticks, err := ask.Choose(rows, others)
+	for i, ticked := range ticks {
+		if ticked {
+			chosen = append(chosen, ready[i])
+		} else if without, ok := ready[i].DoWithout(); ok {
+			chosen = append(chosen, without)
+		}
+	}
+	return chosen, err
+}
+
 // setupPulls carries out plans and lets GitHub merge the pull requests that
 // may merge by themselves.
 func setupPulls(cmd *cobra.Command, opts setup.Options, plans []setup.Plan, ask setupAsker, yes, everywhere bool) error {
@@ -217,7 +284,7 @@ func setupPulls(cmd *cobra.Command, opts setup.Options, plans []setup.Plan, ask 
 // them. With everywhere, one that fails does not stop the others.
 func carryOut(cmd *cobra.Command, plans []setup.Plan, ask setupAsker, yes, everywhere bool) ([]pulls.Pull, error) {
 	var ready []setup.Plan
-	var repos, failed []string
+	var repos, without, failed []string
 	for _, p := range plans {
 		if err := renderSetup(cmd.OutOrStdout(), p); err != nil {
 			return nil, err
@@ -227,13 +294,17 @@ func carryOut(cmd *cobra.Command, plans []setup.Plan, ask setupAsker, yes, every
 		}
 		if len(p.Steps) > 0 {
 			ready = append(ready, p)
-			repos = append(repos, p.Subject)
+			if p.NotNeeded {
+				without = append(without, p.Subject)
+			} else {
+				repos = append(repos, p.Subject)
+			}
 		}
 	}
 	if len(ready) > 0 {
 		question := "Go ahead? [y/N] "
 		if everywhere {
-			question = fmt.Sprintf("Open a pull request in %s? [y/N] ", strings.Join(repos, ", "))
+			question = pullsQuestion(repos, without)
 		}
 		if ok, err := agreed(cmd, ready, ask, yes, question); err != nil {
 			return nil, err
@@ -271,6 +342,20 @@ func carryOut(cmd *cobra.Command, plans []setup.Plan, ask setupAsker, yes, every
 	return opened, nil
 }
 
+// pullsQuestion names the repositories that get units, and those recorded as
+// doing without them.
+func pullsQuestion(repos, without []string) string {
+	records := "that records what is not needed in " + strings.Join(without, ", ")
+	switch {
+	case len(without) == 0:
+		return fmt.Sprintf("Open a pull request in %s? [y/N] ", strings.Join(repos, ", "))
+	case len(repos) == 0:
+		return fmt.Sprintf("Open a pull request %s? [y/N] ", records)
+	default:
+		return fmt.Sprintf("Open a pull request in %s, and one %s? [y/N] ", strings.Join(repos, ", "), records)
+	}
+}
+
 // agreed asks whether to go ahead with plans, if there is anyone to ask.
 func agreed(cmd *cobra.Command, plans []setup.Plan, ask setupAsker, yes bool, question string) (bool, error) {
 	switch {
@@ -289,16 +374,7 @@ func agreed(cmd *cobra.Command, plans []setup.Plan, ask setupAsker, yes bool, qu
 // and what it left alone.
 func renderSetup(w io.Writer, p setup.Plan) error {
 	var b strings.Builder
-	switch {
-	case p.Err != nil:
-		fmt.Fprintf(&b, "%s: failed: %v\n", p.Subject, p.Err)
-	case p.Skipped != "":
-		fmt.Fprintf(&b, "%s: skipped: %s\n", p.Subject, p.Skipped)
-	case len(p.Steps) == 0:
-		fmt.Fprintf(&b, "%s: nothing to add\n", p.Subject)
-	default:
-		fmt.Fprintf(&b, "%s: this will\n", p.Subject)
-	}
+	b.WriteString(headline(p) + "\n")
 	for _, s := range p.Steps {
 		fmt.Fprintf(&b, "  %s\n", s.Text)
 		for _, d := range s.Details {
@@ -313,6 +389,20 @@ func renderSetup(w io.Writer, p setup.Plan) error {
 	}
 	_, err := io.WriteString(w, b.String())
 	return err
+}
+
+// headline is the first line about p.
+func headline(p setup.Plan) string {
+	switch {
+	case p.Err != nil:
+		return fmt.Sprintf("%s: failed: %v", p.Subject, p.Err)
+	case p.Skipped != "":
+		return fmt.Sprintf("%s: skipped: %s", p.Subject, p.Skipped)
+	case len(p.Steps) == 0:
+		return p.Subject + ": nothing to add"
+	default:
+		return p.Subject + ": this will"
+	}
 }
 
 // loginToHCP uses the login terraform login saved.

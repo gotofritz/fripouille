@@ -238,3 +238,23 @@ func TestNotNeeded(t *testing.T) {
 		t.Errorf("WithSynced() lost the entry:\n%s", out)
 	}
 }
+
+func TestWithNotNeeded(t *testing.T) {
+	for name, c := range map[string]struct{ in, want string }{
+		"first":       {"# mine\ncomponents: {} # none\n", "# mine\ncomponents: {} # none\nnot_needed:\n  .: [github/pr-title]\n"},
+		"empty file":  {"", "not_needed:\n  .: [github/pr-title]\n"},
+		"other unit":  {"not_needed:\n  .: [github/settings] # private\n", "not_needed:\n  .: [github/settings, github/pr-title] # private\n"},
+		"block list":  {"not_needed:\n  .:\n    - github/settings # private\n", "not_needed:\n  .:\n    - github/settings # private\n    - github/pr-title\n"},
+		"other place": {"not_needed:\n  ui: [make/go]\n", "not_needed:\n  ui: [make/go]\n  .: [github/pr-title]\n"},
+		"there":       {"not_needed:\n  .: [github/pr-title]\n", "not_needed:\n  .: [github/pr-title]\n"},
+		"no list yet": {"not_needed:\n  .:\n", "not_needed:\n  .: [github/pr-title]\n"},
+	} {
+		got, err := instance.WithNotNeeded([]byte(c.in), ".", "github/pr-title")
+		if err != nil || string(got) != c.want {
+			t.Errorf("%s: got %q, %v; want %q", name, got, err, c.want)
+		}
+	}
+	if _, err := instance.WithNotNeeded([]byte("a: ["), ".", "github/pr-title"); err == nil {
+		t.Error("no error for a broken file")
+	}
+}

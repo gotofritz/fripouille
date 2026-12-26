@@ -58,9 +58,11 @@ type Options struct {
 	// Component is the component's path; "" means the one holding Cwd.
 	Component string
 	Strand    strand.Strand
-	Config    config.Config
-	Git       *gitx.Runner
-	Store     *store.Store
+	// Unit is the only unit to set up; "" means all of the strand's.
+	Unit   string
+	Config config.Config
+	Git    *gitx.Runner
+	Store  *store.Store
 	// Outside is used only for a strand that needs something on GitHub.
 	Outside Outside
 	// Pulls opens a pull request that starts from the default branch on
@@ -91,7 +93,9 @@ type Outside struct {
 type Plan struct {
 	// Subject is the repository: "owner/name", or the instance's name.
 	Subject string
-	Steps   []Step
+	// Brief is what the pull request would do, in a few words.
+	Brief string
+	Steps []Step
 	// Leave are the things for the user to do by hand.
 	Leave []Manual
 	// Notes say what was left alone, and why.
@@ -104,6 +108,22 @@ type Plan struct {
 	// requests.
 	Skipped string
 	Err     error
+
+	// NotNeeded is true for a plan that DoWithout made.
+	NotNeeded bool
+
+	// without does without the units instead; nil when there is none to add.
+	without      *Step
+	withoutBrief string
+}
+
+// DoWithout is the plan to record, in a pull request, that the repository does
+// without the units p would add. It is false when p would add none.
+func (p Plan) DoWithout() (Plan, bool) {
+	if p.without == nil {
+		return Plan{}, false
+	}
+	return Plan{Subject: p.Subject, Brief: p.withoutBrief, Steps: []Step{*p.without}, NotNeeded: true}, true
 }
 
 // Step is one change.
@@ -112,6 +132,8 @@ type Step struct {
 	Text string
 	// Details are lines about it.
 	Details []string
+	// changed are the files it replaces or removes.
+	changed []string
 	// do makes the change, and returns what there is to say about it.
 	do func(ctx context.Context, say func(string)) (string, error)
 	// open does it instead for the step that opens a pull request.
@@ -167,18 +189,25 @@ func MakeAll(ctx context.Context, opts Options) ([]Plan, error) {
 		return nil, err
 	}
 	// What would stop every instance stops here instead.
-	if err := inStore(opts.Strand, h); err != nil {
+	names, err := asked(opts, h)
+	if err != nil {
 		return nil, err
 	}
 	if err := opts.Pulls.GitHub.SignedIn(ctx); err != nil {
 		return nil, err
 	}
-	client, err := opts.Outside.HCP()
-	if err != nil {
-		return nil, err
+	if slices.ContainsFunc(names, func(n string) bool { return needsOutside(opts.Strand, n) && stored(opts.Strand, n, h) }) {
+		client, err := opts.Outside.HCP()
+		if err != nil {
+			return nil, err
+		}
+		opts.Outside.HCP = func() (HCP, error) { return client, nil }
 	}
-	opts.Outside.HCP = func() (HCP, error) { return client, nil }
 	opts.Outside.Pick = nil
+	command := "frip setup " + name
+	if opts.Unit != "" {
+		command += " " + opts.Unit
+	}
 
 	var plans []Plan
 	for _, name := range h.Under(opts.Root) {
@@ -187,7 +216,7 @@ func MakeAll(ctx context.Context, opts Options) ([]Plan, error) {
 		if p.Subject == "" {
 			p.Subject = name
 		}
-		there := fmt.Sprintf("run frip setup %s --pr in %s", opts.Strand.Name(), dir)
+		there := fmt.Sprintf("run %s --pr in %s", command, dir)
 		var no refusal
 		switch {
 		case errors.As(err, &no) && no.choice:
@@ -201,6 +230,9 @@ func MakeAll(ctx context.Context, opts Options) ([]Plan, error) {
 		}
 		if p.Skipped != "" || p.Err != nil {
 			p = Plan{Subject: p.Subject, Skipped: p.Skipped, Err: p.Err}
+		}
+		if len(p.Steps)+len(p.Leave) == 0 {
+			p.Notes = nil // the same ones for every instance
 		}
 		plans = append(plans, p)
 	}
@@ -247,61 +279,107 @@ func fromGitHub(ctx context.Context, opts Options, h hub.Hub, dir string) (Plan,
 // makeIn plans for the instance in. start is where its pull request starts
 // from, nil for a local branch.
 func makeIn(ctx context.Context, opts Options, h hub.Hub, in scan.Located, start *pulls.Start) (Plan, error) {
-	uz, ok := opts.Strand.(strand.Unitizer)
-	if !ok {
-		return Plan{}, fmt.Errorf("the %s strand has nothing to set up", opts.Strand.Name())
+	names, err := asked(opts, h)
+	if err != nil {
+		return Plan{}, err
 	}
-	f := filesPlanner{opts: opts, uz: uz, hub: h, in: in, from: start, comp: "."}
+	f := filesPlanner{opts: opts, uz: opts.Strand.(strand.Unitizer), hub: h, in: in, from: start, comp: "."}
 	f.inst, _ = instance.Parse([]byte(f.read(ctx, instance.FileName)))
-	p := Plan{Subject: in.Name}
-	if !strand.RepositoryWide(opts.Strand) {
-		var err error
+	wide := strand.RepositoryWide(opts.Strand)
+	switch {
+	case !wide:
 		if f.comp, err = in.Component(opts.Component, opts.Cwd); err != nil {
 			return Plan{}, err
 		}
-		err = f.plan(ctx, &p, nil)
-		return p, err
-	}
-
-	if opts.Component != "" && path.Clean(filepath.ToSlash(opts.Component)) != "." {
+	case opts.Component != "" && path.Clean(filepath.ToSlash(opts.Component)) != ".":
 		return Plan{}, wholeRepository(opts.Strand)
 	}
-	for _, name := range uz.UnitNames(stack.Languages()) {
-		if key := strand.UnitKey(opts.Strand, name); slices.Contains(f.inst.NotNeeded["."], key) {
-			return Plan{}, refuse("%s is under not_needed in %s: take it out first", key, instance.FileName)
+
+	p := Plan{Subject: in.Name}
+	var without []string // the units in the store that it does without
+	for _, name := range names {
+		key := strand.UnitKey(opts.Strand, name)
+		switch {
+		case !stored(opts.Strand, name, h):
+			f.notStored = append(f.notStored, name)
+		case slices.Contains(f.inst.NotNeeded[f.comp], key):
+			without = append(without, key)
+		default:
+			f.names = append(f.names, name)
 		}
 	}
-	if err := inStore(opts.Strand, h); err != nil {
-		return Plan{}, err
+	if len(f.names) == 0 && len(without) > 0 && (wide || opts.Unit != "") {
+		return Plan{}, refuse("%s is under not_needed in %s: take it out first", and(without), instance.FileName)
 	}
-	if in.GitHub == "" {
-		return Plan{}, fmt.Errorf("%s has no origin on GitHub", in.Name)
+	for _, key := range without {
+		if wide || f.expects(key) {
+			p.Notes = append(p.Notes, key+" is declared as not needed: left out")
+		}
 	}
-	p.Subject = in.GitHub
-	settings, err := planOutside(ctx, opts, in.GitHub, &p)
-	if err != nil {
-		return Plan{}, err
+
+	var settings *strand.Settings
+	switch out := opts.Outside; {
+	case slices.ContainsFunc(f.names, func(n string) bool { return needsOutside(opts.Strand, n) }):
+		if in.GitHub == "" {
+			return Plan{}, fmt.Errorf("%s has no origin on GitHub", in.Name)
+		}
+		p.Subject = in.GitHub
+		if settings, err = planOutside(ctx, opts, in.GitHub, &p); err != nil {
+			return Plan{}, err
+		}
+	case out.Renew || out.Org != "" || out.Workspace != "":
+		return Plan{}, errors.New("--renew, --org and --workspace are for github/settings, which is not set up here")
 	}
 	err = f.plan(ctx, &p, settings)
 	return p, err
 }
 
-func wholeRepository(s strand.Strand) error {
-	return fmt.Errorf("the %s strand belongs to the whole repository: leave --component out", s.Name())
+// asked are the names of the units to set up, whatever the instance: the one
+// the user named, or all the strand can have. The store must have one of them.
+func asked(opts Options, h hub.Hub) ([]string, error) {
+	uz, ok := opts.Strand.(strand.Unitizer)
+	if !ok {
+		return nil, fmt.Errorf("the %s strand has nothing to set up", opts.Strand.Name())
+	}
+	names := uz.UnitNames(stack.Languages())
+	if opts.Unit != "" {
+		if !slices.Contains(names, opts.Unit) {
+			return nil, errors.New(uz.NotUnit(opts.Unit, stack.Languages()))
+		}
+		names = []string{opts.Unit}
+	}
+	if slices.ContainsFunc(names, func(n string) bool { return stored(opts.Strand, n, h) }) {
+		return names, nil
+	}
+	last := names[len(names)-1]
+	if len(names) == 1 {
+		return nil, errors.New(notStored(opts.Strand, last))
+	}
+	return nil, fmt.Errorf("the store has no unit of the %s strand: adopt one first, such as with %s in a repository that has it", opts.Strand.Name(), adoptCommand(opts.Strand, last, "."))
 }
 
-// inStore returns why the store cannot give a repository all of s.
-func inStore(s strand.Strand, h hub.Hub) error {
-	uz, ok := s.(strand.Unitizer)
+// stored reports whether the store has a version of s's unit called name.
+func stored(s strand.Strand, name string, h hub.Hub) bool {
+	return h.Units[strand.UnitKey(s, name)].Latest() > 0
+}
+
+func notStored(s strand.Strand, name string) string {
+	return fmt.Sprintf("the store has no %s: run %s in a repository that has it", strand.UnitKey(s, name), adoptCommand(s, name, "."))
+}
+
+// needsOutside reports whether s's unit called name needs something outside
+// the repository.
+func needsOutside(s strand.Strand, name string) bool {
+	n, ok := s.(strand.Needer)
 	if !ok {
-		return nil
+		return false
 	}
-	for _, name := range uz.UnitNames(stack.Languages()) {
-		if key := strand.UnitKey(s, name); h.Units[key].Latest() == 0 {
-			return fmt.Errorf("the store has no %s: run %s in a repository that has it", key, adoptCommand(s, name, "."))
-		}
-	}
-	return nil
+	_, needs := n.Needs(name)
+	return needs
+}
+
+func wholeRepository(s strand.Strand) error {
+	return fmt.Errorf("the %s strand belongs to the whole repository: leave --component out", s.Name())
 }
 
 func adoptCommand(s strand.Strand, unit, comp string) string {

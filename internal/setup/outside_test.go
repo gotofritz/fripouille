@@ -220,7 +220,7 @@ func TestGitHub_nothingThere(t *testing.T) {
 		t.Errorf("versions.tf = %s", got)
 	}
 	git(t, dir, "merge", "-q", "--ff-only", "frip/setup-github")
-	if p := plan(t, w.options(t, dir)); len(p.Steps)+len(p.Leave)+len(p.Notes) != 0 || p.Asks {
+	if p := plan(t, w.options(t, dir)); len(p.Steps)+len(p.Leave) != 0 || p.Asks {
 		t.Errorf("after the merge: %s", describe(p))
 	}
 	w.wantCurrent(t, "miyagi", "github", "settings")
@@ -330,7 +330,7 @@ func TestGitHub_refusals(t *testing.T) {
 		change func(*testing.T, *world, string, *setup.Options)
 		want   string
 	}{
-		{"private", func(_ *testing.T, w *world, _ string, _ *setup.Options) { w.gh.repo.Public = false }, "public repository"},
+		{"private", func(_ *testing.T, w *world, _ string, _ *setup.Options) { w.gh.repo.Public = false }, "public repository: on GitHub's free plan a private one has no rulesets. To do without them, put github/settings under not_needed"},
 		{"not an admin", func(_ *testing.T, w *world, _ string, _ *setup.Options) { w.gh.repo.Admin = false }, "admin"},
 		{"signed out", func(_ *testing.T, w *world, _ string, _ *setup.Options) { w.gh.err = errors.New("gh is not signed in") }, "gh is not signed in"},
 		{"no HCP login", func(_ *testing.T, _ *world, _ string, o *setup.Options) {
@@ -342,6 +342,13 @@ func TestGitHub_refusals(t *testing.T) {
 			put(t, dir, ".fripouille.yml", "components: {}\nnot_needed:\n  .: [github/settings]\n")
 			git(t, dir, "commit", "-q", "-am", "no")
 		}, "not_needed"},
+		{"named, and not needed", func(t *testing.T, _ *world, dir string, o *setup.Options) {
+			put(t, dir, ".fripouille.yml", "components: {}\nnot_needed:\n  .: [github/settings]\n")
+			git(t, dir, "commit", "-q", "-am", "no")
+			o.Unit = "settings"
+		}, "github/settings is under not_needed"},
+		{"not a unit", func(_ *testing.T, _ *world, _ string, o *setup.Options) { o.Unit = "ci" }, "ci is not a unit"},
+		{"not in the store", func(_ *testing.T, _ *world, _ string, o *setup.Options) { o.Unit = "pr-title" }, "frip adopt github pr-title"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := newWorld(t)
@@ -393,4 +400,141 @@ func TestGitHub_interrupted(t *testing.T) {
 		t.Errorf("the rest = %s", describe(p))
 	}
 	apply(t, p)
+}
+
+const titleFile = ".github/workflows/pr-title.yml"
+
+func (w *world) titleCheck(t *testing.T) {
+	t.Helper()
+	w.version(t, "github/pr-title", 1, map[string]string{titleFile: "shared\n"})
+}
+
+// offline makes any request a failure.
+func offline(t *testing.T, w *world, opts *setup.Options) {
+	t.Helper()
+	w.gh.err = errors.New("asked GitHub")
+	opts.Outside.HCP = func() (setup.HCP, error) { return nil, errors.New("asked HCP Terraform") }
+}
+
+func TestGitHub_oneUnit(t *testing.T) {
+	w := newWorld(t)
+	w.titleCheck(t)
+	dir := w.repo(t, "api", nil)
+	git(t, dir, "remote", "remove", "origin")
+	opts := w.options(t, dir)
+	opts.Unit = "pr-title"
+	offline(t, w, &opts)
+	p := plan(t, opts)
+	if len(p.Steps) != 1 || len(p.Leave)+len(p.Notes) != 0 || p.Subject != "api" {
+		t.Fatalf("plan of %s = %s", p.Subject, describe(p))
+	}
+	apply(t, p)
+	if got, want := files(t, dir, "frip/setup-github"), []string{".fripouille.yml", titleFile}; !reflect.DeepEqual(got, want) {
+		t.Errorf("branch has %v, want %v", got, want)
+	}
+	git(t, dir, "merge", "-q", "--ff-only", "frip/setup-github")
+	w.gh.err = nil
+	w.wantCurrent(t, "api", "github", "pr-title")
+
+	opts.Outside.Renew = true
+	if _, err := setup.Make(context.Background(), opts); err == nil || !strings.Contains(err.Error(), "--renew") {
+		t.Errorf("renewing without the settings: error = %v", err)
+	}
+}
+
+func TestGitHub_settingsNotNeeded(t *testing.T) {
+	w := newWorld(t)
+	w.titleCheck(t)
+	dir := w.repo(t, "blog", map[string]string{".fripouille.yml": "components: {}\nnot_needed:\n  .: [github/settings]\n"})
+	opts := w.options(t, dir)
+	offline(t, w, &opts)
+	p := plan(t, opts)
+	if len(p.Steps) != 1 || !strings.Contains(p.Steps[0].Text, "add github/pr-title version 1 on") {
+		t.Errorf("plan = %s", describe(p))
+	}
+	wants(t, describe(p), "github/settings is declared as not needed: left out")
+	apply(t, p)
+	if got := files(t, dir, "frip/setup-github"); !reflect.DeepEqual(got, []string{".fripouille.yml", titleFile}) {
+		t.Errorf("branch has %v", got)
+	}
+}
+
+func TestGitHub_unitNotInTheStore(t *testing.T) {
+	w := newWorld(t)
+	w.ready()
+	p := plan(t, w.options(t, w.repo(t, "api", nil)))
+	wants(t, describe(p), "add github/settings version 1", "the store has no github/pr-title", "frip adopt github pr-title")
+}
+
+func TestGitHub_notRecorded(t *testing.T) {
+	for name, tt := range map[string]struct {
+		content, yml string
+		want         string // of the step; "" for none
+		replaced     bool
+	}{
+		"its own":    {"mine\n", "", "add github/pr-title version 1 on", true},
+		"the same":   {"shared\n", "", "add github/pr-title version 1 on", false},
+		"not needed": {"mine\n", "not_needed:\n  .: [github/pr-title]\n", "", false},
+		"recorded":   {"mine\n", "synced:\n  .:\n    github/pr-title: { version: 1, path: " + titleFile + " }\n", "", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			w.ready()
+			w.titleCheck(t)
+			dir := w.repo(t, "griot", map[string]string{
+				titleFile: tt.content, module: "resource {}\n", "infra/main.tf": "module \"griot\" {}\n",
+				".fripouille.yml": "components: {}\n" + tt.yml,
+			})
+			opts := w.options(t, dir)
+			if tt.yml == "" || name == "recorded" {
+				opts.Unit = "pr-title"
+			} else { // the settings alone are left to set up
+				git(t, dir, "rm", "-q", "-r", "infra")
+				git(t, dir, "commit", "-q", "-m", "x")
+			}
+			p := plan(t, opts)
+			text := describe(p)
+			if name == "not needed" {
+				if strings.Contains(text, "replacing") || strings.Contains(text, "add github/pr-title") {
+					t.Errorf("plan = %s", text)
+				}
+				wants(t, text, "github/pr-title is declared as not needed", "add github/settings")
+				return
+			}
+			if tt.want == "" {
+				if len(p.Steps) != 0 {
+					t.Errorf("plan = %s", text)
+				}
+				return
+			}
+			wants(t, text, tt.want)
+			if got := strings.Contains(text, "replacing "+titleFile); got != tt.replaced {
+				t.Errorf("replaced = %v, want %v: %s", got, tt.replaced, text)
+			}
+			apply(t, p)
+			changed := ".fripouille.yml\n"
+			if tt.replaced {
+				changed += titleFile + "\n"
+			}
+			if got := git(t, dir, "diff", "--name-only", "HEAD", "frip/setup-github"); got != changed {
+				t.Errorf("changed %q, want %q", got, changed)
+			}
+			if got := git(t, dir, "show", "frip/setup-github:"+titleFile); got != "shared\n" {
+				t.Errorf("workflow = %q", got)
+			}
+		})
+	}
+}
+
+// A repository whose settings are there but not recorded has its own files
+// already.
+func TestGitHub_settingsNotRecorded(t *testing.T) {
+	w := newWorld(t)
+	w.ready()
+	dir := w.repo(t, "api", map[string]string{module: "older\n"})
+	p := plan(t, w.options(t, dir))
+	wants(t, describe(p), "add github/settings version 1", "replacing "+module)
+	if text := describe(p); strings.Contains(text, "first") || len(p.Leave) != 0 {
+		t.Errorf("starters: %s", text)
+	}
 }

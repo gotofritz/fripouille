@@ -20,65 +20,120 @@ var githubFile = regexp.MustCompile(`^\.github/(workflows/[^/]+\.ya?ml|actions/(
 
 func (githubStrand) Includes(rel string) bool {
 	base := path.Base(rel)
-	return githubFile.MatchString(rel) || strings.HasSuffix(base, ".tf") || strings.HasSuffix(base, ".tfvars") || base == lockFile || inSettings(rel)
+	return githubFile.MatchString(rel) || strings.HasSuffix(base, ".tf") || strings.HasSuffix(base, ".tfvars") || base == lockFile || inGitHubUnit(rel)
 }
 
-// The settings unit: the module that holds a repository's settings and the
-// workflow that applies it, by path from the top folder. The Terraform
-// files beside them, such as infra/main.tf, are the repository's own.
-const (
-	settingsUnit   = "settings"
-	settingsModule = "infra/modules/repository"
-	lockFile       = ".terraform.lock.hcl"
-)
+const lockFile = ".terraform.lock.hcl"
 
-func settingsScope() []string {
-	return []string{
-		settingsModule, "infra/versions.tf", "infra/" + lockFile, "infra/.gitignore",
-		"infra/README.md", ".github/workflows/terraform.yml",
+// githubUnit is a unit of the github strand. Its paths start from the
+// repository's top folder.
+type githubUnit struct {
+	name string
+	// main is the file that makes the unit exist.
+	main string
+	// scope are the files and folders that hold every file of the unit.
+	scope []string
+	// needs is what it needs on GitHub; nil when nothing.
+	needs *Needs
+}
+
+func (u githubUnit) holds(rel string) bool {
+	for _, s := range u.scope {
+		if rel == s || strings.HasPrefix(rel, s+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+// githubUnits are the units, sorted by name. Another shared workflow is one
+// more row.
+func githubUnits() []githubUnit {
+	const (
+		title  = ".github/workflows/pr-title.yml"
+		module = "infra/modules/repository"
+	)
+	return []githubUnit{
+		{name: "pr-title", main: title, scope: []string{title}},
+		// The module that holds a repository's settings and the workflow
+		// that applies it. The Terraform files beside them, such as
+		// infra/main.tf, are the repository's own.
+		{
+			name: "settings", main: module + "/main.tf",
+			scope: []string{
+				module, "infra/versions.tf", "infra/" + lockFile, "infra/.gitignore",
+				"infra/README.md", ".github/workflows/terraform.yml",
+			},
+			needs: &Needs{
+				Variables: []string{"TF_CLOUD_ORGANIZATION", "TF_WORKSPACE"},
+				Secrets:   []string{"TF_API_TOKEN", "TF_GITHUB_TOKEN"},
+				Workflow:  "terraform.yml",
+			},
+		},
 	}
 }
 
-func inSettings(rel string) bool {
-	return contains(settingsScope(), rel) || strings.HasPrefix(rel, settingsModule+"/")
+// githubUnitNamed is the unit called name, the zero unit when there is none.
+func githubUnitNamed(name string) githubUnit {
+	for _, u := range githubUnits() {
+		if u.name == name {
+			return u
+		}
+	}
+	return githubUnit{}
+}
+
+func inGitHubUnit(rel string) bool {
+	for _, u := range githubUnits() {
+		if u.holds(rel) {
+			return true
+		}
+	}
+	return false
 }
 
 func (githubStrand) RepositoryWide() bool { return true }
 
-func (githubStrand) UnitNames([]string) []string { return []string{settingsUnit} }
-
-func (githubStrand) Main(string) string { return settingsModule + "/main.tf" }
-
-func (githubStrand) NotUnit(name string, _ []string) string {
-	return name + " is not a unit of the github strand: its only one is " + settingsUnit
+func (githubStrand) UnitNames([]string) []string {
+	var names []string
+	for _, u := range githubUnits() {
+		names = append(names, u.name)
+	}
+	return names
 }
 
-func (g githubStrand) Units(files, _ []string) []Unit {
-	u := Unit{Name: settingsUnit, Main: g.Main(settingsUnit), Scope: settingsScope()}
-	if !contains(files, u.Main) {
-		return nil
-	}
-	for _, f := range files {
-		if inSettings(f) {
-			u.Files = append(u.Files, f)
+func (githubStrand) Main(name string) string { return githubUnitNamed(name).main }
+
+func (g githubStrand) NotUnit(name string, _ []string) string {
+	return name + " is not a unit of the github strand: its units are " + strings.Join(g.UnitNames(nil), " and ")
+}
+
+func (githubStrand) Units(files, _ []string) []Unit {
+	var out []Unit
+	for _, gu := range githubUnits() {
+		if !contains(files, gu.main) {
+			continue
 		}
+		u := Unit{Name: gu.name, Main: gu.main, Scope: gu.scope}
+		for _, f := range files {
+			if gu.holds(f) {
+				u.Files = append(u.Files, f)
+			}
+		}
+		sort.Strings(u.Files)
+		out = append(out, u)
 	}
-	sort.Strings(u.Files)
-	return []Unit{u}
+	return out
 }
 
-// Expected is the unit whatever the repository holds: one that does
+// Expected is every unit whatever the repository holds: one that does
 // without it says so in its own file.
-func (githubStrand) Expected(_, _ []string) []string { return []string{settingsUnit} }
+func (g githubStrand) Expected(_, _ []string) []string { return g.UnitNames(nil) }
 
 // Needs are the names and file name of the unit's workflow.
 func (githubStrand) Needs(name string) (Needs, bool) {
-	if name != settingsUnit {
-		return Needs{}, false
+	if n := githubUnitNamed(name).needs; n != nil {
+		return *n, true
 	}
-	return Needs{
-		Variables: []string{"TF_CLOUD_ORGANIZATION", "TF_WORKSPACE"},
-		Secrets:   []string{"TF_API_TOKEN", "TF_GITHUB_TOKEN"},
-		Workflow:  "terraform.yml",
-	}, true
+	return Needs{}, false
 }

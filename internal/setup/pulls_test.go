@@ -198,7 +198,7 @@ func TestPull_nothingToAdd(t *testing.T) {
 	git(t, dir, "switch", "-q", "-")
 
 	opts := o.options(t, "github", dir)
-	if p := plan(t, opts); len(p.Steps)+len(p.Leave)+len(p.Notes) != 0 {
+	if p := plan(t, opts); len(p.Steps)+len(p.Leave) != 0 {
 		t.Errorf("plan = %s", describe(p))
 	}
 	opts.Outside.Renew = true
@@ -281,7 +281,7 @@ func TestMakeAll(t *testing.T) {
 	if len(o.gh.pulls) != 2 || len(o.log) != 0 {
 		t.Errorf("pull requests %v, did %v", o.gh.pulls, o.log)
 	}
-	if p := got["me/has"]; len(p.Steps) != 0 || p.Skipped != "" || p.Err != nil {
+	if p := got["me/has"]; len(p.Steps)+len(p.Notes) != 0 || p.Skipped != "" || p.Err != nil {
 		t.Errorf("has = %+v", p)
 	}
 	for name, want := range map[string]string{
@@ -348,5 +348,102 @@ func TestPull_pushRefused(t *testing.T) {
 	}
 	if !reflect.DeepEqual(o.gh.pulls, map[string]ghx.PullRequest{}) {
 		t.Errorf("pull requests = %v", o.gh.pulls)
+	}
+}
+
+// Sharing a workflow takes no Terraform login, no token and no public
+// repository.
+func TestMakeAll_oneUnit(t *testing.T) {
+	o := newOnline(t)
+	o.titleCheck(t)
+	o.repo(t, "lacks", nil)
+	o.repo(t, "own", map[string]string{titleFile: "mine\n"})
+	o.repo(t, "without", map[string]string{instance.FileName: "components: {}\nnot_needed:\n  .: [github/pr-title]\n"})
+	o.repo(t, "private", nil)
+	o.repo(t, "token", nil)
+	o.gh.private, o.gh.noToken = "me/private", "me/token"
+	opts := o.options(t, "github", o.root)
+	opts.Unit = "pr-title"
+	opts.Outside.HCP = func() (setup.HCP, error) { return nil, errors.New("asked HCP Terraform") }
+	got := all(t, opts)
+	for _, name := range []string{"lacks", "private", "token", "own"} {
+		p := got["me/"+name]
+		if len(p.Steps) != 1 || p.Skipped != "" || p.Err != nil {
+			t.Errorf("%s = %+v", name, p)
+			continue
+		}
+		pull := open(t, p)
+		if name == "own" {
+			wants(t, pull.LeaveOpen, "replaces "+titleFile)
+			wants(t, o.gh.pulls["me/own"].Body, "adds github/pr-title version 1", "replaces "+titleFile)
+		} else if pull.LeaveOpen != "" {
+			t.Errorf("%s stays open: %s", name, pull.LeaveOpen)
+		}
+		if got := o.show(t, name, titleFile); got != "shared\n" {
+			t.Errorf("%s has %q", name, got)
+		}
+	}
+	if p := got["me/without"]; !strings.Contains(p.Skipped, "github/pr-title is under not_needed") {
+		t.Errorf("without = %+v", p)
+	}
+}
+
+func TestDoWithout(t *testing.T) {
+	o := newOnline(t)
+	o.titleCheck(t)
+	o.repo(t, "lacks", map[string]string{instance.FileName: "components: {} # none yet\n"})
+	o.repo(t, "own", map[string]string{titleFile: "mine\n"})
+	opts := o.options(t, "github", o.root)
+	opts.Unit = "pr-title"
+	got := all(t, opts)
+	for name, brief := range map[string]string{
+		"lacks": "adds github/pr-title", "own": "adds github/pr-title, replacing " + titleFile,
+	} {
+		p := got["me/"+name]
+		if p.Brief != brief {
+			t.Errorf("%s: brief = %q, want %q", name, p.Brief, brief)
+		}
+		w, ok := p.DoWithout()
+		if !ok || w.Subject != p.Subject || !w.NotNeeded || w.Brief != "records github/pr-title as not needed" || len(w.Steps) != 1 {
+			t.Fatalf("%s: DoWithout = %+v, %v", name, w, ok)
+		}
+		wants(t, w.Steps[0].Text, "record github/pr-title as not needed in a pull request")
+		pull := open(t, w)
+		if pull.LeaveOpen != "" {
+			t.Errorf("%s stays open: %s", name, pull.LeaveOpen)
+		}
+		pr := o.gh.pulls["me/"+name]
+		if pr.Title != "chore: frip setup github: do without github/pr-title" || !strings.HasPrefix(pr.Head, "frip/setup-github-") {
+			t.Errorf("%s: pull request = %+v", name, pr)
+		}
+		wants(t, pr.Body, "records github/pr-title as not needed")
+		remote := filepath.Join(o.remotes, "me", name+".git")
+		if changed := strings.TrimSpace(git(t, remote, "diff", "--name-only", "main", pr.Head)); changed != instance.FileName {
+			t.Errorf("%s: changed %s", name, changed)
+		}
+	}
+	if yml := o.show(t, "lacks", instance.FileName); yml != "components: {} # none yet\nnot_needed:\n  .: [github/pr-title]\n" {
+		t.Errorf("file = %q", yml)
+	}
+
+	// Once it is merged, the repository is left out.
+	remote := filepath.Join(o.remotes, "me", "lacks.git")
+	git(t, remote, "update-ref", "refs/heads/main", o.gh.pulls["me/lacks"].Head)
+	if p := all(t, opts)["me/lacks"]; !strings.Contains(p.Skipped, "not_needed") {
+		t.Errorf("after the merge: %+v", p)
+	}
+}
+
+// A plan without units has nothing to do without.
+func TestDoWithout_noUnit(t *testing.T) {
+	o := newOnline(t)
+	dir := o.repo(t, "a", map[string]string{module: "resource {}\n",
+		instance.FileName: "components: {}\nsynced:\n  .:\n    github/settings: { version: 1, path: " + module + " }\n"})
+	p := plan(t, o.options(t, "github", dir))
+	if len(p.Steps) != 1 || p.Brief != "adds a first infra/imports.tf and infra/main.tf" {
+		t.Fatalf("plan = %+v", p)
+	}
+	if _, ok := p.DoWithout(); ok {
+		t.Error("it can do without a unit it has")
 	}
 }
