@@ -40,6 +40,9 @@ const (
 	StatusKnown   = "known"
 	StatusNew     = "new"
 	StatusCreated = "created"
+	// StatusWaiting is for a project whose instance file is in a pull request
+	// that is not in the folder yet. Run does not know about those.
+	StatusWaiting = "waiting"
 )
 
 // Result is the report plus warnings for standard error.

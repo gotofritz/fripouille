@@ -57,7 +57,7 @@ func NotInside(cwd string) error {
 var ErrNoInstance = errors.New("it has no " + instance.FileName)
 
 // LocateAt is Locate for the instance at dir as it is in the commit rev,
-// whatever its folder holds.
+// whatever its folder holds. With ErrNoInstance, the rest is as detected.
 func LocateAt(ctx context.Context, dir, rev string, cfg config.Config, git *gitx.Runner, h hub.Hub) (Located, error) {
 	ignored, err := ignoredMatcher(h.Ignored)
 	if err != nil {
@@ -67,16 +67,20 @@ func LocateAt(ctx context.Context, dir, rev string, cfg config.Config, git *gitx
 	if err != nil {
 		return Located{}, err
 	}
-	if !slices.Contains(all, instance.FileName) {
-		return Located{}, ErrNoInstance
+	var inst instance.File
+	registered := slices.Contains(all, instance.FileName)
+	if registered {
+		yml, err := git.FileAt(ctx, dir, rev, instance.FileName)
+		if err != nil {
+			return Located{}, err
+		}
+		inst, _ = instance.Parse(yml)
 	}
-	yml, err := git.FileAt(ctx, dir, rev, instance.FileName)
-	if err != nil {
-		return Located{}, err
-	}
-	inst, _ := instance.Parse(yml)
 	out := Located{Dir: dir, Name: h.NameOf(dir), GitHub: git.Facts(ctx, dir).GitHub, Files: keep(all, dir, ignored)}
 	out.Components, _ = components(stack.Find(outsideGithub(out.Files), stack.Options{MaxDepth: cfg.MaxDepth}), inst, out.Name)
+	if !registered {
+		return out, ErrNoInstance
+	}
 	return out, nil
 }
 

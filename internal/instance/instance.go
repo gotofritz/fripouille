@@ -260,10 +260,9 @@ func cleanPath(p string) (string, bool) {
 	return clean, true
 }
 
-// Write creates dir's instance file declaring each component's function,
-// with "unknown" where none was detected. It refuses to replace an
-// existing file.
-func Write(dir string, components map[string]string) error {
+// New is the content of a new instance file declaring each component's
+// function, with "unknown" where none was detected.
+func New(components map[string]string) []byte {
 	paths := make([]string, 0, len(components))
 	for p := range components {
 		paths = append(paths, p)
@@ -286,11 +285,17 @@ func Write(dir string, components map[string]string) error {
 		val, _ := yaml.Marshal(fn) //nolint:errcheck // a string always marshals
 		fmt.Fprintf(&b, "  %s: { function: %s }\n", strings.TrimSpace(string(key)), strings.TrimSpace(string(val)))
 	}
+	return []byte(b.String())
+}
+
+// Write creates dir's instance file with the content of New. It refuses to
+// replace an existing file.
+func Write(dir string, components map[string]string) error {
 	f, err := os.OpenFile(filepath.Join(dir, FileName), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644) //nolint:gosec // a repository file, meant to be readable
 	if err != nil {
 		return fmt.Errorf("%s: %w", FileName, err)
 	}
-	if _, err := f.WriteString(b.String()); err != nil {
+	if _, err := f.Write(New(components)); err != nil {
 		_ = f.Close() //nolint:errcheck // the write error is the one to report
 		return fmt.Errorf("%s: %w", FileName, err)
 	}

@@ -15,6 +15,7 @@ import (
 	"github.com/gotofritz/fripouille/internal/gitx"
 	"github.com/gotofritz/fripouille/internal/hub"
 	"github.com/gotofritz/fripouille/internal/instance"
+	"github.com/gotofritz/fripouille/internal/pulls"
 	"github.com/gotofritz/fripouille/internal/report"
 	"github.com/gotofritz/fripouille/internal/scan"
 )
@@ -32,8 +33,9 @@ const (
 
 // Prompter asks the user what to do with a new repository.
 type Prompter interface {
-	// Ask offers create, ignore or skip for a new project.
-	Ask(project string, components []string) (Choice, error)
+	// Ask offers create, ignore or skip for a new project; pr says that
+	// create opens a pull request.
+	Ask(project string, components []string, pr bool) (Choice, error)
 	// AskDirty offers retry or skip for a project with uncommitted changes.
 	AskDirty(project string) (Choice, error)
 	// AskUnignore asks whether to remove the ignored entry that matches
@@ -52,12 +54,16 @@ func newTerminalPrompter(in io.Reader, out io.Writer) Prompter {
 	return &terminalPrompter{in: bufio.NewScanner(in), out: out}
 }
 
-func (p *terminalPrompter) Ask(project string, components []string) (Choice, error) {
+func (p *terminalPrompter) Ask(project string, components []string, pr bool) (Choice, error) {
 	list := "none"
 	if len(components) > 0 {
 		list = strings.Join(components, ", ")
 	}
-	q := fmt.Sprintf("%s is new (components: %s). [c]reate .fripouille.yml, [i]gnore, [s]kip? ", project, list)
+	where := ""
+	if pr {
+		where = " in a pull request"
+	}
+	q := fmt.Sprintf("%s is new (components: %s). [c]reate .fripouille.yml%s, [i]gnore, [s]kip? ", project, list, where)
 	return p.ask(q, map[string]Choice{"c": Create, "create": Create, "i": Ignore, "ignore": Ignore})
 }
 
@@ -113,13 +119,21 @@ type registration struct {
 	warnings []string
 	hints    []string
 	created  []string // "name (path)"
+	// gh is where to open pull requests; nil without --pr.
+	gh *onGitHub
+	// waits has the pull request each waiting project waits for, by name.
+	waits map[string]string
+	// pullIt are the projects whose file is on GitHub's default branch.
+	pullIt map[string]bool
+	failed []string
 }
 
-// newProjects returns the names of new projects, sorted.
-func newProjects(r report.Report) []string {
+// unregistered returns the names of new projects and, with waiting, of those
+// that wait for their pull request, sorted.
+func unregistered(r report.Report, waiting bool) []string {
 	var names []string
 	for name, p := range r.ByProject {
-		if p.Status == scan.StatusNew {
+		if p.Status == scan.StatusNew || waiting && p.Status == scan.StatusWaiting {
 			names = append(names, name)
 		}
 	}
@@ -128,20 +142,48 @@ func newProjects(r report.Report) []string {
 }
 
 func (g *registration) run(ctx context.Context, r *report.Report) error {
-	for _, name := range newProjects(*r) {
+	g.waits, g.pullIt = map[string]string{}, map[string]bool{}
+	for name, p := range r.ByProject {
+		if url := g.hub.PullOf(p.Path); url != "" && p.Status == scan.StatusNew {
+			p.Status, g.waits[name] = scan.StatusWaiting, url
+			r.ByProject[name] = p
+		}
+	}
+	for _, name := range unregistered(*r, g.gh != nil) {
 		p := r.ByProject[name]
+		var start pulls.Start
+		flags := "--create"
+		if g.gh != nil {
+			flags = "--create --pr"
+			s, offer, err := g.lookUp(ctx, name, &p)
+			if err != nil {
+				return err
+			}
+			r.ByProject[name] = p
+			if !offer {
+				continue
+			}
+			start = s
+		}
 		choice := g.mode
 		if g.prompter != nil {
-			c, err := g.prompter.Ask(name, describe(p.Components, false))
+			c, err := g.prompter.Ask(name, describe(p.Components, false), g.gh != nil)
 			if err != nil {
 				return err
 			}
 			choice = c
 		} else if choice == Skip {
-			g.hints = append(g.hints, fmt.Sprintf("new: %s (%s): register with frip discover --create, or leave out with --ignore", name, p.Path))
+			g.hints = append(g.hints, fmt.Sprintf("new: %s (%s): register with frip discover %s, or leave out with frip discover --ignore", name, p.Path, flags))
 		}
 		switch choice {
 		case Create:
+			if g.gh != nil {
+				if err := g.open(ctx, name, &p, start); err != nil {
+					return err
+				}
+				r.ByProject[name] = p
+				continue
+			}
 			ok, err := g.create(ctx, name, p)
 			if err != nil {
 				return err
@@ -158,7 +200,10 @@ func (g *registration) run(ctx context.Context, r *report.Report) error {
 	}
 	for name, p := range r.ByProject {
 		if p.Status != scan.StatusNew {
-			g.hub.Instances[name] = hub.Instance{Path: p.Path, GitHub: p.GitHub}
+			if p.Status != scan.StatusWaiting && g.hub.PullOf(p.Path) != "" {
+				g.hub.Forget(p.Path) // under any name, with its pull request
+			}
+			g.hub.Instances[name] = hub.Instance{Path: p.Path, GitHub: p.GitHub, Pull: g.waits[name]}
 		}
 	}
 	return nil
@@ -190,15 +235,20 @@ func (g *registration) create(ctx context.Context, name string, p report.Project
 			}
 		}
 	}
-	functions := map[string]string{}
-	for path, c := range p.Components {
-		functions[path] = c.Function
-	}
-	if err := instance.Write(p.Path, functions); err != nil {
+	if err := instance.Write(p.Path, functions(p)); err != nil {
 		g.warnings = append(g.warnings, fmt.Sprintf("%s: %v", name, err))
 		return false, nil
 	}
 	return true, nil
+}
+
+// functions gives the function of each of p's components.
+func functions(p report.Project) map[string]string {
+	out := map[string]string{}
+	for path, c := range p.Components {
+		out[path] = c.Function
+	}
+	return out
 }
 
 // missingInstances warns about hub instances whose path is gone.

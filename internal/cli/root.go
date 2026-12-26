@@ -33,6 +33,8 @@ func New() *cobra.Command {
 		prompter: newTerminalPrompter,
 		terminal: func(in io.Reader, errOut io.Writer) bool { return isTerminal(in) && isTerminal(errOut) },
 		getwd:    os.Getwd,
+		now:      time.Now,
+		github:   newGitHub,
 	}))
 	root.AddCommand(newStatusCmd(os.Getwd))
 	onGitHub := updateDeps{

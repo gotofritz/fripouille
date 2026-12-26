@@ -99,8 +99,11 @@ func TestLocateAt_notRegistered(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "api")
 	repo(t, dir, "git@github.com:me/api.git")
 	write(t, filepath.Join(dir, ".fripouille.yml"), "components: {}\n")
-	_, err := scan.LocateAt(context.Background(), dir, "HEAD", config.Config{MaxDepth: 2}, gitx.NewRunner(), hub.Hub{})
+	in, err := scan.LocateAt(context.Background(), dir, "HEAD", config.Config{MaxDepth: 2}, gitx.NewRunner(), hub.Hub{})
 	if !errors.Is(err, scan.ErrNoInstance) {
 		t.Errorf("error = %v, want ErrNoInstance", err)
+	}
+	if len(in.Files) == 0 || in.Components == nil {
+		t.Errorf("the rest is missing: %+v", in)
 	}
 }

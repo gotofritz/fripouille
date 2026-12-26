@@ -65,9 +65,10 @@ Three things to know before you start:
 - **frip does not touch your work in progress.** What it adds or updates goes to
   a new branch for you to review. Your checked-out branch, index and files stay as
   they are.
-- **frip changes nothing on GitHub unless you ask.** Only three commands do, and all
-  ask first. With `--pr`, [`frip update`](#pull-requests),
-  [`frip setup`](#setup-pull-requests) and [`frip adopt`](#adopt-pull-requests) push a
+- **frip changes nothing on GitHub unless you ask.** Only four commands do, and all
+  ask first. With `--pr`, [`frip discover`](#discover-pull-requests),
+  [`frip update`](#pull-requests), [`frip setup`](#setup-pull-requests) and
+  [`frip adopt`](#adopt-pull-requests) push a
   new branch and open a pull request in each repository, and `frip setup github` also sets up what the
   [GitHub settings](#github-settings) need. `frip status` only reads whether those
   work.
@@ -249,6 +250,10 @@ Do this once, to go from a folder of unrelated repositories to one frip knows.
 
    The report goes to standard output, so `> /dev/null` leaves only the
    questions.
+
+   If they are on GitHub, `frip discover --pr` opens a
+   [pull request](#discover-pull-requests) in each one instead, and uncommitted
+   changes do not matter. In the next step, you then review, merge and pull.
 
 3. **Review and commit each `.fripouille.yml`.** frip lists the repositories
    where it made one. Correct any function it got wrong, or could not work out:
@@ -597,7 +602,7 @@ until the store exists, and tell you to run `frip init`.
 | Command | What it does | What it writes |
 |---|---|---|
 | [`frip init`](#frip-init) | set frip up on this machine | the store, sometimes the config |
-| [`frip discover`](#frip-discover) | find repositories and register new ones | the hub, and new `.fripouille.yml` files you agree to |
+| [`frip discover`](#frip-discover) | find repositories and register new ones | the hub, and new `.fripouille.yml` files you agree to; with `--pr`, a branch and a pull request on GitHub instead of each file |
 | [`frip status`](#frip-status) | show how the repositories compare | nothing |
 | [`frip setup`](#frip-setup) | give a repository the units it is missing | a new branch in the repository; for GitHub settings, also a workspace in HCP Terraform, and Actions variables and secrets; with `--pr`, a branch and a pull request on GitHub instead |
 | [`frip adopt`](#frip-adopt) | make a repository's units the next version | the store, the repository's `.fripouille.yml`; with `--pr`, a branch and a pull request on GitHub instead of that file |
@@ -633,6 +638,8 @@ frip discover --root ~/other           # another folder than the hub's root
 frip discover --format json
 frip discover --create                 # without a terminal: register every new repository
 frip discover --ignore                 # without a terminal: ignore every new repository
+frip discover --pr                     # register with a pull request instead of a file to commit
+frip discover --create --pr            # the same, without a terminal, for every new repository
 ```
 
 Lists the projects under the root with their GitHub repository, branch, head
@@ -658,6 +665,33 @@ that matches and, on a terminal, asks whether to remove it.
 Known and created projects are recorded in the hub, and the change is committed
 in the store. A recorded repository whose folder is gone is reported, not
 removed.
+
+#### Discover pull requests
+
+`frip discover --pr` asks the same questions, but **create** opens a pull request that
+adds `.fripouille.yml`, so there is nothing for you to commit. It needs
+[`gh`](https://cli.github.com), signed in with `gh auth login`.
+
+```text
+$ frip discover --pr > /dev/null
+api is new (components: . (cli)). [c]reate .fripouille.yml in a pull request, [i]gnore, [s]kip? c
+api: opened https://github.com/me/api/pull/12, for you to merge
+waiting: api: merge https://github.com/me/api/pull/12, then run git pull; if you closed it, run frip discover --pr
+```
+
+- **It lists the components of GitHub's default branch.** Your branches and files stay
+  as they are, so uncommitted changes do not matter.
+- **You merge it.** frip works out the functions from file names, so check them first.
+  The description names the ones it could not work out: fill those in on the branch.
+- **Until you merge and pull, the repository is `waiting`.** `frip discover` prints the
+  address and does not ask about it again. `frip status` lists it under `new`.
+- **If you close the pull request**, run `frip discover --pr`: it sees that, and asks
+  about the repository as a new one.
+- **The next step does not have to wait for the pull.** Once it is merged,
+  `frip setup --pr`, run in your root, covers the repository.
+
+A repository without a GitHub `origin` is left out with a warning. If one fails, the
+others carry on, and the exit status is not zero.
 
 #### Components
 
@@ -982,7 +1016,7 @@ signed in with `gh auth login`.
   clean up.
 - **It asks once**, after showing every diff. `--yes` skips the question.
 - **One pull request at a time.** A repository where one from `frip update`,
-  `frip setup` or `frip adopt` is still open is skipped, and frip prints its address.
+  `frip setup`, `frip adopt` or `frip discover` is still open is skipped, and frip prints its address.
 
 A pull request stays open for you, with the reason, when:
 
@@ -1045,7 +1079,7 @@ in the hub's `ignored` list.
 ### The hub
 
 `hub.yml`, at the top of the store, is frip's own record: the root, the
-repositories it knows, the ignored list and the versions. You can edit `root`
+repositories it knows, the pull requests they wait for, the ignored list and the versions. You can edit `root`
 and `ignored` by hand:
 
 ```yaml
