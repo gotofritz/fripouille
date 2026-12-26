@@ -267,7 +267,7 @@ func TestMake_expected(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := unitizer(t).Expected(tt.languages, tt.files); !reflect.DeepEqual(got, tt.want) {
+			if got := unitizer(t).Expected(strand.Place{Languages: tt.languages, Files: tt.files}); !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("Expected() = %v, want %v", got, tt.want)
 			}
 		})

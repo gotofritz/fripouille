@@ -435,13 +435,15 @@ func (b *builder) instanceStrand(name string, p report.Project, files []string, 
 	}
 	out.NotNeeded = b.notNeeded(name, s, out.Components)
 	comps := map[string]report.Component{".": noComponent}
+	macOSJob := false
 	if wide {
 		comps["."] = report.Component{Languages: report.Languages(p.Components)}
+		macOSJob = strand.HasMacOSJob(workflowTexts(p.Path, files))
 	} else {
 		maps.Copy(comps, p.Components)
 	}
 	if wide || len(all) > 0 {
-		out.MissingUnits = b.missingUnits(s, comps, owned)
+		out.MissingUnits = b.missingUnits(s, comps, owned, macOSJob)
 	}
 	if len(all) == 0 && len(out.MissingUnits) == 0 && len(out.NotNeeded) == 0 {
 		return nil
@@ -474,10 +476,10 @@ func (b *builder) notNeeded(inst string, s strand.Strand, have map[string]Compon
 }
 
 // missingUnits lists, for each of comps, the units it should have and lacks.
-func (b *builder) missingUnits(s strand.Strand, comps map[string]report.Component, owned map[string][]string) map[string][]string {
+func (b *builder) missingUnits(s strand.Strand, comps map[string]report.Component, owned map[string][]string, macOSJob bool) map[string][]string {
 	places := make(map[string]strand.Place, len(comps))
 	for comp, info := range comps {
-		places[comp] = strand.Place{Languages: info.Languages, Files: owned[comp], NotNeeded: b.inst.NotNeeded[comp]}
+		places[comp] = strand.Place{Languages: info.Languages, Files: owned[comp], MacOSJob: macOSJob, NotNeeded: b.inst.NotNeeded[comp]}
 	}
 	return strand.Missing(s, places, stack.Languages(), func(key string) bool { return b.units[key].Latest() > 0 })
 }

@@ -7,6 +7,8 @@ type Place struct {
 	Languages []string
 	// Files are slash separated and relative to the component.
 	Files []string
+	// MacOSJob is whether one of its workflows has a job on macOS.
+	MacOSJob bool
 	// NotNeeded are the keys of the units it does without on purpose.
 	NotNeeded []string
 }
@@ -34,7 +36,7 @@ func Missing(s Strand, places map[string]Place, languages []string, versioned fu
 		}
 	}
 	for comp, p := range places {
-		for _, name := range uz.Expected(p.Languages, p.Files) {
+		for _, name := range uz.Expected(p) {
 			key := UnitKey(s, name)
 			if versioned(key) && !contains(p.NotNeeded, key) && !held(comp, name) {
 				out[comp] = append(out[comp], name)

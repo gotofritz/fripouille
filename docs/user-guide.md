@@ -789,8 +789,8 @@ request and issue templates in `.github/`. It also reads Terraform files
 runs `terraform`. Its units, `github/settings` and the
 [shared workflows](#shared-workflows), belong to the whole repository: they are
 listed under component `.`. Every repository should have `github/settings` and
-`github/pr-title`, and those of the languages any of its components is in, or say
-that it does not need them.
+`github/pr-title`, those of the languages any of its components is in, and
+`github/retry` when it has a job on macOS, or say that it does not need them.
 
 The settings also need two variables and two secrets on GitHub, and a workflow run
 that applies it. For each repository that has them, `frip status` asks GitHub
@@ -1295,9 +1295,11 @@ component `.` like the settings:
 | `github/audit-go` | `.github/workflows/audit-go.yml` | runs `make audit` in every folder with a `go.mod` |
 | `github/audit-javascript` | `.github/workflows/audit-javascript.yml` | runs `make audit` in every folder with a `pnpm-lock.yaml` |
 | `github/release-go` | `.github/workflows/auto-release.yml` and `release.yml` | tags a version after `CI` passes on `main`, and publishes it with GoReleaser |
+| `github/retry` | `.github/workflows/retry.yml` and `.github/scripts/retry-without-runner.sh` | [runs jobs again](#jobs-without-a-runner) that GitHub had no runner for |
 
-`pr-title` is for every repository. The others are only for one with a component in
-the language, in any folder: `audit-javascript` for JavaScript and TypeScript.
+`pr-title` is for every repository, and `retry` for one with a job on macOS. The others
+are only for one with a component in the language, in any folder: `audit-javascript` for
+JavaScript and TypeScript.
 
 To share one, merge it in the repository where it is right, and adopt it there:
 
@@ -1354,6 +1356,20 @@ include of the language, so you get the same answer on your machine:
 on `main`, and a `.goreleaser.yaml`. After `CI` passes, the commits since the last tag
 decide the next version. Every merge can then make a release, so list the unit
 under `not_needed` where you release by hand.
+
+#### Jobs without a runner
+
+GitHub cancels a job that has waited 15 minutes for a runner, which happens often
+for macOS, and the run then counts as failed. `retry` runs the failed jobs of that
+run again, up to three times. It leaves alone a run where a check really failed, one
+you stopped yourself, and one that a newer run of the branch replaced.
+
+- **It looks after the workflows called `CI` and `Release`.** A job on macOS in a
+  workflow with another name is not run again.
+- **frip looks at your workflows to see who needs it**: a job on macOS is one whose
+  `runs-on`, or the matrix it comes from, has a name that starts with `macos-` or
+  `xcode-`. It does not see a name that comes from a variable.
+- **It works from the default branch**, so it starts to help once it is merged.
 
 ## Glossary
 

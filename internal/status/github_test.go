@@ -132,6 +132,29 @@ func TestRun_languageUnits(t *testing.T) {
 	}
 }
 
+func TestRun_retryUnit(t *testing.T) {
+	const ci, mac, linux = ".github/workflows/ci.yml", "on: push\njobs:\n  t: { runs-on: macos-latest }\n", "on: push\njobs:\n  t: { runs-on: ubuntu-latest }\n"
+	units := map[string]hub.Unit{"github/retry": {Versions: map[int]hub.Version{1: {Fingerprint: "x"}}}}
+	root := t.TempDir()
+	repoWith(t, filepath.Join(root, "timbuktu"), "components: {}\n", map[string][]byte{ci: []byte(mac)})
+	repoWith(t, filepath.Join(root, "yarkie"), "components: {}\n", map[string][]byte{ci: []byte(linux)})
+	repoWith(t, filepath.Join(root, "without"), "components: {}\nnot_needed:\n  .: [github/retry]\n", map[string][]byte{ci: []byte(mac)})
+	repoWith(t, filepath.Join(root, "moved"), "components: {}\n", map[string][]byte{ci: []byte(linux), ".github/workflows/retry.yml": []byte("x\n")})
+
+	res := run(t, status.Options{Root: root, Units: units})
+	if got, want := github(t, res, "timbuktu").MissingUnits, (map[string][]string{".": {"retry"}}); !reflect.DeepEqual(got, want) {
+		t.Errorf("timbuktu: missing = %v, want %v", got, want)
+	}
+	for _, name := range []string{"yarkie", "without", "moved"} {
+		if got := github(t, res, name).MissingUnits; len(got) != 0 {
+			t.Errorf("%s: missing = %v, want none", name, got)
+		}
+	}
+	if u := github(t, res, "moved").Components["."].Units["retry"]; u.Version.State != status.StateUnsynced {
+		t.Errorf("moved: unit = %+v, want it reported as before", u)
+	}
+}
+
 func TestRun_missingRepositoryUnit(t *testing.T) {
 	root := t.TempDir()
 	repoWith(t, filepath.Join(root, "luthor"), "components: {}\n", map[string][]byte{"infra/repository.tf": []byte("x\n")})

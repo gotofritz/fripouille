@@ -118,11 +118,15 @@ func TestGithub_expected(t *testing.T) {
 		{[]string{"javascript"}, []string{"audit-javascript", "pr-title", "settings"}},
 		{[]string{"python", "typescript"}, []string{"audit-javascript", "audit-python", "pr-title", "settings"}},
 	} {
-		if got := githubUnits(t).Expected(tt.languages, nil); !reflect.DeepEqual(got, tt.want) {
+		if got := githubUnits(t).Expected(strand.Place{Languages: tt.languages}); !reflect.DeepEqual(got, tt.want) {
 			t.Errorf("Expected(%v) = %v, want %v", tt.languages, got, tt.want)
 		}
 	}
-	want := []string{"audit-go", "audit-javascript", "audit-python", "pr-title", "release-go", "settings"}
+	mac := strand.Place{Languages: []string{"swift"}, MacOSJob: true}
+	if got, want := githubUnits(t).Expected(mac), []string{"pr-title", "retry", "settings"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("with a macOS job: Expected() = %v, want %v", got, want)
+	}
+	want := []string{"audit-go", "audit-javascript", "audit-python", "pr-title", "release-go", "retry", "settings"}
 	if got := githubUnits(t).UnitNames(known); !reflect.DeepEqual(got, want) {
 		t.Errorf("UnitNames() = %v, want %v", got, want)
 	}
@@ -168,6 +172,22 @@ func TestGithub_languageUnits(t *testing.T) {
 	}
 }
 
+func TestGithub_retryUnit(t *testing.T) {
+	const main, helper = ".github/workflows/retry.yml", ".github/scripts/retry-without-runner.sh"
+	files := []string{".github/scripts/code-changed.sh", helper, ".github/workflows/ci.yml", main}
+	uz := githubUnits(t)
+	want := strand.Unit{Name: "retry", Main: main, Files: []string{helper, main}, Scope: []string{main, helper}}
+	if got := uz.Units(files, known); !reflect.DeepEqual(got, []strand.Unit{want}) {
+		t.Errorf("Units() = %+v, want only %+v", got, want)
+	}
+	if got := uz.Units([]string{helper}, known); len(got) != 0 {
+		t.Errorf("only the script: Units() = %+v, want none", got)
+	}
+	if _, ok := githubStrand(t).(strand.Needer).Needs("retry"); ok {
+		t.Error("the retry needs something on GitHub")
+	}
+}
+
 func TestRepositoryWide(t *testing.T) {
 	if !strand.RepositoryWide(githubStrand(t)) {
 		t.Error("github: units belong to the whole repository")
@@ -192,7 +212,7 @@ func TestUnitizer_messages(t *testing.T) {
 	if got := unitizer(t).Main("go"); got != "mk/go.mk" {
 		t.Errorf("make Main() = %q", got)
 	}
-	if got := githubUnits(t).NotUnit("ci", known); !strings.Contains(got, "ci is not a unit") || !strings.Contains(got, "pr-title, release-go and settings") {
+	if got := githubUnits(t).NotUnit("ci", known); !strings.Contains(got, "ci is not a unit") || !strings.Contains(got, "release-go, retry and settings") {
 		t.Errorf("github NotUnit() = %q", got)
 	}
 	if got := unitizer(t).NotUnit("seed", known); !strings.Contains(got, "seed is not a shared include") || !strings.Contains(got, "go, python") {

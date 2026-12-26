@@ -145,9 +145,9 @@ type Unitizer interface {
 	UnitNames(languages []string) []string
 	// Units finds, sorted by name, the units among a component's files.
 	Units(files, languages []string) []Unit
-	// Expected lists, sorted, the units a component with these languages
-	// and files should have.
-	Expected(languages, files []string) []string
+	// Expected lists, sorted, the units that the component p should have,
+	// also those it does without on purpose.
+	Expected(p Place) []string
 	// Main is the path of the file that makes the unit called name exist.
 	Main(name string) string
 	// NotUnit says that name is not a unit, and which names are.
