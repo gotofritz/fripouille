@@ -28,6 +28,8 @@ type setupAsker interface {
 	confirmer
 	// Pick has the user choose one of names.
 	Pick(question string, names []string) (string, error)
+	// Choose has the user mark which of rows to set up; others are shown only.
+	Choose(rows []row, others []string) ([]mark, error)
 }
 
 func newTerminalSetupAsker(in io.Reader, out io.Writer) setupAsker {
@@ -96,7 +98,8 @@ func newSetupCmd(deps setupDeps) *cobra.Command {
 			"With --pr it starts from the default branch on GitHub instead, makes no local\n" +
 			"branch, and opens a pull request. GitHub merges it once its required checks pass\n" +
 			"if it only adds shared files; else it stays open for you. frip setup github --pr\n" +
-			"covers every repository when you run it outside one, or with --all.\n\n" +
+			"covers every repository when you run it outside one, or with --all. Outside one,\n" +
+			"it first lists them for you to choose from; --all skips the list.\n\n" +
 			"It shows everything first and asks once. What is there already is left alone, so\n" +
 			"it can be run again.",
 		Example: "  frip setup make\n  frip setup make --component ui\n  frip setup github\n  frip setup github --renew\n  frip setup github --pr\n  frip setup github pr-title --pr",
@@ -160,12 +163,12 @@ func newSetupCmd(deps setupDeps) *cobra.Command {
 					return fmt.Errorf("--%s is for one repository: run it there, without --all", name)
 				}
 			}
-			return setupEverywhere(cmd, opts, env, ask, yes)
+			return setupEverywhere(cmd, opts, env, ask, yes, all)
 		},
 	}
 	cmd.Flags().StringVar(&component, "component", "", "component path in the repository, for make (default: the component holding the current folder)")
 	cmd.Flags().BoolVar(&pr, "pr", false, "open a pull request on GitHub, and merge it when its checks pass if there is nothing for you to look at")
-	cmd.Flags().BoolVar(&all, "all", false, "github: set up every repository under the root, with --pr")
+	cmd.Flags().BoolVar(&all, "all", false, "github: set up every repository under the root without choosing from a list, with --pr")
 	cmd.Flags().BoolVar(&yes, "yes", false, "go ahead without asking")
 	cmd.Flags().StringVar(&org, "org", "", "github: the HCP Terraform organization (default: your only one)")
 	cmd.Flags().StringVar(&workspace, "workspace", "", "github: the HCP Terraform workspace (default: <repository>-workspace)")
@@ -190,8 +193,9 @@ func settingsFlags(cmd *cobra.Command, s strand.Strand, unit string) error {
 	return nil
 }
 
-// setupEverywhere sets up every instance under the root.
-func setupEverywhere(cmd *cobra.Command, opts setup.Options, env environment, ask setupAsker, yes bool) error {
+// setupEverywhere sets up every instance under the root, or those the user
+// chooses among them unless yes or all.
+func setupEverywhere(cmd *cobra.Command, opts setup.Options, env environment, ask setupAsker, yes, all bool) error {
 	h, err := env.store.Hub()
 	if err != nil {
 		return err
@@ -210,6 +214,18 @@ func setupEverywhere(cmd *cobra.Command, opts setup.Options, env environment, as
 	if _, err := fmt.Fprintf(cmd.OutOrStdout(), "scope: every instance under %s\n", tidy(opts.Root, home)); err != nil {
 		return err
 	}
+	if ask != nil && !yes && !all && slices.ContainsFunc(plans, func(p setup.Plan) bool { return len(p.Steps) > 0 }) {
+		chosen, err := choose(ask, plans)
+		if err != nil {
+			return err
+		}
+		if !slices.ContainsFunc(chosen, func(p setup.Plan) bool { return len(p.Steps) > 0 }) {
+			if _, err := fmt.Fprintln(cmd.ErrOrStderr(), "nothing chosen, nothing changed"); err != nil {
+				return err
+			}
+		}
+		return setupPulls(cmd, opts, chosen, ask, yes, true)
+	}
 	var show []setup.Plan
 	for _, p := range plans {
 		if len(p.Steps)+len(p.Notes)+len(p.Leave) > 0 || p.Skipped != "" || p.Err != nil {
@@ -222,6 +238,40 @@ func setupEverywhere(cmd *cobra.Command, opts setup.Options, env environment, as
 		}
 	}
 	return setupPulls(cmd, opts, show, ask, yes, true)
+}
+
+// choose returns the plans for the repositories the user ticks or marks, and
+// those with something else to say: an error, or work left to the user.
+func choose(ask setupAsker, plans []setup.Plan) ([]setup.Plan, error) {
+	var ready, chosen []setup.Plan
+	var rows []row
+	var others []string
+	for _, p := range plans {
+		if len(p.Steps) > 0 {
+			_, markable := p.DoWithout()
+			ready = append(ready, p)
+			rows = append(rows, row{name: p.Subject, text: p.Brief, markable: markable})
+			continue
+		}
+		others = append(others, "          "+headline(p))
+		if p.Err != nil || len(p.Leave) > 0 {
+			chosen = append(chosen, p)
+		}
+	}
+	marks, err := ask.Choose(rows, others)
+	if err != nil {
+		return nil, err
+	}
+	for i, p := range ready {
+		switch marks[i] {
+		case ticked:
+			chosen = append(chosen, p)
+		case notNeeded:
+			without, _ := p.DoWithout()
+			chosen = append(chosen, without)
+		}
+	}
+	return chosen, nil
 }
 
 // setupPulls carries out plans and lets GitHub merge the pull requests that
@@ -307,16 +357,7 @@ func agreed(cmd *cobra.Command, plans []setup.Plan, ask setupAsker, yes bool, qu
 // and what it left alone.
 func renderSetup(w io.Writer, p setup.Plan) error {
 	var b strings.Builder
-	switch {
-	case p.Err != nil:
-		fmt.Fprintf(&b, "%s: failed: %v\n", p.Subject, p.Err)
-	case p.Skipped != "":
-		fmt.Fprintf(&b, "%s: skipped: %s\n", p.Subject, p.Skipped)
-	case len(p.Steps) == 0:
-		fmt.Fprintf(&b, "%s: nothing to add\n", p.Subject)
-	default:
-		fmt.Fprintf(&b, "%s: this will\n", p.Subject)
-	}
+	b.WriteString(headline(p) + "\n")
 	for _, s := range p.Steps {
 		fmt.Fprintf(&b, "  %s\n", s.Text)
 		for _, d := range s.Details {
@@ -331,6 +372,20 @@ func renderSetup(w io.Writer, p setup.Plan) error {
 	}
 	_, err := io.WriteString(w, b.String())
 	return err
+}
+
+// headline is the first line about p.
+func headline(p setup.Plan) string {
+	switch {
+	case p.Err != nil:
+		return fmt.Sprintf("%s: failed: %v", p.Subject, p.Err)
+	case p.Skipped != "":
+		return fmt.Sprintf("%s: skipped: %s", p.Subject, p.Skipped)
+	case len(p.Steps) == 0:
+		return p.Subject + ": nothing to add"
+	default:
+		return p.Subject + ": this will"
+	}
 }
 
 // loginToHCP uses the login terraform login saved.

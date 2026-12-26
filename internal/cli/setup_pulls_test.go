@@ -77,7 +77,7 @@ func TestSetupPR_mergesByItself(t *testing.T) {
 }
 
 func TestSetupPR_all(t *testing.T) {
-	for _, answers := range []string{"", "n\n"} {
+	for _, answers := range []string{"", "\nn\n"} {
 		e := newSetupPullsEnv(t)
 		e.ready(t)
 		stdout, _, err := e.run(t, answers, "github", "--pr")
@@ -184,4 +184,89 @@ func put(t *testing.T, dir, p, content string) {
 	if err := os.WriteFile(full, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestSetupPR_choose(t *testing.T) {
+	e := newSetupPullsEnv(t)
+	stdout, stderr, err := e.run(t, "2\n\ny\n", "github", "pr-title", "--pr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantLines(t, stderr, "[x]  1  me/a", "[ ]  2  me/b", "(run with --all to skip this step)", "Open a pull request in me/a? [y/N]")
+	if strings.Contains(stdout, "me/b") || len(e.pulls.opened) != 1 {
+		t.Errorf("opened %v; stdout = %s", e.pulls.opened, stdout)
+	}
+
+	// frip does not remember what was unticked.
+	e = newSetupPullsEnv(t)
+	for range 2 {
+		_, stderr, err = e.run(t, "2\n", "github", "pr-title", "--pr")
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantLines(t, stderr, "[x]  2  me/b", "nothing chosen, nothing changed\n")
+	}
+	if len(e.pulls.opened) != 0 || strings.Contains(stderr, "[y/N]") {
+		t.Errorf("opened %v; stderr = %s", e.pulls.opened, stderr)
+	}
+}
+
+func TestSetupPR_notNeeded(t *testing.T) {
+	e := newSetupPullsEnv(t)
+	stdout, stderr, err := e.run(t, "-2\n\ny\n", "github", "pr-title", "--pr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantLines(t, stdout, "me/a: this will\n  add github/pr-title", "me/b: this will\n  record github/pr-title as not needed in a pull request\n")
+	wantLines(t, stderr, "Open a pull request in me/a, me/b? [y/N]", "me/b: opened ", "me/b: merges when its checks pass")
+	if len(e.pulls.opened) != 2 {
+		t.Errorf("opened %v", e.pulls.opened)
+	}
+}
+
+func TestSetupPR_noList(t *testing.T) {
+	// One repository declares it does without, and --all honours that.
+	e := newSetupPullsEnv(t)
+	put(t, e.inst, ".fripouille.yml", "components: {}\nnot_needed:\n  .: [github/pr-title]\n")
+	gitT(t, e.inst, "commit", "-q", "-am", "without")
+	gitT(t, e.inst, "push", "-q", "origin", "HEAD:main")
+	stdout, stderr, err := e.run(t, "\n\n", "github", "pr-title", "--pr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantLines(t, stderr, "[x]  1  me/b", "me/a", "not_needed")
+	if strings.Contains(stderr, "]  2") || strings.Contains(stdout, "me/a") {
+		t.Errorf("stdout = %s, stderr = %s", stdout, stderr)
+	}
+	for _, args := range [][]string{{"--all"}, {"--yes"}} {
+		e.pulls.opened = nil
+		_, stderr, err := e.run(t, "n\n", append([]string{"github", "pr-title", "--pr"}, args...)...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(stderr, "[x]") {
+			t.Errorf("%v shows the list: %s", args, stderr)
+		}
+		if args[0] == "--all" {
+			wantLines(t, stderr, "Open a pull request in me/b? [y/N]")
+		}
+	}
+
+	// Nothing to choose from.
+	e.pulls.open = []string{"https://github.com/me/b/pull/7"}
+	stdout, stderr, err = e.run(t, "\n", "github", "pr-title", "--pr")
+	if err != nil || strings.Contains(stderr, "--all") {
+		t.Errorf("stderr = %s, error = %v", stderr, err)
+	}
+	wantLines(t, stdout, "me/b: skipped: ")
+}
+
+func TestSetupPR_chooseWithFailure(t *testing.T) {
+	e := newSetupPullsEnv(t)
+	gitT(t, e.inst, "remote", "set-url", "origin", "git@github.com:me/gone.git")
+	_, stderr, err := e.run(t, "\ny\n", "github", "pr-title", "--pr")
+	if err == nil || !strings.Contains(err.Error(), "not set up: me/gone") {
+		t.Errorf("error = %v", err)
+	}
+	wantLines(t, stderr, "[x]  1  me/b", "me/gone", "me/b: opened ")
 }

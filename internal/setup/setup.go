@@ -93,7 +93,9 @@ type Outside struct {
 type Plan struct {
 	// Subject is the repository: "owner/name", or the instance's name.
 	Subject string
-	Steps   []Step
+	// Brief is what the pull request would do, in a few words.
+	Brief string
+	Steps []Step
 	// Leave are the things for the user to do by hand.
 	Leave []Manual
 	// Notes say what was left alone, and why.
@@ -106,6 +108,18 @@ type Plan struct {
 	// requests.
 	Skipped string
 	Err     error
+
+	// without does without the units instead; nil when there is none to add.
+	without *Step
+}
+
+// DoWithout is the plan to record, in a pull request, that the repository does
+// without the units p would add. It is false when p would add none.
+func (p Plan) DoWithout() (Plan, bool) {
+	if p.without == nil {
+		return Plan{}, false
+	}
+	return Plan{Subject: p.Subject, Steps: []Step{*p.without}}, true
 }
 
 // Step is one change.
@@ -114,6 +128,8 @@ type Step struct {
 	Text string
 	// Details are lines about it.
 	Details []string
+	// changed are the files it replaces or removes.
+	changed []string
 	// do makes the change, and returns what there is to say about it.
 	do func(ctx context.Context, say func(string)) (string, error)
 	// open does it instead for the step that opens a pull request.

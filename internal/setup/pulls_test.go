@@ -387,3 +387,63 @@ func TestMakeAll_oneUnit(t *testing.T) {
 		t.Errorf("without = %+v", p)
 	}
 }
+
+func TestDoWithout(t *testing.T) {
+	o := newOnline(t)
+	o.titleCheck(t)
+	o.repo(t, "lacks", map[string]string{instance.FileName: "components: {} # none yet\n"})
+	o.repo(t, "own", map[string]string{titleFile: "mine\n"})
+	opts := o.options(t, "github", o.root)
+	opts.Unit = "pr-title"
+	got := all(t, opts)
+	for name, brief := range map[string]string{
+		"lacks": "adds github/pr-title", "own": "adds github/pr-title, replacing " + titleFile,
+	} {
+		p := got["me/"+name]
+		if p.Brief != brief {
+			t.Errorf("%s: brief = %q, want %q", name, p.Brief, brief)
+		}
+		w, ok := p.DoWithout()
+		if !ok || w.Subject != p.Subject || len(w.Steps) != 1 {
+			t.Fatalf("%s: DoWithout = %+v, %v", name, w, ok)
+		}
+		wants(t, w.Steps[0].Text, "record github/pr-title as not needed in a pull request")
+		pull := open(t, w)
+		if pull.LeaveOpen != "" {
+			t.Errorf("%s stays open: %s", name, pull.LeaveOpen)
+		}
+		pr := o.gh.pulls["me/"+name]
+		if pr.Title != "chore: frip setup github: do without github/pr-title" || !strings.HasPrefix(pr.Head, "frip/setup-github-") {
+			t.Errorf("%s: pull request = %+v", name, pr)
+		}
+		wants(t, pr.Body, "records github/pr-title as not needed")
+		remote := filepath.Join(o.remotes, "me", name+".git")
+		if changed := strings.TrimSpace(git(t, remote, "diff", "--name-only", "main", pr.Head)); changed != instance.FileName {
+			t.Errorf("%s: changed %s", name, changed)
+		}
+	}
+	if yml := o.show(t, "lacks", instance.FileName); yml != "components: {} # none yet\nnot_needed:\n  .: [github/pr-title]\n" {
+		t.Errorf("file = %q", yml)
+	}
+
+	// Once it is merged, the repository is left out.
+	remote := filepath.Join(o.remotes, "me", "lacks.git")
+	git(t, remote, "update-ref", "refs/heads/main", o.gh.pulls["me/lacks"].Head)
+	if p := all(t, opts)["me/lacks"]; !strings.Contains(p.Skipped, "not_needed") {
+		t.Errorf("after the merge: %+v", p)
+	}
+}
+
+// A plan without units has nothing to do without.
+func TestDoWithout_noUnit(t *testing.T) {
+	o := newOnline(t)
+	dir := o.repo(t, "a", map[string]string{module: "resource {}\n",
+		instance.FileName: "components: {}\nsynced:\n  .:\n    github/settings: { version: 1, path: " + module + " }\n"})
+	p := plan(t, o.options(t, "github", dir))
+	if len(p.Steps) != 1 || p.Brief != "adds a first infra/imports.tf and infra/main.tf" {
+		t.Fatalf("plan = %+v", p)
+	}
+	if _, ok := p.DoWithout(); ok {
+		t.Error("it can do without a unit it has")
+	}
+}

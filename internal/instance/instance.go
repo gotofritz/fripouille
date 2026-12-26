@@ -11,6 +11,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -31,7 +32,7 @@ type File struct {
 	// repository last received or adopted.
 	Synced map[string]map[string]Synced
 	// NotNeeded maps a component path to the keys of the units it does
-	// without on purpose. Only the user writes it.
+	// without on purpose. frip adds to it only when the user says so.
 	NotNeeded map[string][]string
 }
 
@@ -151,12 +152,9 @@ func SetSynced(dir, comp, key string, s Synced) error {
 // WithSynced returns the instance file content data with s recorded for
 // unit key of component comp, keeping the rest and its comments.
 func WithSynced(data []byte, comp, key string, s Synced) ([]byte, error) {
-	var doc yaml.Node
-	if err := yaml.Unmarshal(data, &doc); err != nil {
-		return nil, fmt.Errorf("%s: %w", FileName, err)
-	}
-	if doc.Kind == 0 {
-		doc = yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{{Kind: yaml.MappingNode}}}
+	doc, err := parseDocument(data)
+	if err != nil {
+		return nil, err
 	}
 	if s.Mode == Managed {
 		s.Mode = ""
@@ -169,13 +167,47 @@ func WithSynced(data []byte, comp, key string, s Synced) ([]byte, error) {
 	synced := child(doc.Content[0], "synced")
 	units := child(synced, comp)
 	set(units, key, &entry)
+	return encode(doc)
+}
+
+// WithNotNeeded returns the instance file content data with unit key declared
+// as not needed by component comp, keeping the rest and its comments.
+func WithNotNeeded(data []byte, comp, key string) ([]byte, error) {
+	doc, err := parseDocument(data)
+	if err != nil {
+		return nil, err
+	}
+	units := child(doc.Content[0], "not_needed")
+	entry := &yaml.Node{Kind: yaml.ScalarNode, Value: key}
+	for i := 0; i+1 < len(units.Content); i += 2 {
+		if list := units.Content[i+1]; units.Content[i].Value == comp && list.Kind == yaml.SequenceNode {
+			if !slices.ContainsFunc(list.Content, func(n *yaml.Node) bool { return n.Value == key }) {
+				list.Content = append(list.Content, entry)
+			}
+			return encode(doc)
+		}
+	}
+	set(units, comp, &yaml.Node{Kind: yaml.SequenceNode, Style: yaml.FlowStyle, Content: []*yaml.Node{entry}})
+	return encode(doc)
+}
+
+// parseDocument reads data to change it; an empty file becomes a mapping.
+func parseDocument(data []byte) (*yaml.Node, error) {
+	var doc yaml.Node
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		return nil, fmt.Errorf("%s: %w", FileName, err)
+	}
+	if doc.Kind == 0 {
+		doc = yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{{Kind: yaml.MappingNode}}}
+	}
+	return &doc, nil
+}
+
+func encode(doc *yaml.Node) ([]byte, error) {
 	var buf bytes.Buffer
 	enc := yaml.NewEncoder(&buf)
 	enc.SetIndent(2)
-	if err := enc.Encode(&doc); err != nil {
-		return nil, fmt.Errorf("%s: %w", FileName, err)
-	}
-	if err := enc.Close(); err != nil {
+	if err := errors.Join(enc.Encode(doc), enc.Close()); err != nil {
 		return nil, fmt.Errorf("%s: %w", FileName, err)
 	}
 	return buf.Bytes(), nil

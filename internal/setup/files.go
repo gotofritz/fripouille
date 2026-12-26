@@ -20,6 +20,8 @@ import (
 	"github.com/gotofritz/fripouille/internal/strand"
 )
 
+const mergesItself = "it merges by itself when its required checks pass"
+
 // filesPlanner plans the branch with the units a component lacks and the
 // first version of the files that are its own.
 type filesPlanner struct {
@@ -72,7 +74,7 @@ func (f *filesPlanner) plan(ctx context.Context, p *Plan, settings *strand.Setti
 	if err != nil {
 		return err
 	}
-	adds := make([]string, 0, len(names))
+	without, adds := yml, make([]string, 0, len(names))
 	for _, name := range names {
 		key := strand.UnitKey(f.opts.Strand, name)
 		n := f.hub.Units[key].Latest()
@@ -81,6 +83,9 @@ func (f *filesPlanner) plan(ctx context.Context, p *Plan, settings *strand.Setti
 			return fmt.Errorf("%s: %w", key, err)
 		}
 		if yml, err = instance.WithSynced(yml, f.comp, key, instance.Synced{Version: n, Path: path.Join(f.comp, f.uz.Main(name))}); err != nil {
+			return err
+		}
+		if without, err = instance.WithNotNeeded(without, f.comp, key); err != nil {
 			return err
 		}
 		units[name] = f.add(name, version, committed)
@@ -108,7 +113,55 @@ func (f *filesPlanner) plan(ctx context.Context, p *Plan, settings *strand.Setti
 	p.Leave = append(p.Leave, leave...)
 	step, err := f.step(ctx, branch, adds, leave)
 	p.Steps = append(p.Steps, step)
+	if err == nil && f.from != nil {
+		p.Brief = f.brief(names, step)
+		if len(names) > 0 {
+			p.without = f.withoutStep(branch, names, without)
+		}
+	}
 	return err
+}
+
+// brief says what step does in a few words.
+func (f *filesPlanner) brief(names []string, step Step) string {
+	text := "adds a first " + and(f.first)
+	if len(names) > 0 {
+		text = "adds " + and(f.keys(names))
+	}
+	switch len(step.changed) {
+	case 0:
+		return text
+	case 1:
+		return text + ", replacing " + step.changed[0]
+	default:
+		return fmt.Sprintf("%s, replacing %d files", text, len(step.changed))
+	}
+}
+
+// withoutStep opens a pull request whose only change is yml, the instance file
+// that declares the units called names as not needed.
+func (f *filesPlanner) withoutStep(branch string, names []string, yml []byte) *Step {
+	keys := and(f.keys(names))
+	c := pulls.Change{
+		Start: *f.from, Name: f.from.Repo, Dir: f.in.Dir, Files: map[string][]byte{instance.FileName: yml}, Branch: branch + "-",
+		Title: fmt.Sprintf("chore: frip setup %s: do without %s", f.opts.Strand.Name(), keys),
+		Body: fmt.Sprintf("From `frip setup %s`:\n\n- records %s as not needed, in `%s`\n\nfrip then stops offering it here. Delete the entry to change your mind.\n",
+			f.opts.Strand.Name(), keys, instance.FileName),
+	}
+	return &Step{
+		Text:    fmt.Sprintf("record %s as not needed in a pull request", keys),
+		Details: []string{mergesItself},
+		open:    func(ctx context.Context) (pulls.Pull, error) { return pulls.Open(ctx, *f.opts.Pulls, c) },
+	}
+}
+
+// keys are the unit keys of names.
+func (f *filesPlanner) keys(names []string) []string {
+	keys := make([]string, 0, len(names))
+	for _, n := range names {
+		keys = append(keys, strand.UnitKey(f.opts.Strand, n))
+	}
+	return keys
 }
 
 // places are the components, as far as missing units go.
@@ -321,6 +374,7 @@ func (f *filesPlanner) step(ctx context.Context, branch string, adds []string, l
 	if len(removed) > 0 {
 		s.Details = append(s.Details, "removing "+and(removed))
 	}
+	s.changed = slices.Concat(replaced, removed)
 	for _, p := range untracked {
 		s.Details = append(s.Details, p+" is in your working folder but not committed: move it before you switch to the branch")
 	}
@@ -328,7 +382,7 @@ func (f *filesPlanner) step(ctx context.Context, branch string, adds []string, l
 	if f.from != nil {
 		c := f.change(branch+"-", msg, description{adds: adds, first: f.first, replaced: replaced, removed: removed, leave: leave, applies: f.applies()})
 		if c.LeaveOpen == "" {
-			s.Details = append(s.Details, "it merges by itself when its required checks pass")
+			s.Details = append(s.Details, mergesItself)
 		} else {
 			s.Details = append(s.Details, "it stays open for you: "+c.LeaveOpen)
 		}
