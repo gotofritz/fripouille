@@ -219,7 +219,13 @@ func TestDirty(t *testing.T) {
 	if dirty, err := r.Dirty(ctx, dir); err != nil || !dirty {
 		t.Errorf("untracked file: Dirty() = %v, %v", dirty, err)
 	}
+	if changed, err := r.TrackedChanges(ctx, dir); err != nil || changed {
+		t.Errorf("untracked file: TrackedChanges() = %v, %v", changed, err)
+	}
 	git(t, dir, "add", "new.txt")
+	if changed, err := r.TrackedChanges(ctx, dir); err != nil || !changed {
+		t.Errorf("staged file: TrackedChanges() = %v, %v", changed, err)
+	}
 	git(t, dir, "commit", "-q", "-m", "add")
 	if err := os.WriteFile(filepath.Join(dir, "README"), []byte("changed"), 0o600); err != nil {
 		t.Fatal(err)
@@ -227,8 +233,14 @@ func TestDirty(t *testing.T) {
 	if dirty, err := r.Dirty(ctx, dir); err != nil || !dirty {
 		t.Errorf("modified file: Dirty() = %v, %v", dirty, err)
 	}
+	if changed, err := r.TrackedChanges(ctx, dir); err != nil || !changed {
+		t.Errorf("modified file: TrackedChanges() = %v, %v", changed, err)
+	}
 	if _, err := r.Dirty(ctx, t.TempDir()); err == nil {
 		t.Error("Dirty() outside a repository: want an error")
+	}
+	if _, err := r.TrackedChanges(ctx, t.TempDir()); err == nil {
+		t.Error("TrackedChanges() outside a repository: want an error")
 	}
 }
 

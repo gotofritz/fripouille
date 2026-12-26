@@ -106,7 +106,8 @@ strand: without one among the units to set up, none of them run.
 `status` never fetches or writes. `status --pull` is `cli` running `status`, then
 `internal/refresh` on the copies that are behind, then `status` again. `gitx.Puller` is the
 only code that changes a user's checkout, and only `refresh` uses it: a fetch and a
-fast-forward, hooks off, never with unsaved changes or on another branch.
+fast-forward, hooks off, never with changed tracked files or on another branch. Git decides about
+untracked and ignored files, as in `git pull`.
 
 Only `status`, `setup` of `github/settings` and, with `--pr`, `discover`, `setup`, `update` and `adopt` use the network, through `ghx`,
 `hcp` and git's `origin`; every other command stays offline. `setup github` changes

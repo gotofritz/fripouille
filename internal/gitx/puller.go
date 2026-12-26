@@ -20,7 +20,8 @@ type Puller struct {
 func NewPuller(r *Runner) *Puller { return &Puller{w: NewWriter(r)} }
 
 // Pull fetches branch, which has to be the one checked out, and
-// fast-forwards to it. An ignored file that is in the way stops it.
+// fast-forwards to it. As with git pull, a new file replaces an ignored one
+// of the same name, and an untracked one that is in the way stops it.
 func (p *Puller) Pull(ctx context.Context, dir, branch string) error {
 	latest, err := p.w.Fetch(ctx, dir, branch)
 	if err != nil {
@@ -36,7 +37,7 @@ func (p *Puller) Pull(ctx context.Context, dir, branch string) error {
 	}
 	// Stopping git half way would leave some files changed, so it gets as
 	// long as a fetch.
-	_, err = p.w.runFor(ctx, remoteTimeout, dir, nil, nil, "merge", "-q", "--ff-only", "--no-overwrite-ignore", latest)
+	_, err = p.w.runFor(ctx, remoteTimeout, dir, nil, nil, "merge", "-q", "--ff-only", latest)
 	return oneLine(err)
 }
 
