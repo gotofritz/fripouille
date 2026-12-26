@@ -837,32 +837,25 @@ Outside a repository, `frip setup github --pr` starts with a list of all of them
 ```text
 $ cd ~/work && frip setup github pr-title --pr
 scope: every instance under ~/work
-Which repositories? [x] opens a pull request there, [ ] does nothing this time.
+Which repositories? [x] gets the units, [ ] is recorded as not needing them.
   [x]  1  me/api     adds github/pr-title
   [x]  2  me/blog    adds github/pr-title
   [x]  3  me/worker  adds github/pr-title, replacing .github/workflows/pr-title.yml
           me/tools: nothing to add
-Numbers tick or untick, -1 records 1 as not needed for good, all and none work too.
+Numbers tick or untick, all and none work too.
 Enter alone goes on (run with --all to skip this step):
 ```
 
-| You type | What it does |
-|---|---|
-| `2` | unticks the second repository, or ticks it again |
-| `1 3` | the same for several |
-| `-2` | marks the second as not needed, shown as `[-]`; the same again takes the mark off |
-| `none`, `all` | unticks or ticks all: `none`, then `3`, leaves only the third |
-| Enter alone | goes on |
+Type `2` to untick the second repository, and again to tick it; `1 3` does several. `none`,
+then `3`, leaves only the third ticked. Enter alone goes on. frip then shows the changes,
+and asks before it opens anything.
 
-frip then shows the changes for the repositories you chose, and asks before it opens
-anything.
-
-- **Unticking is for this time only.** `frip status` still reports the unit as missing,
-  and the next run lists the repository again.
-- **Marking as not needed is for good.** frip opens a pull request that adds the units it
-  would have got to `not_needed` in that repository's
-  [instance file](#the-instance-file), and changes nothing else. It counts once merged,
-  and for `frip status` once you have pulled it.
+- **Ticked** repositories get a pull request with the units they lack.
+- **Unticked** ones do without them: frip opens a pull request that adds the units to
+  `not_needed` in the repository's [instance file](#the-instance-file), and changes
+  nothing else. It counts once merged, and for `frip status` once you have pulled it.
+- **To leave everything as it is**, answer no, or press Ctrl-C in the list.
+- **To try a unit in one repository first**, run the command inside it.
 - **`--all` skips the list** and takes every repository that would have a checkbox, so
   not those with the units under `not_needed`. It still asks its one question; `--yes`
   skips both.
@@ -1044,7 +1037,7 @@ not_needed:
   that unit. What else the two modes will do is [TBD]
   ([#17](https://github.com/gotofritz/fripouille/issues/17)).
 - `not_needed` lists, by component, the units it does without on purpose. You
-  write it, or mark the repository in the list of
+  write it, or untick the repository in the list of
   [`frip setup github --pr`](#choosing-the-repositories). `frip status` then stops reporting them as missing,
   and `--verbose` lists them under `not_needed`. Delete the entry when you
   change your mind. If the component has the unit after all, `frip status` warns
@@ -1182,7 +1175,7 @@ frip update --pr                   # for those that have an older version
 - **A repository's own copy is replaced.** When the file is there and not recorded,
   `frip setup` puts the shared one in its place. It names the file first, and the
   pull request stays open for you.
-- **To keep your own, or do without**, mark the repository as not needed
+- **To keep your own, or do without**, untick the repository
   [in the list](#choosing-the-repositories), or write the unit under `not_needed` in
   [the instance file](#the-instance-file) yourself.
 - **A unit is the whole file.** Put a repository's own jobs in a workflow of their own,

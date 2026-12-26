@@ -128,7 +128,7 @@ requires checks, and one that changes a unit with a workflow (`strand.Needs`) on
 when the Terraform plan is empty. A setup's merges only when it just adds shared files (`setup.description.leaveOpen`).
 In doubt it stays open, with the reason.
 Over every repository, `cli` has the user choose from a list first (`choose.go`), without
-a terminal library. A repository marked there gets `Plan.DoWithout`: the only place where frip
+a terminal library. A repository unticked there gets `Plan.DoWithout`: the only place where frip
 writes `not_needed`.
 
 Deterministic commands come first. Do not add a model call, an agent or a
