@@ -307,6 +307,23 @@ func TestPulls_settings(t *testing.T) {
 	}
 }
 
+// A workflow alone applies nothing, so there is no plan to wait for.
+func TestPulls_titleCheck(t *testing.T) {
+	const file = ".github/workflows/pr-title.yml"
+	e, g := newEnv(t), newGitHub(t)
+	e.versionOf(t, "github/pr-title", file, 1, map[string]string{file: "one\n"})
+	e.versionOf(t, "github/pr-title", file, 2, map[string]string{file: "two\n"})
+	yml := "components: {}\nsynced:\n  .:\n    github/pr-title: { version: 1, path: " + file + " }\n"
+	g.publish(t, e.instance(t, "a", map[string]string{file: "one\n", instance.FileName: yml}, ""), "a")
+	_, opened, failed := open(t, e.prOpts(g))
+	if len(failed) != 0 || len(opened) != 1 {
+		t.Fatal(opened, failed)
+	}
+	if body := g.pulls["me/a"].Body; opened[0].Workflow != "" || !strings.Contains(body, "`github/pr-title` 1 to 2") || strings.Contains(body, "Terraform") {
+		t.Errorf("workflow = %q, description = %q", opened[0].Workflow, body)
+	}
+}
+
 func TestPulls_conflictLeftOut(t *testing.T) {
 	e, g := settingsEnv(t), newGitHub(t)
 	e.version(t, 3, map[string]string{"go.mk": v3MK})

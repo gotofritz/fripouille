@@ -110,8 +110,30 @@ func TestGithub_units(t *testing.T) {
 }
 
 func TestGithub_expectedEverywhere(t *testing.T) {
-	if got := githubUnits(t).Expected(nil, nil); !reflect.DeepEqual(got, []string{"settings"}) {
-		t.Errorf("Expected() = %v, want [settings]", got)
+	want := []string{"pr-title", "settings"}
+	if got := githubUnits(t).Expected(nil, nil); !reflect.DeepEqual(got, want) {
+		t.Errorf("Expected() = %v, want %v", got, want)
+	}
+	if got := githubUnits(t).UnitNames(known); !reflect.DeepEqual(got, want) {
+		t.Errorf("UnitNames() = %v, want %v", got, want)
+	}
+}
+
+func TestGithub_titleUnit(t *testing.T) {
+	const file = ".github/workflows/pr-title.yml"
+	uz := githubUnits(t)
+	want := strand.Unit{Name: "pr-title", Main: file, Files: []string{file}, Scope: []string{file}}
+	if got := uz.Units([]string{".github/workflows/ci.yml", file}, known); !reflect.DeepEqual(got, []strand.Unit{want}) {
+		t.Errorf("Units() = %+v, want only %+v", got, want)
+	}
+	if got := uz.Units([]string{"infra/modules/repository/main.tf", file}, known); len(got) != 2 || got[0].Name != "pr-title" || got[1].Name != "settings" {
+		t.Errorf("with the settings: Units() = %+v, want both, sorted", got)
+	}
+	if got := uz.Main("pr-title"); got != file {
+		t.Errorf("Main() = %q", got)
+	}
+	if _, ok := githubStrand(t).(strand.Needer).Needs("pr-title"); ok {
+		t.Error("the title check needs something on GitHub")
 	}
 }
 
@@ -125,7 +147,7 @@ func TestRepositoryWide(t *testing.T) {
 }
 
 func TestIsUnitKey_github(t *testing.T) {
-	for key, want := range map[string]bool{"github/settings": true, "github/setings": false, "github/go": false} {
+	for key, want := range map[string]bool{"github/settings": true, "github/pr-title": true, "github/ci": false, "github/setings": false, "github/go": false} {
 		if got := strand.IsUnitKey(key, known); got != want {
 			t.Errorf("IsUnitKey(%q) = %v, want %v", key, got, want)
 		}
@@ -139,7 +161,7 @@ func TestUnitizer_messages(t *testing.T) {
 	if got := unitizer(t).Main("go"); got != "mk/go.mk" {
 		t.Errorf("make Main() = %q", got)
 	}
-	if got := githubUnits(t).NotUnit("ci", known); !strings.Contains(got, "ci is not a unit") || !strings.Contains(got, "settings") {
+	if got := githubUnits(t).NotUnit("ci", known); !strings.Contains(got, "ci is not a unit") || !strings.Contains(got, "pr-title and settings") {
 		t.Errorf("github NotUnit() = %q", got)
 	}
 	if got := unitizer(t).NotUnit("seed", known); !strings.Contains(got, "seed is not a shared include") || !strings.Contains(got, "go, python") {
