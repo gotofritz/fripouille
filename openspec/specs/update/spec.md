@@ -196,11 +196,15 @@ With `--pr` on a terminal, `frip update` SHALL show every instance's planned cha
 - **THEN** nothing is pushed and no pull request is opened
 
 ### Requirement: One open update at a time
-With `--pr`, `frip update` SHALL skip an instance whose GitHub repository has an open pull request from a `frip/update-` branch of that same repository, and SHALL print that pull request's address.
+With `--pr`, `frip update` SHALL skip an instance whose GitHub repository has an open pull request from a `frip/update-` or `frip/setup-` branch of that same repository, and SHALL print that pull request's address.
 
 #### Scenario: Run twice
 - **WHEN** the user runs `frip update --pr` again before merging `a`'s pull request
 - **THEN** `a` is skipped with the address of the open pull request, and no second one is opened
+
+#### Scenario: Setup still open
+- **WHEN** `a` has an open pull request from `frip setup --pr` and the user runs `frip update --pr`
+- **THEN** `a` is skipped with the address of that pull request
 
 ### Requirement: Failures while opening pull requests
 With `--pr`, an instance that cannot be fetched, pushed or given a pull request SHALL be reported with the reason while the others continue, and frip SHALL then exit with a non-zero status. When the push succeeded but the pull request could not be opened, frip SHALL print the address where the user can open it.
