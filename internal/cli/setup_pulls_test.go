@@ -187,41 +187,55 @@ func put(t *testing.T, dir, p, content string) {
 }
 
 func TestSetupPR_choose(t *testing.T) {
-	e := newSetupPullsEnv(t)
-	stdout, stderr, err := e.run(t, "2\n\ny\n", "github", "pr-title", "--pr")
-	if err != nil {
-		t.Fatal(err)
-	}
-	wantLines(t, stderr, "[x]  1  me/a", "[ ]  2  me/b", "(run with --all to skip this step)", "Open a pull request in me/a? [y/N]")
-	if strings.Contains(stdout, "me/b") || len(e.pulls.opened) != 1 {
-		t.Errorf("opened %v; stdout = %s", e.pulls.opened, stdout)
-	}
-
-	// frip does not remember what was unticked.
-	e = newSetupPullsEnv(t)
-	for range 2 {
-		_, stderr, err = e.run(t, "2\n", "github", "pr-title", "--pr")
+	add := ": this will\n  add github/pr-title version 1 in a pull request\n"
+	record := ": this will\n  record github/pr-title as not needed in a pull request\n"
+	for answers, want := range map[string]struct{ a, b, question string }{
+		"\ny\n":       {add, add, "Open a pull request in me/a, me/b? [y/N]"},
+		"2\n\ny\n":    {add, record, "Open a pull request in me/a, and one that records what is not needed in me/b? [y/N]"},
+		"none\n\ny\n": {record, record, "Open a pull request that records what is not needed in me/a, me/b? [y/N]"},
+	} {
+		e := newSetupPullsEnv(t)
+		stdout, stderr, err := e.run(t, answers, "github", "pr-title", "--pr")
 		if err != nil {
 			t.Fatal(err)
 		}
-		wantLines(t, stderr, "[x]  2  me/b", "nothing chosen, nothing changed\n")
-	}
-	if len(e.pulls.opened) != 0 || strings.Contains(stderr, "[y/N]") {
-		t.Errorf("opened %v; stderr = %s", e.pulls.opened, stderr)
+		wantLines(t, stdout, "me/a"+want.a, "me/b"+want.b)
+		wantLines(t, stderr, "[x]  1  me/a", "[x]  2  me/b", want.question, "me/b: opened ", "me/b: merges when its checks pass")
+		if len(e.pulls.opened) != 2 {
+			t.Errorf("answers %q opened %v", answers, e.pulls.opened)
+		}
 	}
 }
 
-func TestSetupPR_notNeeded(t *testing.T) {
+// Until the user says yes, nothing is recorded either.
+func TestSetupPR_changedMind(t *testing.T) {
+	for answers, want := range map[string]string{"2\n": "nothing chosen, nothing changed\n", "2\n\nn\n": "[ ]  2  me/b  records github/pr-title as not needed\n"} {
+		e := newSetupPullsEnv(t)
+		_, stderr, err := e.run(t, answers, "github", "pr-title", "--pr")
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantLines(t, stderr, want)
+		if len(e.pulls.opened) != 0 {
+			t.Errorf("answers %q opened %v", answers, e.pulls.opened)
+		}
+	}
+}
+
+// A repository that lacks no unit has nothing to record.
+func TestSetupPR_untickedWithoutUnit(t *testing.T) {
 	e := newSetupPullsEnv(t)
-	stdout, stderr, err := e.run(t, "-2\n\ny\n", "github", "pr-title", "--pr")
+	e.ready(t)
+	put(t, e.inst, ".fripouille.yml", "components: {}\nsynced:\n  .:\n    github/settings: { version: 1, path: infra/modules/repository/main.tf }\n")
+	put(t, e.inst, "infra/modules/repository/main.tf", "resource {}\n")
+	gitT(t, e.inst, "add", ".")
+	gitT(t, e.inst, "commit", "-q", "-m", "settings")
+	gitT(t, e.inst, "push", "-q", "origin", "HEAD:main")
+	_, stderr, err := e.run(t, "none\n\nn\n", "github", "settings", "--pr")
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantLines(t, stdout, "me/a: this will\n  add github/pr-title", "me/b: this will\n  record github/pr-title as not needed in a pull request\n")
-	wantLines(t, stderr, "Open a pull request in me/a, me/b? [y/N]", "me/b: opened ", "me/b: merges when its checks pass")
-	if len(e.pulls.opened) != 2 {
-		t.Errorf("opened %v", e.pulls.opened)
-	}
+	wantLines(t, stderr, "[ ]  1  me/a  left alone: it lacks no unit", "that records what is not needed in me/b? [y/N]")
 }
 
 func TestSetupPR_noList(t *testing.T) {

@@ -404,7 +404,7 @@ func TestDoWithout(t *testing.T) {
 			t.Errorf("%s: brief = %q, want %q", name, p.Brief, brief)
 		}
 		w, ok := p.DoWithout()
-		if !ok || w.Subject != p.Subject || len(w.Steps) != 1 {
+		if !ok || w.Subject != p.Subject || !w.NotNeeded || w.Brief != "records github/pr-title as not needed" || len(w.Steps) != 1 {
 			t.Fatalf("%s: DoWithout = %+v, %v", name, w, ok)
 		}
 		wants(t, w.Steps[0].Text, "record github/pr-title as not needed in a pull request")

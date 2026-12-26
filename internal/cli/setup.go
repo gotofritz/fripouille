@@ -28,8 +28,9 @@ type setupAsker interface {
 	confirmer
 	// Pick has the user choose one of names.
 	Pick(question string, names []string) (string, error)
-	// Choose has the user mark which of rows to set up; others are shown only.
-	Choose(rows []row, others []string) ([]mark, error)
+	// Choose has the user tick which of rows to set up; others are shown only.
+	// It returns nil when the user breaks off.
+	Choose(rows []row, others []string) ([]bool, error)
 }
 
 func newTerminalSetupAsker(in io.Reader, out io.Writer) setupAsker {
@@ -240,17 +241,20 @@ func setupEverywhere(cmd *cobra.Command, opts setup.Options, env environment, as
 	return setupPulls(cmd, opts, show, ask, yes, true)
 }
 
-// choose returns the plans for the repositories the user ticks or marks, and
-// those with something else to say: an error, or work left to the user.
+// choose returns the plans for the repositories the user ticks, those to record
+// the others as not needing the units, and any with an error or with work left
+// to the user.
 func choose(ask setupAsker, plans []setup.Plan) ([]setup.Plan, error) {
 	var ready, chosen []setup.Plan
 	var rows []row
 	var others []string
 	for _, p := range plans {
 		if len(p.Steps) > 0 {
-			_, markable := p.DoWithout()
-			ready = append(ready, p)
-			rows = append(rows, row{name: p.Subject, text: p.Brief, markable: markable})
+			r := row{name: p.Subject, ticked: p.Brief, unticked: "left alone: it lacks no unit"}
+			if without, ok := p.DoWithout(); ok {
+				r.unticked = without.Brief
+			}
+			ready, rows = append(ready, p), append(rows, r)
 			continue
 		}
 		others = append(others, "          "+headline(p))
@@ -258,20 +262,15 @@ func choose(ask setupAsker, plans []setup.Plan) ([]setup.Plan, error) {
 			chosen = append(chosen, p)
 		}
 	}
-	marks, err := ask.Choose(rows, others)
-	if err != nil {
-		return nil, err
-	}
-	for i, p := range ready {
-		switch marks[i] {
-		case ticked:
-			chosen = append(chosen, p)
-		case notNeeded:
-			without, _ := p.DoWithout()
+	ticks, err := ask.Choose(rows, others)
+	for i, ticked := range ticks {
+		if ticked {
+			chosen = append(chosen, ready[i])
+		} else if without, ok := ready[i].DoWithout(); ok {
 			chosen = append(chosen, without)
 		}
 	}
-	return chosen, nil
+	return chosen, err
 }
 
 // setupPulls carries out plans and lets GitHub merge the pull requests that
@@ -285,7 +284,7 @@ func setupPulls(cmd *cobra.Command, opts setup.Options, plans []setup.Plan, ask 
 // them. With everywhere, one that fails does not stop the others.
 func carryOut(cmd *cobra.Command, plans []setup.Plan, ask setupAsker, yes, everywhere bool) ([]pulls.Pull, error) {
 	var ready []setup.Plan
-	var repos, failed []string
+	var repos, without, failed []string
 	for _, p := range plans {
 		if err := renderSetup(cmd.OutOrStdout(), p); err != nil {
 			return nil, err
@@ -295,13 +294,17 @@ func carryOut(cmd *cobra.Command, plans []setup.Plan, ask setupAsker, yes, every
 		}
 		if len(p.Steps) > 0 {
 			ready = append(ready, p)
-			repos = append(repos, p.Subject)
+			if p.NotNeeded {
+				without = append(without, p.Subject)
+			} else {
+				repos = append(repos, p.Subject)
+			}
 		}
 	}
 	if len(ready) > 0 {
 		question := "Go ahead? [y/N] "
 		if everywhere {
-			question = fmt.Sprintf("Open a pull request in %s? [y/N] ", strings.Join(repos, ", "))
+			question = pullsQuestion(repos, without)
 		}
 		if ok, err := agreed(cmd, ready, ask, yes, question); err != nil {
 			return nil, err
@@ -337,6 +340,20 @@ func carryOut(cmd *cobra.Command, plans []setup.Plan, ask setupAsker, yes, every
 		return opened, fmt.Errorf("not set up: %s", strings.Join(failed, ", "))
 	}
 	return opened, nil
+}
+
+// pullsQuestion names the repositories that get units, and those recorded as
+// doing without them.
+func pullsQuestion(repos, without []string) string {
+	records := "that records what is not needed in " + strings.Join(without, ", ")
+	switch {
+	case len(without) == 0:
+		return fmt.Sprintf("Open a pull request in %s? [y/N] ", strings.Join(repos, ", "))
+	case len(repos) == 0:
+		return fmt.Sprintf("Open a pull request %s? [y/N] ", records)
+	default:
+		return fmt.Sprintf("Open a pull request in %s, and one %s? [y/N] ", strings.Join(repos, ", "), records)
+	}
 }
 
 // agreed asks whether to go ahead with plans, if there is anyone to ask.

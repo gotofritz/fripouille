@@ -109,8 +109,12 @@ type Plan struct {
 	Skipped string
 	Err     error
 
+	// NotNeeded is true for a plan that DoWithout made.
+	NotNeeded bool
+
 	// without does without the units instead; nil when there is none to add.
-	without *Step
+	without      *Step
+	withoutBrief string
 }
 
 // DoWithout is the plan to record, in a pull request, that the repository does
@@ -119,7 +123,7 @@ func (p Plan) DoWithout() (Plan, bool) {
 	if p.without == nil {
 		return Plan{}, false
 	}
-	return Plan{Subject: p.Subject, Steps: []Step{*p.without}}, true
+	return Plan{Subject: p.Subject, Brief: p.withoutBrief, Steps: []Step{*p.without}, NotNeeded: true}, true
 }
 
 // Step is one change.

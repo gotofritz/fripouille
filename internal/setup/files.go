@@ -117,6 +117,7 @@ func (f *filesPlanner) plan(ctx context.Context, p *Plan, settings *strand.Setti
 		p.Brief = f.brief(names, step)
 		if len(names) > 0 {
 			p.without = f.withoutStep(branch, names, without)
+			p.withoutBrief = fmt.Sprintf("records %s as not needed", and(f.keys(names)))
 		}
 	}
 	return err
