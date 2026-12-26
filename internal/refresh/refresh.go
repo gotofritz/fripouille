@@ -49,11 +49,12 @@ func pull(ctx context.Context, git *gitx.Runner, in status.Instance) error {
 	default:
 		return fmt.Errorf("%s is checked out", in.Copy.Branch)
 	}
-	dirty, err := git.Dirty(ctx, in.Path)
+	// Untracked files are git's to judge: it stops when one is in the way.
+	changed, err := git.TrackedChanges(ctx, in.Path)
 	if err != nil {
 		return err
 	}
-	if dirty {
+	if changed {
 		return errors.New("it has unsaved changes")
 	}
 	return gitx.NewPuller(git).Pull(ctx, in.Path, in.Copy.DefaultBranch)
