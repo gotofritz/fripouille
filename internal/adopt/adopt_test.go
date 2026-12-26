@@ -102,16 +102,42 @@ func (e env) adopt(t *testing.T, cwd, name, component string) (adopt.Result, err
 
 func (e env) adoptFrom(t *testing.T, strandName, cwd, name, component string) (adopt.Result, error) {
 	t.Helper()
-	var s strand.Strand
-	for _, each := range strand.All() {
-		if each.Name() == strandName {
-			s = each
+	res, err := e.adoptUnits(cwd, component, ref(strandName+"/"+name))
+	if err != nil {
+		return adopt.Result{}, err
+	}
+	return res[0], nil
+}
+
+func (e env) options(cwd, component string, units ...adopt.Ref) adopt.Options {
+	return adopt.Options{
+		Cwd: cwd, Units: units, Component: component,
+		Config: config.Config{MaxDepth: 2}, Git: gitx.NewRunner(), Store: e.store,
+	}
+}
+
+func (e env) adoptUnits(cwd, component string, units ...adopt.Ref) ([]adopt.Result, error) {
+	opts := e.options(cwd, component, units...)
+	p, err := adopt.Make(context.Background(), opts)
+	if err != nil {
+		return nil, err
+	}
+	var out []adopt.Result
+	for _, u := range p.Units {
+		out = append(out, u.Result)
+	}
+	return out, adopt.Apply(context.Background(), opts, p)
+}
+
+// ref names a unit by its key.
+func ref(key string) adopt.Ref {
+	name, unit, _ := strings.Cut(key, "/")
+	for _, s := range strand.All() {
+		if s.Name() == name {
+			return adopt.Ref{Strand: s, Name: unit}
 		}
 	}
-	return adopt.Run(context.Background(), adopt.Options{
-		Cwd: cwd, Strand: s, Name: name, Component: component,
-		Config: config.Config{MaxDepth: 2}, Git: gitx.NewRunner(), Store: e.store,
-	})
+	panic("no strand " + name)
 }
 
 func synced(t *testing.T, dir, comp, key string) instance.Synced {
@@ -128,7 +154,7 @@ func TestFirstVersion(t *testing.T) {
 
 	res, err := e.adopt(t, dir, "go", "")
 	if err != nil {
-		t.Fatalf("Run() error = %v", err)
+		t.Fatalf("adopt error = %v", err)
 	}
 	if res.Unit != unitGo || res.Version != 1 || !res.Created {
 		t.Errorf("Result = %+v", res)
@@ -170,7 +196,7 @@ func TestRepositoryBelowASubfolder(t *testing.T) {
 
 	res, err := e.adopt(t, dir, "go", "")
 	if err != nil {
-		t.Fatalf("Run() error = %v", err)
+		t.Fatalf("adopt error = %v", err)
 	}
 	if res.Instance != "gen/zeta-app" || res.Version != 1 {
 		t.Errorf("Result = %+v", res)
@@ -193,7 +219,7 @@ func TestComponentFromFolder(t *testing.T) {
 
 	res, err := e.adopt(t, filepath.Join(ext, "src"), "typescript", "")
 	if err != nil {
-		t.Fatalf("Run() error = %v", err)
+		t.Fatalf("adopt error = %v", err)
 	}
 	if res.Unit != "make/typescript" {
 		t.Errorf("unit = %q", res.Unit)
@@ -224,7 +250,7 @@ func TestRefusals(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			_, err := e.adopt(t, tt.cwd, tt.target, tt.component)
 			if err == nil {
-				t.Fatal("Run() error = nil")
+				t.Fatal("adopt error = nil")
 			}
 			for _, w := range tt.want {
 				if !strings.Contains(err.Error(), w) {
@@ -341,7 +367,7 @@ func TestAlreadyCanonical(t *testing.T) {
 	seed(t, e, 4, goMK)
 	res, err := e.adopt(t, dir, "go", "")
 	if err != nil {
-		t.Fatalf("Run() error = %v", err)
+		t.Fatalf("adopt error = %v", err)
 	}
 	if res.Version != 4 || res.Created {
 		t.Errorf("Result = %+v, want version 4, not created", res)
@@ -379,7 +405,7 @@ func TestStrandWithoutUnits(t *testing.T) {
 	e := newEnv(t)
 	dir := filepath.Join(e.root, "api")
 	goCLI(t, dir)
-	_, err := adopt.Run(context.Background(), adopt.Options{Cwd: dir, Strand: plainStrand{}, Name: "go", Config: config.Config{MaxDepth: 2}, Git: gitx.NewRunner(), Store: e.store})
+	_, err := e.adoptUnits(dir, "", adopt.Ref{Strand: plainStrand{}, Name: "go"})
 	if err == nil || !strings.Contains(err.Error(), "no units") {
 		t.Errorf("error = %v, want one saying it has no units", err)
 	}
@@ -411,10 +437,10 @@ func TestRepositoryUnit(t *testing.T) {
 	withSettings(t, dir)
 	res, err := e.adoptFrom(t, "github", filepath.Join(dir, "infra"), "settings", "")
 	if err != nil {
-		t.Fatalf("Run() error = %v", err)
+		t.Fatalf("adopt error = %v", err)
 	}
 	if want := (adopt.Result{Instance: "api", Component: ".", Unit: unitSettings, Version: 1, Created: true}); res != want {
-		t.Errorf("Run() = %+v, want %+v", res, want)
+		t.Errorf("adopt = %+v, want %+v", res, want)
 	}
 	files, err := e.store.Version(unitSettings, 1)
 	if err != nil {
@@ -446,7 +472,7 @@ func TestRepositoryUnit_title(t *testing.T) {
 	withSettings(t, dir)
 	res, err := e.adoptFrom(t, "github", dir, "pr-title", "")
 	if want := (adopt.Result{Instance: "api", Component: ".", Unit: "github/pr-title", Version: 1, Created: true}); err != nil || res != want {
-		t.Fatalf("Run() = %+v, %v; want %+v", res, err, want)
+		t.Fatalf("adopt = %+v, %v; want %+v", res, err, want)
 	}
 	if files, err := e.store.Version("github/pr-title", 1); err != nil || !reflect.DeepEqual(files, map[string][]byte{file: []byte("name: PR title\n")}) {
 		t.Errorf("version 1 = %q, %v", files, err)
@@ -492,4 +518,46 @@ func TestRepositoryUnit_refusals(t *testing.T) {
 			unchanged(t, e, dir)
 		})
 	}
+}
+
+const auditGo = ".github/workflows/audit-go.yml"
+
+func TestSeveralUnits(t *testing.T) {
+	e := newEnv(t)
+	dir := filepath.Join(e.root, "api")
+	write(t, filepath.Join(dir, auditGo), "name: Audit\n")
+	goCLI(t, dir)
+	seed(t, e, 2, "test:\n\techo v2\n")
+	if err := instance.SetSynced(dir, ".", unitGo, instance.Synced{Version: 2, Path: pathGo}); err != nil {
+		t.Fatal(err)
+	}
+	before := git(t, e.store.Dir(), "rev-parse", "HEAD")
+
+	res, err := e.adoptUnits(dir, "", ref(unitGo), ref("github/audit-go"), ref(unitGo))
+	want := []adopt.Result{
+		{Instance: "api", Component: ".", Unit: unitGo, Version: 3, Created: true},
+		{Instance: "api", Component: ".", Unit: "github/audit-go", Version: 1, Created: true},
+	}
+	if err != nil || !reflect.DeepEqual(res, want) {
+		t.Fatalf("adopt = %+v, %v; want %+v", res, err, want)
+	}
+	if got := git(t, e.store.Dir(), "rev-list", "--count", before+"..HEAD"); got != "1" {
+		t.Errorf("store commits = %s, want one for both", got)
+	}
+	if got := git(t, e.store.Dir(), "log", "-1", "--format=%s"); got != "adopt make/go v3, github/audit-go v1 from api" {
+		t.Errorf("store commit = %q", got)
+	}
+	if a, b := synced(t, dir, ".", unitGo), synced(t, dir, ".", "github/audit-go"); a.Version != 3 || b.Version != 1 {
+		t.Errorf("synced = %+v, %+v", a, b)
+	}
+}
+
+func TestSeveralUnits_oneRefused(t *testing.T) {
+	e := newEnv(t)
+	dir := filepath.Join(e.root, "api")
+	goCLI(t, dir)
+	if _, err := e.adoptUnits(dir, "", ref(unitGo), ref("github/audit-go")); err == nil || !strings.Contains(err.Error(), auditGo) {
+		t.Errorf("error = %v, want one naming %s", err, auditGo)
+	}
+	unchanged(t, e, dir)
 }

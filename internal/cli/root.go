@@ -35,16 +35,17 @@ func New() *cobra.Command {
 		getwd:    os.Getwd,
 	}))
 	root.AddCommand(newStatusCmd(os.Getwd))
-	root.AddCommand(newAdoptCmd(os.Getwd))
-	root.AddCommand(newDoctorCmd())
-	root.AddCommand(newUpdateCmd(updateDeps{
+	onGitHub := updateDeps{
 		confirmer: newTerminalConfirmer,
 		terminal:  func(in io.Reader, errOut io.Writer) bool { return isTerminal(in) && isTerminal(errOut) },
 		getwd:     os.Getwd,
 		now:       time.Now,
 		github:    newGitHub,
 		sleep:     sleep,
-	}))
+	}
+	root.AddCommand(newAdoptCmd(onGitHub))
+	root.AddCommand(newDoctorCmd())
+	root.AddCommand(newUpdateCmd(onGitHub))
 	root.AddCommand(newSetupCmd(setupDeps{
 		asker:    newTerminalSetupAsker,
 		terminal: func(in io.Reader, errOut io.Writer) bool { return isTerminal(in) && isTerminal(errOut) },
