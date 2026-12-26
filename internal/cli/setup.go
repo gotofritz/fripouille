@@ -148,8 +148,7 @@ func newSetupCmd(deps setupDeps) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				_, err = carryOut(cmd, []setup.Plan{plan}, ask, yes, false)
-				return err
+				return carryOut(cmd, []setup.Plan{plan}, ask, yes, false, nil)
 			}
 			opts.Pulls = &pulls.Options{Git: opts.Git, GitHub: deps.github(), Now: deps.now, Sleep: deps.sleep}
 			if _, inside := instance.Find(cwd); !all && (inside || !strand.RepositoryWide(s)) {
@@ -276,18 +275,20 @@ func choose(ask setupAsker, plans []setup.Plan) ([]setup.Plan, error) {
 // setupPulls carries out plans and lets GitHub merge the pull requests that
 // may merge by themselves.
 func setupPulls(cmd *cobra.Command, opts setup.Options, plans []setup.Plan, ask setupAsker, yes, everywhere bool) error {
-	opened, err := carryOut(cmd, plans, ask, yes, everywhere)
-	return errors.Join(mergePulls(cmd.Context(), cmd.ErrOrStderr(), *opts.Pulls, opened), err)
+	report := &pullReport{out: cmd.ErrOrStderr(), opts: *opts.Pulls}
+	err := carryOut(cmd, plans, ask, yes, everywhere, report)
+	return errors.Join(report.finish(cmd.Context()), err)
 }
 
 // carryOut shows plans, asks once (ask is nil without a terminal), and applies
-// them. With everywhere, one that fails does not stop the others.
-func carryOut(cmd *cobra.Command, plans []setup.Plan, ask setupAsker, yes, everywhere bool) ([]pulls.Pull, error) {
+// them. With everywhere, one that fails does not stop the others. report takes
+// the pull requests; nil when the plans open none.
+func carryOut(cmd *cobra.Command, plans []setup.Plan, ask setupAsker, yes, everywhere bool, report *pullReport) error {
 	var ready []setup.Plan
 	var repos, without, failed []string
 	for _, p := range plans {
 		if err := renderSetup(cmd.OutOrStdout(), p); err != nil {
-			return nil, err
+			return err
 		}
 		if p.Err != nil {
 			failed = append(failed, p.Subject)
@@ -307,12 +308,11 @@ func carryOut(cmd *cobra.Command, plans []setup.Plan, ask setupAsker, yes, every
 			question = pullsQuestion(repos, without)
 		}
 		if ok, err := agreed(cmd, ready, ask, yes, question); err != nil {
-			return nil, err
+			return err
 		} else if !ok {
 			ready = nil
 		}
 	}
-	var opened []pulls.Pull
 	for _, p := range ready {
 		prefix := ""
 		if everywhere {
@@ -325,7 +325,7 @@ func carryOut(cmd *cobra.Command, plans []setup.Plan, ask setupAsker, yes, every
 		}
 		pull, err := setup.Apply(cmd.Context(), p, say)
 		if pull != nil {
-			opened = append(opened, *pull)
+			unsaid = errors.Join(unsaid, report.opened(cmd.Context(), *pull))
 		}
 		if err != nil && everywhere {
 			say("failed: " + err.Error())
@@ -333,13 +333,13 @@ func carryOut(cmd *cobra.Command, plans []setup.Plan, ask setupAsker, yes, every
 			err = nil
 		}
 		if err := errors.Join(err, unsaid); err != nil {
-			return opened, err
+			return err
 		}
 	}
 	if len(failed) > 0 {
-		return opened, fmt.Errorf("not set up: %s", strings.Join(failed, ", "))
+		return fmt.Errorf("not set up: %s", strings.Join(failed, ", "))
 	}
-	return opened, nil
+	return nil
 }
 
 // pullsQuestion names the repositories that get units, and those recorded as

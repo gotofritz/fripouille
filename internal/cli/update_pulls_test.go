@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"github.com/gotofritz/fripouille/internal/ghx"
 	"github.com/gotofritz/fripouille/internal/gitx"
 	"github.com/gotofritz/fripouille/internal/hub"
+	"github.com/gotofritz/fripouille/internal/pulls"
 	"github.com/gotofritz/fripouille/internal/store"
 )
 
@@ -24,6 +26,7 @@ type fakePulls struct {
 	refusePull map[string]bool
 	opened     []string
 	merged     []string
+	plans      map[string]ghx.Plan
 }
 
 func (g *fakePulls) SignedIn(context.Context) error { return g.signedOut }
@@ -43,7 +46,10 @@ func (g *fakePulls) RequiredChecks(_ context.Context, repo, _ string) ([]string,
 	return []string{"CI passed"}, nil
 }
 
-func (g *fakePulls) Plan(context.Context, string, string, string) (ghx.Plan, error) {
+func (g *fakePulls) Plan(_ context.Context, repo, _, _ string) (ghx.Plan, error) {
+	if p, ok := g.plans[repo]; ok {
+		return p, nil
+	}
 	return ghx.Plan{}, errors.New("no settings here")
 }
 
@@ -106,10 +112,49 @@ func TestUpdatePR_agreeingOnce(t *testing.T) {
 		t.Errorf("asked %q, want one question naming both", c.asked)
 	}
 	wantLines(t, out,
-		"a: opened https://github.com/me/a/pull/7\n", "b: opened https://github.com/me/b/pull/7\n",
-		"a: merges when its checks pass\n", "b: left open: main requires no checks, so it is for you to merge\n")
+		"a: opened https://github.com/me/a/pull/7\n    ✅ merges when its checks pass\n"+
+			"b: opened https://github.com/me/b/pull/7\n    left open: main requires no checks, so it is for you to merge\n")
 	if len(g.opened) != 2 || len(g.merged) != 1 || e.branches(t) != "" {
 		t.Errorf("opened %v, merged %v, local branches %q", g.opened, g.merged, e.branches(t))
+	}
+}
+
+// Plans take minutes, so they are waited for together.
+func TestPullReport_plans(t *testing.T) {
+	g := &fakePulls{plans: map[string]ghx.Plan{
+		"me/a": {State: ghx.PlanEmpty}, "me/b": {State: ghx.PlanChanges, URL: "https://github.com/me/b/actions/runs/1"},
+	}}
+	var out bytes.Buffer
+	r := pullReport{out: &out, opts: pulls.Options{GitHub: g, Now: time.Now, Sleep: sleep}}
+	for _, p := range []pulls.Pull{
+		{Name: "a", Repo: "me/a", Base: "main", Workflow: "terraform.yml"},
+		{Name: "b", Repo: "me/b", Base: "main", Workflow: "terraform.yml"},
+		{Name: "c", Repo: "me/c", Base: "main"},
+		{Name: "d", Repo: "me/d", Base: "main", Workflow: "terraform.yml", LeaveOpen: "it conflicts"},
+	} {
+		out.WriteString(p.Name + "\n")
+		if err := r.opened(context.Background(), p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := r.finish(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	want := `a
+    waits for its Terraform plan
+b
+    waits for its Terraform plan
+c
+    ✅ merges when its checks pass
+d
+    left open: it conflicts
+waiting for the Terraform plans, for up to five minutes
+a: ✅ merges when its checks pass
+b: left open: its Terraform plan shows changes, so read it first
+    plan: https://github.com/me/b/actions/runs/1
+`
+	if out.String() != want {
+		t.Errorf("got:\n%s\nwant:\n%s", out.String(), want)
 	}
 }
 
@@ -148,7 +193,7 @@ func TestUpdatePR_failures(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "a") {
 		t.Errorf("error = %v, want one naming a", err)
 	}
-	wantLines(t, out, "a: failed: ", "b: opened ", "b: merges when")
+	wantLines(t, out, "a: failed: ", "b: opened https://github.com/me/b/pull/7\n    ✅ merges when")
 
 	e = newPullsEnv(t)
 	g = &fakePulls{refusePull: map[string]bool{"me/a": true}}

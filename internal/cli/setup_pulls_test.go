@@ -46,7 +46,7 @@ func TestSetupPR_one(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantLines(t, stdout, "me/a: this will\n  add make/common version 1 in a pull request\n", "    it stays open for you: ", "include mk/common.mk")
-	wantLines(t, stderr, "Go ahead? [y/N]", "opened https://github.com/me/a/pull/7\n", "me/a: left open: its description says")
+	wantLines(t, stderr, "Go ahead? [y/N]", "opened https://github.com/me/a/pull/7\n    left open: its description says")
 	if len(e.pulls.opened) != 1 || len(e.pulls.merged) != 0 || e.branches(t) != "" {
 		t.Errorf("opened %v, merged %v, local branches %q", e.pulls.opened, e.pulls.merged, e.branches(t))
 	}
@@ -70,7 +70,7 @@ func TestSetupPR_mergesByItself(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantLines(t, stdout, "it merges by itself when its required checks pass")
-	wantLines(t, stderr, "me/a: merges when its checks pass\n")
+	wantLines(t, stderr, "    ✅ merges when its checks pass\n")
 	if len(e.pulls.merged) != 1 {
 		t.Errorf("merged %v", e.pulls.merged)
 	}
@@ -98,7 +98,7 @@ func TestSetupPR_all(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantLines(t, stderr, "Open a pull request in me/a, me/b? [y/N]", "me/a: opened https://github.com/me/a/pull/7\n", "me/b: opened ", "me/b: left open: merging it applies the settings")
+	wantLines(t, stderr, "Open a pull request in me/a, me/b? [y/N]", "me/a: opened https://github.com/me/a/pull/7\n    left open: ", "me/b: opened https://github.com/me/b/pull/7\n    left open: merging it applies the settings")
 	if strings.Count(stderr, "[y/N]") != 1 || len(e.pulls.opened) != 2 {
 		t.Errorf("opened %v; stderr = %s", e.pulls.opened, stderr)
 	}
@@ -200,7 +200,7 @@ func TestSetupPR_choose(t *testing.T) {
 			t.Fatal(err)
 		}
 		wantLines(t, stdout, "me/a"+want.a, "me/b"+want.b)
-		wantLines(t, stderr, "[x]  1  me/a", "[x]  2  me/b", want.question, "me/b: opened ", "me/b: merges when its checks pass")
+		wantLines(t, stderr, "[x]  1  me/a", "[x]  2  me/b", want.question, "me/a: opened https://github.com/me/a/pull/7\n    ✅ merges when its checks pass\nme/b: opened https://github.com/me/b/pull/7\n    ✅ merges when its checks pass\n")
 		if len(e.pulls.opened) != 2 {
 			t.Errorf("answers %q opened %v", answers, e.pulls.opened)
 		}

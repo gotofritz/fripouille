@@ -33,26 +33,51 @@ func newGitHub() pulls.GitHub {
 	return gitHub{r, ghx.NewWriter(r)}
 }
 
-// mergePulls lets GitHub merge the pull requests frip opened, and says what
+// pullReport lets GitHub merge the pull requests frip opened, and says what
 // becomes of each.
-func mergePulls(ctx context.Context, out io.Writer, opts pulls.Options, opened []pulls.Pull) error {
-	for _, p := range opened {
-		if p.Workflow != "" && p.LeaveOpen == "" {
-			if _, err := fmt.Fprintln(out, "waiting for the Terraform plans, for up to five minutes"); err != nil {
-				return err
-			}
-			break
-		}
+type pullReport struct {
+	out  io.Writer
+	opts pulls.Options
+	// waiting are those whose Terraform plan decides.
+	waiting []pulls.Pull
+}
+
+// opened says what becomes of p, under the line with its address.
+func (r *pullReport) opened(ctx context.Context, p pulls.Pull) error {
+	if p.Workflow != "" && p.LeaveOpen == "" {
+		r.waiting = append(r.waiting, p)
+		_, err := fmt.Fprintln(r.out, "    waits for its Terraform plan")
+		return err
 	}
-	return pulls.Merge(ctx, opts, opened, func(o pulls.Outcome) error {
-		msg := "merges when its checks pass"
+	return r.decide(ctx, "    ", p)
+}
+
+// finish reports the ones that waited, which it does for all at once.
+func (r *pullReport) finish(ctx context.Context) error {
+	if len(r.waiting) == 0 {
+		return nil
+	}
+	if _, err := fmt.Fprintln(r.out, "waiting for the Terraform plans, for up to five minutes"); err != nil {
+		return err
+	}
+	return r.decide(ctx, "", r.waiting...)
+}
+
+// decide reports on each of ps: under its address when there is an indent,
+// else by name.
+func (r *pullReport) decide(ctx context.Context, indent string, ps ...pulls.Pull) error {
+	return pulls.Merge(ctx, r.opts, ps, func(o pulls.Outcome) error {
+		msg := "✅ merges when its checks pass"
 		if !o.Merges {
 			msg = "left open: " + o.Reason
 			if o.PlanURL != "" {
-				msg += "\n  plan: " + o.PlanURL
+				msg += "\n    plan: " + o.PlanURL
 			}
 		}
-		_, err := fmt.Fprintf(out, "%s: %s\n", o.Pull.Name, msg)
+		if indent == "" {
+			msg = o.Pull.Name + ": " + msg
+		}
+		_, err := fmt.Fprintln(r.out, indent+msg)
 		return err
 	})
 }
