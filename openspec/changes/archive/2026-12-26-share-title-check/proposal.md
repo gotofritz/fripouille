@@ -9,10 +9,11 @@ Five repositories check that a pull request's title is a Conventional Commit, wi
 - The github strand gets a second unit, `github/pr-title`: the workflow `.github/workflows/pr-title.yml`. Every repository is expected to have it, unless its `.fripouille.yml` says it is not needed. Adopting, updating and reporting it work as for the settings.
 - `frip setup` takes an optional unit: `frip setup github pr-title --pr`. It then does only that unit, so sharing a workflow needs no HCP Terraform login, no tokens and no public repository.
 - `frip setup github` sets up each unit on its own terms. A repository that does without the settings can still get the title check, and a unit the store lacks is a note instead of a refusal.
+- `frip setup github --pr` in the root shows a list of all the repositories with checkboxes, so that you choose which get a pull request without editing files in each. `--all` skips the list, and still leaves out what `not_needed` names.
 - **BREAKING**: for the github strand, `frip setup` replaces a unit's files that are there but not recorded, instead of leaving them alone. It names them in the question, and the pull request stays open for you. This is how the five existing copies become the shared one.
 - fripouille gets the first version of the workflow, for you to adopt.
 
-Not part of this: requiring the check on `main` everywhere (#58), and the CI, audit and release workflows (#57), which follow the same pattern.
+Not part of this: recording an unticked repository as not needed (#60), requiring the check on `main` everywhere (#58), and the CI, audit and release workflows (#57), which follow the same pattern.
 
 ## Capabilities
 
@@ -23,7 +24,7 @@ None.
 ### Modified Capabilities
 
 - `strand-github`: the strand has two units, and either can be missing.
-- `setup`: the optional unit, setting up units one by one, and replacing files that are not recorded.
+- `setup`: the optional unit, setting up units one by one, choosing the repositories from a list, and replacing files that are not recorded.
 - `versions`: the github units and how their content is stored.
 - `adopt`: adopting any github unit.
 

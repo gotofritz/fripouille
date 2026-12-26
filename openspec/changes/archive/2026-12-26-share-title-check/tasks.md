@@ -19,6 +19,13 @@ Each task starts with its failing tests.
 - [x] 3.1 Add `.github/workflows/pr-title.yml` to fripouille, and name it in `AGENTS.md` as a shared unit that names no repository; verify that commitizen accepts and refuses sample titles, and that the check passes on this pull request
 - [x] 3.2 Run `make qa`
 
+## 4. Choosing the repositories
+
+- [ ] 4.1 Show the list and take the answers; verify the scenarios of "Choosing the repositories" and "Ticking and unticking"
+- [ ] 4.2 Skip the list with `--all` and `--yes`; verify "Setting up all without choosing", "Unticking is for one run", "Several repositories" and "Ten lack the unit"
+- [ ] 4.3 Update the user guide (`frip setup`, setup pull requests, the rollout of a new unit), the command's help and, if the boundaries change, `AGENTS.md`; try the list with the built `frip` in a real terminal session
+- [ ] 4.4 Run `make qa`
+
 ## Workflow follow-up
 
 - Archive the change in the same PR and mark it ready.

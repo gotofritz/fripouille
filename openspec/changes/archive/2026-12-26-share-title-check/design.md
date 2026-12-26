@@ -23,7 +23,24 @@ The five copies of the title check:
 
 - **The shared workflow is griot's form**: no checkout, commitizen at a fixed version through `uvx`, the title passed through the environment. It is the only one that works in a repository in any language. The job is called `Conventional Commit title`, the name three repositories already require, so nothing in their `infra/main.tf` changes. `lint-title` is required nowhere.
 - **No 50-character limit.** Only two repositories have it, and luthor already makes an exception for Dependabot. Their commit hooks can keep it.
-- **The blog does without it.** Its titles start with `post:`, which is not a Conventional Commit type and which commitizen refuses. It gets `not_needed: { .: [github/pr-title] }`. The alternative is a list of allowed types that every repository would share for the sake of one.
+- **The blog does without it.** Its titles start with `post:`, which is not a Conventional Commit type and which commitizen refuses. The user unticks it in the list. The alternative is a list of allowed types that every repository would share for the sake of one.
+- **A numbered list with checkboxes, typed, not moved through with the arrow keys.** It looks like this:
+
+  ```
+  Repositories to give github/pr-title:
+    [x]  1  anklipper               adds .github/workflows/pr-title.yml
+    [x]  2  gotofritz.github.io     adds .github/workflows/pr-title.yml
+    [x]  3  griot                   replaces .github/workflows/pr-title.yml
+         -  fripouille              nothing to add
+         -  events-calendar         not needed
+  Numbers to tick or untick, all, none, or Enter to go on (run with --all to skip this step):
+  ```
+
+  Arrow keys and the space bar need the terminal in raw mode, so a new dependency or code for each system. Typed numbers work like frip's other questions and are tested the same way. The drawing can change later without changing the behaviour.
+- **The list comes before the changes, and the question stays.** The changes are then shown for the ticked repositories only. Enter in the list goes on to the question and opens nothing by itself, since Enter means no everywhere else in frip.
+- **All ticked at first**, because a rollout is to nearly every repository. `none` serves the opposite case.
+- **Unticking is not remembered.** It may mean "not today" or "never here", and frip cannot tell. Offering to record it is #60. Until then `--all` includes a repository that was only unticked.
+- **`frip update --pr` gets no list**: it only touches units a repository already has.
 - **A table of units** in the github strand: name, main file, files and folders in its scope, and what it needs on GitHub. `UnitNames`, `Main`, `Units`, `Expected`, `NotUnit` and `Needs` read it.
 - **An optional unit for `frip setup`**, as `frip adopt` and its reports name them. Without it, giving 14 repositories a workflow would need a Terraform login and be blocked by any missing token. The alternative, going to HCP Terraform only when the settings are missing, would stop `frip setup github` from finding a missing token. It works for make too, since it only narrows the list.
 - **Outside steps and starters belong to the settings unit**, not to the strand. They run when the settings are among the units to set up: asked for, needed and in the store.
@@ -41,7 +58,6 @@ The five copies of the title check:
 After the merge, the user:
 
 1. runs `frip adopt github pr-title` in fripouille, and commits and pushes `.fripouille.yml`
-2. adds the `not_needed` entry in the blog, and pushes it
-3. runs `frip setup github pr-title --pr` in the root: 13 pull requests, of which those that only add the file merge by themselves where `main` requires checks
+2. runs `frip setup github pr-title --pr` in the root, and unticks the blog: 13 pull requests, of which those that only add the file merge by themselves where `main` requires checks
 
 The five that replace a copy stay open, and so do the ones in repositories that require no checks. Undoing it is reverting a pull request.
