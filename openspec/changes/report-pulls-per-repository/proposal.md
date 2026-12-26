@@ -6,11 +6,11 @@ With `--pr`, frip prints one list of the pull requests it opened, and then a sec
 
 ## What Changes
 
-`frip setup --pr` and `frip update --pr` say what becomes of a pull request right under the line that it was opened:
+`frip setup --pr` and `frip update --pr` say what becomes of a pull request right under the line that it was opened, with a ✅ when there is nothing for the user to do:
 
 ```text
 me/api: opened https://github.com/me/api/pull/33
-    merges when its checks pass
+    ✅ merges when its checks pass
 me/shop: opened https://github.com/me/shop/pull/4
     left open: main requires no checks, so it is for you to merge
 ```

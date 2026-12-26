@@ -13,7 +13,8 @@
 ## Decisions
 
 - **Decide on each pull request as soon as it is open**, by calling `pulls.Merge` with that one, unless it waits for a plan. `internal/pulls` does not change. The alternative, collecting everything and printing at the end, shows nothing for a minute.
-- **Both outcomes get a line**, also `merges when its checks pass`. Without it, a repository with no second line could be one that merges or one where something went wrong.
+- **Both outcomes get a line**, also `✅ merges when its checks pass`. Without it, a repository with no second line could be one that merges or one where something went wrong.
+- **The ✅ is for the ones that need nothing from the user**, so that the others stand out in a long list. Those get no sign of their own. It is printed everywhere, also into a file.
 - **Plans are still waited for together, at the end.** Each repository's plan takes a minute or more, and they run side by side. Waiting for one before opening the next would add them up. The line under such a pull request says `waits for its Terraform plan`, and the results at the end name the repository:
 
   ```text
@@ -22,7 +23,7 @@
   me/shop: opened https://github.com/me/shop/pull/9
       waits for its Terraform plan
   waiting for the Terraform plans, for up to five minutes
-  me/api: merges when its checks pass
+  me/api: ✅ merges when its checks pass
   me/shop: left open: its Terraform plan shows changes, so read it first
       plan: https://github.com/me/shop/actions/runs/1
   ```
