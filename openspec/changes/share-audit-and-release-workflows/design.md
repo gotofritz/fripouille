@@ -44,6 +44,8 @@ Every Python repository already has `make audit`, from `mk/python.mk`. The JavaS
 ## Risks / Trade-offs
 
 - [A new vulnerability blocks every pull request in fripouille and timbuktu] → as today; the way out is updating the module. Elsewhere the check is not required.
+- [In fripouille the scan was part of `CI`, which the release waits for] → it still blocks a merge, but one published after the merge no longer stops the release from `main`. The weekly run reports it.
+- [A vulnerability has no fix that works, as two in `domutils` under anklipper's `web-ext`] → the project names the advisory in its own `package.json`, with `auditConfig.ignoreGhsas`, and says why in its documents.
 - [A repository gets the Go audit before a `mk/go.mk` with `make audit`] → its check fails with "No rule to make target". The migration does the include first.
 - [anklipper, nutrisho's extension, copier-python-template, yarkie and podcast-creator fail from the first day] → that is the point. One `pillow` vulnerability in yarkie has no fix yet, so its check stays red until there is one.
 - [yarkie's `ui` has no Makefile, no tests and a lockfile from 2023] → its JavaScript audit stays red until the lockfile is renewed; until someone works on it, `make/typescript` can go under `not_needed`.

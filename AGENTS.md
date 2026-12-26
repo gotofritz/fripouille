@@ -75,7 +75,7 @@ plus a test. Strands with pieces versioned as a whole implement
 `Unitizer` (make: shared includes, `mk/common.mk` and `mk/<language>.mk`
 with helper files in `mk/<name>/`; github: `github/settings` and
 shared workflows such as `github/pr-title`, one row each in the table in
-`internal/strand/github.go`); the caller passes the language names, since
+`internal/strand/github.go`, with the languages it is for); the caller passes the language names, since
 `strand` does not import `stack`. A unit names its own files, base folder and
 scope: callers never derive them from its main file. When a strand's units
 belong to the whole repository (`strand.RepositoryWide`), callers give it every
@@ -274,8 +274,11 @@ under Shared includes (read only that section).
 `infra/modules/repository/`, the other files in `infra/` except `main.tf` and
 `imports.tf`, and `.github/workflows/terraform.yml` are the `github/settings`
 unit: they name no repository either. What only fripouille needs goes in
-`infra/main.tf`. `.github/workflows/pr-title.yml` is the `github/pr-title` unit: it
-names no repository, and works in one of any language.
+`infra/main.tf`. The shared workflows in `.github/workflows/` name no repository:
+`pr-title.yml` is the `github/pr-title` unit and works in one of any language,
+`audit-go.yml` is `github/audit-go`, and `auto-release.yml` with `release.yml` is
+`github/release-go`. The units for Python and JavaScript start in miyagi and
+anklipper.
 
 ## GitHub settings
 

@@ -30,7 +30,7 @@
 ## ADDED Requirements
 
 ### Requirement: Audit units
-The units `github/audit-python`, `github/audit-go` and `github/audit-javascript` SHALL each be one file, `.github/workflows/<name>.yml` from the instance's top folder. None SHALL need a variable, secret or run on GitHub. Each workflow SHALL run `make audit` in every folder of the repository that holds a tracked `uv.lock`, `go.mod` or `pnpm-lock.yaml`, by language, and fail when one of them fails.
+The units `github/audit-python`, `github/audit-go` and `github/audit-javascript` SHALL each be one file, `.github/workflows/<name>.yml` from the instance's top folder. None SHALL need a variable, secret or run on GitHub. Each workflow SHALL run `make audit` in every folder of the repository that holds a tracked `uv.lock`, `go.mod` or `pnpm-lock.yaml`, by language. It SHALL fail when one of them fails, and when there is no such folder.
 
 #### Scenario: Project in a subfolder
 - **WHEN** the Python workflow runs in a repository whose only `uv.lock` is in `server/`
@@ -39,6 +39,10 @@ The units `github/audit-python`, `github/audit-go` and `github/audit-javascript`
 #### Scenario: Two projects
 - **WHEN** a repository has two folders with a `uv.lock`, and the audit of the first fails
 - **THEN** the second is audited too, and the check fails
+
+#### Scenario: Nothing to audit
+- **WHEN** the Go workflow runs in a repository with no tracked `go.mod`
+- **THEN** the check fails, and says that nothing was audited
 
 ### Requirement: release-go unit
 The unit `github/release-go` SHALL be the files `.github/workflows/auto-release.yml` and `.github/workflows/release.yml` from the instance's top folder. An instance SHALL have the unit when it has the first. The unit SHALL need no variable, secret or run on GitHub.

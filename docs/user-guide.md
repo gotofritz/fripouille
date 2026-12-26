@@ -747,9 +747,11 @@ The github strand reads the files GitHub does, from the repository's top folder:
 workflows, `action.yml` files, `dependabot.yml`, `CODEOWNERS`, and the pull
 request and issue templates in `.github/`. It also reads Terraform files
 (`*.tf`, `*.tfvars` and the lock file) anywhere. It compares them whole, and never
-runs `terraform`. Its units, `github/settings` and `github/pr-title`, belong to the
-whole repository: they are listed under component `.`, and every repository should
-have them or say that it does not need them.
+runs `terraform`. Its units, `github/settings` and the
+[shared workflows](#shared-workflows), belong to the whole repository: they are
+listed under component `.`. Every repository should have `github/settings` and
+`github/pr-title`, and those of the languages any of its components is in, or say
+that it does not need them.
 
 The settings also need two variables and two secrets on GitHub, and a workflow run
 that applies it. For each repository that has them, `frip status` asks GitHub
@@ -1158,6 +1160,13 @@ component `.` like the settings:
 | Unit | File | What it does |
 |---|---|---|
 | `github/pr-title` | `.github/workflows/pr-title.yml` | checks that a pull request's title is a [Conventional Commit](https://www.conventionalcommits.org), since a squash merge makes it the commit |
+| `github/audit-python` | `.github/workflows/audit-python.yml` | runs `make audit` in every folder with a `uv.lock` |
+| `github/audit-go` | `.github/workflows/audit-go.yml` | runs `make audit` in every folder with a `go.mod` |
+| `github/audit-javascript` | `.github/workflows/audit-javascript.yml` | runs `make audit` in every folder with a `pnpm-lock.yaml` |
+| `github/release-go` | `.github/workflows/auto-release.yml` and `release.yml` | tags a version after `CI` passes on `main`, and publishes it with GoReleaser |
+
+`pr-title` is for every repository. The others are only for one with a component in
+the language, in any folder: `audit-javascript` for JavaScript and TypeScript.
 
 To share one, adopt it in the repository where it is right, and get `.fripouille.yml`
 with the new version onto its `main`:
@@ -1181,11 +1190,39 @@ frip update --pr                   # for those that have an older version
   [the instance file](#the-instance-file) yourself.
 - **A unit is the whole file.** Put a repository's own jobs in a workflow of their own,
   and name no repository in a shared one.
-- **`main` does not wait for the check by itself.** Add `Conventional Commit title` to
-  `required_checks` in `infra/main.tf`, after the workflow is on `main`: a check that
-  never runs blocks every pull request.
+- **`main` does not wait for the check by itself.** Add its name, such as
+  `Conventional Commit title`, to `required_checks` in `infra/main.tf`, after the
+  workflow is on `main`: a check that never runs blocks every pull request.
 - If GitHub refuses the push of a workflow over HTTPS, run
   `gh auth refresh -s workflow`.
+
+#### The audits
+
+An audit looks up the packages a project locks in the lists of known
+vulnerabilities, on every pull request, on `main` and every Monday. The workflow
+only finds the projects. What it runs in each is `make audit`, from the shared
+include of the language, so you get the same answer on your machine:
+
+| Include | Check | Fails for |
+|---|---|---|
+| `make/python` | `Python audit` | any known vulnerability |
+| `make/go` | `Vulnerability scan` | one in a dependency, in code the project calls. One in Go's standard library is a warning |
+| `make/typescript` | `JavaScript audit` | a high or critical one, development packages included. The others are counted. `AUDIT_LEVEL` in the `Makefile` changes the level |
+
+- **Bring the include first.** Without a `make audit`, the check fails.
+- **Nothing to audit is a failure too**: no project in the language, or a lockfile
+  the tool cannot read. A repository whose project has no lockfile lists the unit
+  under `not_needed`.
+- **An older audit stays.** `frip setup` replaces only the files of the unit, so
+  delete a workflow or a job of your own that does the same.
+- The Go and TypeScript ones need `jq`.
+
+#### Releases of Go projects
+
+`release-go` expects two things of the repository: a workflow called `CI` that runs
+on `main`, and a `.goreleaser.yaml`. After `CI` passes, the commits since the last tag
+decide the next version. Every merge can then make a release, so list the unit
+under `not_needed` where you release by hand.
 
 ## Glossary
 
