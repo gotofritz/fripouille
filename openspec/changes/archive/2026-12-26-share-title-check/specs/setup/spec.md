@@ -69,7 +69,7 @@ When it sets up `github/settings`, `frip setup` SHALL add what the repository la
 - **THEN** `frip setup github` adds the workflow, and no workspace, variable, secret or file in `infra/`
 
 ### Requirement: Setup refusals
-`frip setup` SHALL change nothing, say what to do and exit with a non-zero status when the strand or unit is unknown, the working folder is not in an instance and only one can be set up, the instance file has uncommitted changes (without `--pr`), the store has none of the units asked for, or the instance declares all of them as not needed. A unit of several that is not needed SHALL be left out with a note. The settings SHALL be refused as "Refusals for the settings" says.
+`frip setup` SHALL change nothing, say what to do and exit with a non-zero status when the strand or unit is unknown, the working folder is not in an instance and only one can be set up, the instance file has uncommitted changes (without `--pr`), the store has none of the units asked for, or the instance declares all that the store has as not needed. A unit of several that is not needed SHALL be left out with a note. The settings SHALL be refused as "Refusals for the settings" says.
 
 #### Scenario: Private repository
 - **WHEN** the repository is private and the user runs `frip setup github`
