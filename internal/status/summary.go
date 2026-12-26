@@ -53,6 +53,9 @@ func Summarize(rep Report) Summary {
 		for comp, info := range in.Components {
 			e.Components[comp] = SummaryComponent{Languages: info.Languages, Function: info.Function, Strands: []string{}}
 		}
+		if issue := in.Copy.issue(); issue != "" {
+			e.Issues = append(e.Issues, issue)
+		}
 		for _, sn := range sortedKeys(in.Strands) {
 			is := in.Strands[sn]
 			if is == nil {

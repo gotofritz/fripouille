@@ -23,6 +23,7 @@ vocabulary.
 | **skipped** | a folder under the root with no project inside it within `max_depth` |
 | **instance** | a project frip knows: it has a `.fripouille.yml` and is listed in the hub |
 | **instance file** | a repository's own `.fripouille.yml`, declaring what its components are for, which unit versions they have and which units they do without |
+| **copy** | an instance's folder on your machine, compared with the default branch on GitHub: `current`, `behind` (what is checked out lacks its latest commit) or `unchecked`. `frip status --pull` brings those that are behind up to date |
 | **status** | how discover reports a project: `known` (has a `.fripouille.yml`), `new` (has none) or `created` (frip just wrote one) |
 
 ## Inside a repository

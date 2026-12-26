@@ -232,6 +232,25 @@ func (r *Runner) Head(ctx context.Context, dir string) (string, error) {
 	return strings.TrimSpace(out), nil
 }
 
+// HeadIncludes reports whether the checked out commit is commit or comes after
+// it. A commit that the repository has never seen is not included.
+func (r *Runner) HeadIncludes(ctx context.Context, dir, commit string) (bool, error) {
+	if _, err := r.Run(ctx, dir, "rev-parse", "--verify", "HEAD"); err != nil {
+		return false, err
+	}
+	for _, args := range [][]string{{"cat-file", "-e", commit + "^{commit}"}, {"merge-base", "--is-ancestor", commit, "HEAD"}} {
+		_, err := r.Run(ctx, dir, args...)
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && exit.ExitCode() > 0 { // -1 when it was stopped
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
 // CommittedFiles lists the files under dir's folder prefix at HEAD
 // (slash-separated, relative to dir), sorted.
 func (r *Runner) CommittedFiles(ctx context.Context, dir, prefix string) ([]string, error) {

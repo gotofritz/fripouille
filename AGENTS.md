@@ -33,7 +33,7 @@ internal/cli/       cobra root and commands; thin: parse input, call, render
 internal/config/    locate, load and validate fripouille.yml
 internal/ignore/    gitignore-style pattern matcher
 internal/discover/  find project roots under a root
-internal/gitx/      git runner (read-only: no shell, timeouts, fsmonitor and pager off) and a write-limited writer, which also fetches a branch and pushes a new one
+internal/gitx/      git runner (read-only: no shell, timeouts, fsmonitor and pager off) and a write-limited writer, which also fetches a branch and pushes a new one; a puller, which fast-forwards a checkout
 internal/ghx/       gh runner: read-only questions to GitHub (no shell, timeouts, no prompts) and a writer for variables, secrets and pull requests
 internal/hcp/       the few HCP Terraform API requests frip setup github needs; never state
 internal/stack/     components and their languages, tools, function, from a path list
@@ -45,14 +45,15 @@ internal/scan/      orchestration: config + discover + git + stack + instance ->
 internal/strand/    strands (kinds of config frip compares): make, its targets and shared includes; github, its files and settings unit
 internal/fingerprint/ content hash with line endings normalised
 internal/status/    orchestration: scan + strand + fingerprint + git dates + ghx -> status report
+internal/refresh/   the copies status found behind GitHub: which to pull, and why not the others; gitx puller
 internal/adopt/     orchestration: scan + strand + store -> new unit versions; with --pr and pulls, recorded in a pull request
 internal/pulls/      a commit on a new branch on GitHub and its pull request, and which ones merge by themselves; gitx writer + ghx
 internal/setup/     orchestration: scan + store + strand + gitx writer, and for github ghx + hcp -> a strand a repository lacks; with --pr and pulls, in a pull request
 internal/update/    orchestration: store + strand + gitx writer -> merged units on a new branch; with --pr and pulls, on GitHub in a pull request
 ```
 
-`scan`, `status`, `adopt`, `setup`, `update` and `store` sit above the leaf packages
-(`status`, `adopt` and `setup` use `scan`); the leaf packages do not depend on each other. Scan is read-only: it never writes under the root, never runs
+`scan`, `status`, `refresh`, `adopt`, `setup`, `update` and `store` sit above the leaf packages
+(`status`, `adopt` and `setup` use `scan`, and `refresh` uses `status`); the leaf packages do not depend on each other. Scan is read-only: it never writes under the root, never runs
 anything from a project, and calls git only through `gitx` for read-only
 queries. Writing is a separate step in `cli` (the `discover` command): it
 creates a new repository's `.fripouille.yml` only with the user's consent or
@@ -82,7 +83,8 @@ belong to the whole repository (`strand.RepositoryWide`), callers give it every
 file and use component `.`. `scan` lists the files of the top `.github/`, but
 component search does not look there. Strands whose units need
 something on GitHub implement `Needer`: the names of variables and secrets, and
-the workflow that applies the unit. `status` asks about them through `ghx`, whose
+the workflow that applies the unit. `status` asks about them, and whether each copy
+has the default branch's latest commit (for every strand), through `ghx`, whose
 `Runner` runs the user's `gh` with `GET` requests only. When it cannot ask, the
 setup is `unchecked` with a warning, and the report and exit status stay as they
 were. The same units' `setup` names the
@@ -99,6 +101,11 @@ units are missing, for `status` and `setup`. Starters (`strand.Makefile`,
 repository and the settings' starters belong to units with `Needs`, not to the github
 strand: without one among the units to set up, none of them run.
 
+`status` never fetches or writes. `status --pull` is `cli` running `status`, then
+`internal/refresh` on the copies that are behind, then `status` again. `gitx.Puller` is the
+only code that changes a user's checkout, and only `refresh` uses it: a fetch and a
+fast-forward, hooks off, never with unsaved changes or on another branch.
+
 Only `status`, `setup` of `github/settings` and, with `--pr`, `setup`, `update` and `adopt` use the network, through `ghx`,
 `hcp` and git's `origin`; every other command stays offline. `setup github` changes
 things there through `ghx.Writer` (set a variable, set a secret) and `hcp`.
@@ -110,7 +117,7 @@ standard input, and `gh` itself asks for the GitHub one.
 frip commits in two places only. The store (`internal/store`) runs
 `init`, `add`, `reset` and `commit`, inside the store only, after
 checking it is clean, with hooks off and a fixed `frip` author. In users'
-repositories, only `setup`, `update` and `adopt --pr` write, and only through `gitx.Writer`, whose
+repositories, only `setup`, `update` and `adopt --pr` commit, and only through `gitx.Writer`, whose
 fixed methods make objects, a commit built in a temporary index, a new
 branch (refusing an existing one) and a new worktree: never a checkout, an
 index change or a working-file change, with hooks off and a fixed `frip`
