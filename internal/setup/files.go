@@ -29,6 +29,9 @@ type filesPlanner struct {
 	in   scan.Located
 	inst instance.File
 	comp string
+	// names are the units to set up, and notStored those asked for that the
+	// store lacks.
+	names, notStored []string
 	// from is where the pull request starts from; nil for a local branch.
 	from *pulls.Start
 
@@ -40,11 +43,12 @@ type filesPlanner struct {
 // put on it, and what is left to the user. settings are the repository's on
 // GitHub, for the strand that needs them.
 func (f *filesPlanner) plan(ctx context.Context, p *Plan, settings *strand.Settings) error {
+	wide := strand.RepositoryWide(f.opts.Strand)
 	owned := f.in.Files
-	if !strand.RepositoryWide(f.opts.Strand) {
+	if !wide {
 		owned = f.in.Owned(f.comp)
 	}
-	names := f.missing(p, owned)
+	names, unrecorded := f.missing(p, owned)
 	branch := "frip/setup-" + f.opts.Strand.Name()
 	if f.comp != "." {
 		branch += "-" + strings.ReplaceAll(f.comp, "/", "-")
@@ -86,10 +90,12 @@ func (f *filesPlanner) plan(ctx context.Context, p *Plan, settings *strand.Setti
 		f.files[instance.FileName] = yml
 	}
 	var leave []Manual
-	if settings != nil {
-		leave = f.settingsStarter(ctx, *settings, committed, len(names) > 0)
-	} else {
+	settingsUnit := func(n string) bool { return needsOutside(f.opts.Strand, n) }
+	switch {
+	case !wide:
 		leave = f.makefileStarter(ctx, owned, units)
+	case settings != nil && !slices.ContainsFunc(unrecorded, settingsUnit):
+		leave = f.settingsStarter(ctx, *settings, slices.ContainsFunc(names, settingsUnit))
 	}
 	switch {
 	case branchExists && len(f.files) > 0:
@@ -105,8 +111,8 @@ func (f *filesPlanner) plan(ctx context.Context, p *Plan, settings *strand.Setti
 	return err
 }
 
-// missing lists the units to add, and notes the ones left alone.
-func (f *filesPlanner) missing(p *Plan, owned []string) []string {
+// places are the components, as far as missing units go.
+func (f *filesPlanner) places() map[string]strand.Place {
 	places := map[string]strand.Place{".": {Files: f.in.Files}}
 	if !strand.RepositoryWide(f.opts.Strand) {
 		places = map[string]strand.Place{".": {Files: f.in.Owned(".")}}
@@ -119,25 +125,44 @@ func (f *filesPlanner) missing(p *Plan, owned []string) []string {
 		place.Files = append(slices.Clone(place.Files), "Makefile") // it is about to have one
 	}
 	places[f.comp] = place
-	var names []string
-	for _, name := range strand.Missing(f.opts.Strand, places, stack.Languages(), func(string) bool { return true })[f.comp] {
-		key := strand.UnitKey(f.opts.Strand, name)
+	return places
+}
+
+// lacks lists the units the component should have and does not.
+func (f *filesPlanner) lacks() []string {
+	return strand.Missing(f.opts.Strand, f.places(), stack.Languages(), func(string) bool { return true })[f.comp]
+}
+
+// expects reports whether the component lacks the unit called key.
+func (f *filesPlanner) expects(key string) bool {
+	return slices.ContainsFunc(f.lacks(), func(n string) bool { return strand.UnitKey(f.opts.Strand, n) == key })
+}
+
+// missing lists the units to add, and those among them that are there but not
+// recorded, and notes the ones left alone.
+func (f *filesPlanner) missing(p *Plan, owned []string) (names, unrecorded []string) {
+	for _, name := range f.lacks() {
 		switch {
-		case slices.Contains(f.inst.NotNeeded[f.comp], key):
-			p.Notes = append(p.Notes, key+" is declared as not needed: left out")
-		case f.hub.Units[key].Latest() == 0:
-			p.Notes = append(p.Notes, fmt.Sprintf("the store has no %s: %s in a repository that has it adds it", key, adoptCommand(f.opts.Strand, name, ".")))
-		default:
+		case slices.Contains(f.names, name):
 			names = append(names, name)
+		case slices.Contains(f.notStored, name):
+			p.Notes = append(p.Notes, notStored(f.opts.Strand, name))
 		}
 	}
 	for _, u := range f.uz.Units(owned, stack.Languages()) {
 		key := strand.UnitKey(f.opts.Strand, u.Name)
-		if _, ok := f.inst.Synced[f.comp][key]; !ok {
+		_, recorded := f.inst.Synced[f.comp][key]
+		wanted := slices.Contains(f.names, u.Name)
+		switch {
+		case recorded || !wanted && !slices.Contains(f.notStored, u.Name):
+		case wanted && strand.RepositoryWide(f.opts.Strand):
+			names, unrecorded = append(names, u.Name), append(unrecorded, u.Name)
+		default:
 			p.Notes = append(p.Notes, fmt.Sprintf("%s is there but not recorded: left alone; %s records it", key, adoptCommand(f.opts.Strand, u.Name, f.comp)))
 		}
 	}
-	return names
+	sort.Strings(names)
+	return names, unrecorded
 }
 
 // add puts a unit's files on the branch, in place of any at its paths, and
@@ -184,7 +209,7 @@ func (f *filesPlanner) makefileStarter(ctx context.Context, owned []string, unit
 
 // settingsStarter adds the repository's own Terraform files when nothing
 // has its settings yet, else returns them for the user to merge.
-func (f *filesPlanner) settingsStarter(ctx context.Context, s strand.Settings, committed []string, adding bool) []Manual {
+func (f *filesPlanner) settingsStarter(ctx context.Context, s strand.Settings, adding bool) []Manual {
 	var there []string
 	own := false // the unit's module is in use, or about to be
 	for _, p := range f.in.Files {

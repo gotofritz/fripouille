@@ -140,8 +140,10 @@ func TestSetupPR_failures(t *testing.T) {
 func TestSetupPR_nothingToAdd(t *testing.T) {
 	e := newSetupPullsEnv(t)
 	e.ready(t)
-	yml := "components: {}\nsynced:\n  .:\n    github/settings: { version: 1, path: infra/modules/repository/main.tf }\n"
+	yml := "components: {}\nsynced:\n  .:\n    github/settings: { version: 1, path: infra/modules/repository/main.tf }\n" +
+		"    github/pr-title: { version: 1, path: .github/workflows/pr-title.yml }\n"
 	put(t, e.inst, ".fripouille.yml", yml)
+	put(t, e.inst, ".github/workflows/pr-title.yml", "name: PR title\n")
 	put(t, e.inst, "infra/modules/repository/main.tf", "resource {}\n")
 	put(t, e.inst, "infra/main.tf", "module \"a\" {}\n")
 	gitT(t, e.inst, "add", ".")

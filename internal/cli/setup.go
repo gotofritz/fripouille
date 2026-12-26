@@ -85,11 +85,12 @@ func newSetupCmd(deps setupDeps) *cobra.Command {
 	var component, org, workspace string
 	var renew, yes, pr, all bool
 	cmd := &cobra.Command{
-		Use:   "setup <strand>",
+		Use:   "setup <strand> [<unit>]",
 		Short: "Give this repository a strand: what it is missing, on a new branch",
 		Long: "Setup adds the units of a strand that this repository is missing, and a first\n" +
 			"version of the files that are its own, on a new branch frip/setup-<strand>.\n" +
-			"Your checked-out branch, index and files are not changed, and nothing is pushed.\n\n" +
+			"Your checked-out branch, index and files are not changed, and nothing is pushed.\n" +
+			"With a unit, such as github pr-title, it adds only that one.\n\n" +
 			"frip setup github also sees to what the settings need outside the repository:\n" +
 			"a workspace in HCP Terraform, and Actions variables and secrets on GitHub.\n\n" +
 			"With --pr it starts from the default branch on GitHub instead, makes no local\n" +
@@ -98,19 +99,19 @@ func newSetupCmd(deps setupDeps) *cobra.Command {
 			"covers every repository when you run it outside one, or with --all.\n\n" +
 			"It shows everything first and asks once. What is there already is left alone, so\n" +
 			"it can be run again.",
-		Example: "  frip setup make\n  frip setup make --component ui\n  frip setup github\n  frip setup github --renew\n  frip setup github --pr",
-		Args:    cobra.ExactArgs(1),
+		Example: "  frip setup make\n  frip setup make --component ui\n  frip setup github\n  frip setup github --renew\n  frip setup github --pr\n  frip setup github pr-title --pr",
+		Args:    cobra.RangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := findStrand(args[0])
 			if err != nil {
 				return err
 			}
-			if _, ok := s.(strand.Needer); !ok {
-				for _, name := range []string{"org", "workspace", "renew"} {
-					if cmd.Flags().Changed(name) {
-						return fmt.Errorf("--%s is for frip setup github", name)
-					}
-				}
+			unit := ""
+			if len(args) == 2 {
+				unit = args[1]
+			}
+			if err := settingsFlags(cmd, s, unit); err != nil {
+				return err
 			}
 			if all && !pr {
 				return errors.New("--all needs --pr")
@@ -124,7 +125,7 @@ func newSetupCmd(deps setupDeps) *cobra.Command {
 				return fmt.Errorf("working folder: %w", err)
 			}
 			opts := setup.Options{
-				Cwd: cwd, Component: component, Strand: s,
+				Cwd: cwd, Component: component, Strand: s, Unit: unit,
 				Config: env.cfg, Git: env.store.Git(), Store: env.store,
 				Outside: setup.Outside{
 					GitHub: ghx.NewRunner(),
@@ -170,6 +171,23 @@ func newSetupCmd(deps setupDeps) *cobra.Command {
 	cmd.Flags().StringVar(&workspace, "workspace", "", "github: the HCP Terraform workspace (default: <repository>-workspace)")
 	cmd.Flags().BoolVar(&renew, "renew", false, "github: replace both tokens")
 	return cmd
+}
+
+// settingsFlags refuses the flags for the settings with a strand or unit that
+// needs nothing outside the repository.
+func settingsFlags(cmd *cobra.Command, s strand.Strand, unit string) error {
+	command := "frip setup github"
+	n, ok := s.(strand.Needer)
+	if ok && unit != "" {
+		_, ok = n.Needs(unit)
+		command += " settings"
+	}
+	for _, name := range []string{"org", "workspace", "renew"} {
+		if !ok && cmd.Flags().Changed(name) {
+			return fmt.Errorf("--%s is for %s", name, command)
+		}
+	}
+	return nil
 }
 
 // setupEverywhere sets up every instance under the root.

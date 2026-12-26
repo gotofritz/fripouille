@@ -198,7 +198,7 @@ func TestPull_nothingToAdd(t *testing.T) {
 	git(t, dir, "switch", "-q", "-")
 
 	opts := o.options(t, "github", dir)
-	if p := plan(t, opts); len(p.Steps)+len(p.Leave)+len(p.Notes) != 0 {
+	if p := plan(t, opts); len(p.Steps)+len(p.Leave) != 0 {
 		t.Errorf("plan = %s", describe(p))
 	}
 	opts.Outside.Renew = true
@@ -281,7 +281,7 @@ func TestMakeAll(t *testing.T) {
 	if len(o.gh.pulls) != 2 || len(o.log) != 0 {
 		t.Errorf("pull requests %v, did %v", o.gh.pulls, o.log)
 	}
-	if p := got["me/has"]; len(p.Steps) != 0 || p.Skipped != "" || p.Err != nil {
+	if p := got["me/has"]; len(p.Steps)+len(p.Notes) != 0 || p.Skipped != "" || p.Err != nil {
 		t.Errorf("has = %+v", p)
 	}
 	for name, want := range map[string]string{
@@ -348,5 +348,42 @@ func TestPull_pushRefused(t *testing.T) {
 	}
 	if !reflect.DeepEqual(o.gh.pulls, map[string]ghx.PullRequest{}) {
 		t.Errorf("pull requests = %v", o.gh.pulls)
+	}
+}
+
+// Sharing a workflow takes no Terraform login, no token and no public
+// repository.
+func TestMakeAll_oneUnit(t *testing.T) {
+	o := newOnline(t)
+	o.titleCheck(t)
+	o.repo(t, "lacks", nil)
+	o.repo(t, "own", map[string]string{titleFile: "mine\n"})
+	o.repo(t, "without", map[string]string{instance.FileName: "components: {}\nnot_needed:\n  .: [github/pr-title]\n"})
+	o.repo(t, "private", nil)
+	o.repo(t, "token", nil)
+	o.gh.private, o.gh.noToken = "me/private", "me/token"
+	opts := o.options(t, "github", o.root)
+	opts.Unit = "pr-title"
+	opts.Outside.HCP = func() (setup.HCP, error) { return nil, errors.New("asked HCP Terraform") }
+	got := all(t, opts)
+	for _, name := range []string{"lacks", "private", "token", "own"} {
+		p := got["me/"+name]
+		if len(p.Steps) != 1 || p.Skipped != "" || p.Err != nil {
+			t.Errorf("%s = %+v", name, p)
+			continue
+		}
+		pull := open(t, p)
+		if name == "own" {
+			wants(t, pull.LeaveOpen, "replaces "+titleFile)
+			wants(t, o.gh.pulls["me/own"].Body, "adds github/pr-title version 1", "replaces "+titleFile)
+		} else if pull.LeaveOpen != "" {
+			t.Errorf("%s stays open: %s", name, pull.LeaveOpen)
+		}
+		if got := o.show(t, name, titleFile); got != "shared\n" {
+			t.Errorf("%s has %q", name, got)
+		}
+	}
+	if p := got["me/without"]; !strings.Contains(p.Skipped, "github/pr-title is under not_needed") {
+		t.Errorf("without = %+v", p)
 	}
 }
