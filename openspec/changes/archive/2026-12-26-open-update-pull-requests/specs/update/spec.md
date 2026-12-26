@@ -61,7 +61,7 @@ When a pull request changes files of `github/settings`, frip SHALL first wait fo
 - **WHEN** five minutes pass and `c`'s plan is still waiting to run
 - **THEN** `c`'s pull request stays open and frip says that its plan has not finished
 
-#### Scenario: Log out of reach at first
+#### Scenario: Plan out of reach at first
 - **WHEN** reading the finished plan of `e`'s pull request fails twice, and the third time it says `No changes`
 - **THEN** the pull request is set to merge when `e`'s required checks pass
 

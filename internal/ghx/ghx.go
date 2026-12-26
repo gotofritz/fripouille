@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"time"
 )
 
@@ -65,12 +66,14 @@ const exitSignedOut = 4
 
 var httpStatus = regexp.MustCompile(`\bHTTP (\d{3})\b`)
 
-// raw asks for path and returns the answer. args are further options of gh
+const allowEscapes = "--allow-escape-sequences"
+
+// raw asks for path and returns the answer. options are further options of gh
 // api.
-func (r *Runner) raw(ctx context.Context, path string, args ...string) ([]byte, error) {
+func (r *Runner) raw(ctx context.Context, path string, options ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.Timeout)
 	defer cancel()
-	args = append(append([]string{"api", "--method", "GET", "--hostname", "github.com"}, args...), path)
+	args := append(append([]string{"api", "--method", "GET", "--hostname", "github.com"}, options...), path)
 	cmd := exec.CommandContext(ctx, r.Bin, args...)
 	// No questions, and no colours in the JSON.
 	cmd.Env = append(os.Environ(), "GH_PROMPT_DISABLED=1", "GH_NO_UPDATE_NOTIFIER=1", "GH_FORCE_TTY=", "CLICOLOR_FORCE=")
@@ -80,6 +83,13 @@ func (r *Runner) raw(ctx context.Context, path string, args ...string) ([]byte, 
 		return nil, errSlow
 	}
 	if err != nil {
+		// Newer versions of gh refuse to print colour codes, which a log has,
+		// without this option, and older ones do not know it. frip only reads
+		// the answer, so they do no harm.
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && bytes.Contains(exit.Stderr, []byte(allowEscapes)) && !slices.Contains(args, allowEscapes) {
+			return r.raw(ctx, path, append(options, allowEscapes)...)
+		}
 		return nil, cause(err)
 	}
 	return out, nil

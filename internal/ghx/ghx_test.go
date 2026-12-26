@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -82,6 +83,11 @@ func fakeGH(mode string) int {
 		}
 		for end, answer := range answers {
 			if strings.HasSuffix(os.Args[len(os.Args)-1], end) {
+				// As gh does since its 2.97.
+				if strings.Contains(answer, "\x1b") && !slices.Contains(os.Args, "--allow-escape-sequences") {
+					fmt.Fprintln(os.Stderr, "the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway")
+					return 1
+				}
 				fmt.Print(answer)
 				return 0
 			}

@@ -54,6 +54,8 @@ func TestRunner_Plan(t *testing.T) {
 		{"failed", `"status":"completed","conclusion":"failure"`, "", ghx.Plan{State: ghx.PlanFailed, URL: url}},
 		{"no changes", `"status":"completed","conclusion":"success"`,
 			"2026-12-26T01:25:53.63Z No changes. Your infrastructure matches the configuration.\n", ghx.Plan{State: ghx.PlanEmpty, URL: url}},
+		{"colours in the log", `"status":"completed","conclusion":"success"`,
+			"2026-12-26T01:25:52Z \x1b[36;1mterraform plan\x1b[0m\n2026-12-26T01:25:53.63Z No changes. Your infrastructure matches the configuration.\n", ghx.Plan{State: ghx.PlanEmpty, URL: url}},
 		{"changes", `"status":"completed","conclusion":"success"`,
 			"2026-12-26T01:25:53.63Z   # a will be updated\n2026-12-26T01:25:53.64Z Plan: 0 to add, 1 to change, 0 to destroy.\n", ghx.Plan{State: ghx.PlanChanges, URL: url}},
 		{"the words elsewhere", `"status":"completed","conclusion":"success"`,

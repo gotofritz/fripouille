@@ -19,8 +19,8 @@ const branchPrefix = "frip/update-"
 const (
 	planPoll     = 10 * time.Second
 	planPatience = 5 * time.Minute
-	// planTries is how often in a row reading a plan may fail: a run's log
-	// can be out of reach just after it finishes.
+	// planTries is how often in a row reading a plan may fail, so that one
+	// lost connection does not decide.
 	planTries = 3
 )
 
