@@ -1,0 +1,24 @@
+# Tasks
+
+Each task starts with its failing tests.
+
+## 1. The strand
+
+- [ ] 1.1 Turn the github strand's constants into a table of units and add `pr-title`; verify the scenarios of "pr-title unit", "Missing github units" and "Unit identity"
+- [ ] 1.2 Verify, with no change expected in `adopt`, `status` and `update`, the scenarios "Title check" and "Not a unit" of `adopt`, and "Repository without the settings" and "Update" of `strand-github`
+
+## 2. setup
+
+- [ ] 2.1 Do the steps outside the repository and the starters only when the settings are to be set up, and leave out a unit that is not needed or not in the store with a note; verify the scenarios of "Needs outside the repository", "Setup refusals", "Refusals for the settings" and "Unit the store lacks"
+- [ ] 2.2 Replace and record a github unit that is there but not recorded; verify the scenarios of "Files that are not recorded", and "Unit not recorded" for make
+- [ ] 2.3 Take an optional unit on the command line, for one instance and for all; verify "One unit", "Unknown unit" and the scenarios of "Repositories left out"
+- [ ] 2.4 Update the user guide (`frip setup`, `frip adopt`, GitHub settings, the rollout of a new unit) and the Architecture section of `AGENTS.md`; verify that every command in the guide's new text runs in a test repository
+
+## 3. The workflow
+
+- [ ] 3.1 Add `.github/workflows/pr-title.yml` to fripouille, and name it in `AGENTS.md` as a shared unit that names no repository; verify that commitizen accepts and refuses sample titles, and that the check passes on this pull request
+- [ ] 3.2 Run `make qa`
+
+## Workflow follow-up
+
+- Archive the change in the same PR and mark it ready.
