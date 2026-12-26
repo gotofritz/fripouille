@@ -21,9 +21,10 @@ const (
 	secretGitHub = "TF_GITHUB_TOKEN"
 )
 
-// tokenDays is how long new tokens last: the longest GitHub allows. Both end
+// tokenDays is how long new tokens last. GitHub allows 366 days, but its form
+// has refused that many, so this stays clear of the limit. Both tokens end
 // together, so that one renewal a year is enough.
-const tokenDays = 366
+const tokenDays = 360
 
 const (
 	hcpTokens    = hcp.Address + "/app/settings/tokens"

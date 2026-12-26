@@ -192,14 +192,14 @@ func TestGitHub_nothingThere(t *testing.T) {
 	if w.gh.variables["TF_CLOUD_ORGANIZATION"] != "me-org" || w.gh.variables["TF_WORKSPACE"] != "miyagi-workspace" || w.gh.secrets["TF_API_TOKEN"] != hcpToken {
 		t.Errorf("saved %v and %v", w.gh.variables, w.gh.secrets)
 	}
-	if want := map[string]string{"at-1": "frip: me/miyagi 2027-12-26"}; !reflect.DeepEqual(w.hcp.tokens, want) {
+	if want := map[string]string{"at-1": "frip: me/miyagi 2027-12-20"}; !reflect.DeepEqual(w.hcp.tokens, want) {
 		t.Errorf("tokens = %v, want %v", w.hcp.tokens, want)
 	}
 	if len(w.opened) != 1 {
 		t.Fatalf("opened %v", w.opened)
 	}
-	wants(t, w.opened[0], "https://github.com/settings/personal-access-tokens/new?", "administration=write", "target_name=me", "expires_in=366", "name=")
-	wants(t, said, w.opened[0], "only miyagi", "2027-12-26", "frip/setup-github")
+	wants(t, w.opened[0], "https://github.com/settings/personal-access-tokens/new?", "administration=write", "target_name=me", "expires_in=360", "name=")
+	wants(t, said, w.opened[0], "only miyagi", "2027-12-20", "frip/setup-github")
 	if strings.Contains(said+describe(p), hcpToken) {
 		t.Error("the token is shown")
 	}

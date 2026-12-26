@@ -1031,7 +1031,7 @@ Go ahead? [y/N]
 - **If something fails**, run the command again. It does what is left.
 - `--org` and `--workspace` choose other names in HCP Terraform. frip refuses a
   workspace that holds another repository's state.
-- **Both tokens last 366 days**, the longest GitHub allows.
+- **Both tokens last 360 days**, just under the longest GitHub allows.
   `frip setup github --renew` replaces them, and says where to delete the old ones.
 
 Then push the branch and open a pull request. The merge applies the settings, and
