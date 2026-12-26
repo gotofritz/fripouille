@@ -405,6 +405,54 @@ func TestMakeAll_unitOfALanguage(t *testing.T) {
 	}
 }
 
+func TestMakeAll_retry(t *testing.T) {
+	const (
+		retry, helper = ".github/workflows/retry.yml", ".github/scripts/retry-without-runner.sh"
+		mac           = "on: push\njobs:\n  t: { runs-on: xcode-27 }\n"
+		linux         = "on: push\njobs:\n  t: { runs-on: ubuntu-latest }\n"
+	)
+	o := newOnline(t)
+	o.version(t, "github/retry", 1, map[string]string{retry: "shared\n", helper: "shared\n"})
+	luthor := o.repo(t, "luthor", map[string]string{".github/workflows/ci.yml": mac, retry: "own\n"})
+	yarkie := o.repo(t, "yarkie", map[string]string{".github/workflows/ci.yml": linux})
+	o.repo(t, "timbuktu", map[string]string{".github/workflows/ci.yml": mac})
+	put(t, yarkie, ".github/workflows/ci.yml", mac) // not on GitHub
+
+	opts := o.options(t, "github", o.root)
+	opts.Unit = "retry"
+	got := all(t, opts)
+	if p := got["me/timbuktu"]; p.Brief != "adds github/retry" {
+		t.Errorf("timbuktu = %+v", p)
+	}
+	yarkiePlan := got["me/yarkie"]
+	if _, ok := yarkiePlan.DoWithout(); ok || len(yarkiePlan.Steps)+len(yarkiePlan.Notes) != 0 {
+		t.Errorf("yarkie = %+v, want nothing", yarkiePlan)
+	}
+
+	opts = o.options(t, "github", luthor)
+	opts.Unit = "retry"
+	pull := open(t, plan(t, opts))
+	if pull.LeaveOpen == "" {
+		t.Errorf("pull = %+v, want it left open", pull)
+	}
+	for _, p := range []string{retry, helper} {
+		if text := o.show(t, "luthor", p); strings.TrimSpace(text) != "shared" {
+			t.Errorf("%s = %q", p, text)
+		}
+	}
+}
+
+func TestMake_noMacOSJob(t *testing.T) {
+	w := newWorld(t)
+	w.version(t, "github/retry", 1, map[string]string{".github/workflows/retry.yml": "shared\n"})
+	opts := w.options(t, w.repo(t, "yarkie", nil))
+	offline(t, w, &opts)
+	opts.Unit = "retry"
+	if p := plan(t, opts); len(p.Steps)+len(p.Notes)+len(p.Leave) != 0 {
+		t.Errorf("plan = %s, want nothing", describe(p))
+	}
+}
+
 func TestDoWithout(t *testing.T) {
 	o := newOnline(t)
 	o.titleCheck(t)

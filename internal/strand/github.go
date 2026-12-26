@@ -35,6 +35,8 @@ type githubUnit struct {
 	scope []string
 	// languages are those it is for; nil when it is for every repository.
 	languages []string
+	// macOS is true when it is only for a repository with a job on macOS.
+	macOS bool
 	// needs is what it needs on GitHub; nil when nothing.
 	needs *Needs
 	// neverRequired is true when a default branch need not wait for the
@@ -78,6 +80,11 @@ func githubUnits() []githubUnit {
 		audit("audit-python", "python"),
 		workflow("pr-title", nil, "pr-title.yml"),
 		workflow("release-go", []string{"go"}, "auto-release.yml", "release.yml"),
+		{
+			name: "retry", main: workflows + "retry.yml",
+			scope: []string{workflows + "retry.yml", ".github/scripts/retry-without-runner.sh"},
+			macOS: true, // the runners that GitHub runs out of
+		},
 		// The module that holds a repository's settings and the workflow
 		// that applies it. The Terraform files beside them, such as
 		// infra/main.tf, are the repository's own.
@@ -152,12 +159,13 @@ func (githubStrand) Units(files, _ []string) []Unit {
 	return out
 }
 
-// Expected is every unit for languages or for all repositories, whatever the
-// repository holds: one that does without it says so in its own file.
-func (githubStrand) Expected(languages, _ []string) []string {
+// Expected is every unit for the languages, the macOS jobs or all
+// repositories, whatever units the repository holds: one that does without it
+// says so in its own file.
+func (githubStrand) Expected(p Place) []string {
 	var names []string
 	for _, u := range githubUnits() {
-		if u.languages == nil || overlaps(u.languages, languages) {
+		if (u.languages == nil || overlaps(u.languages, p.Languages)) && (!u.macOS || p.MacOSJob) {
 			names = append(names, u.name)
 		}
 	}

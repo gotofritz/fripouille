@@ -35,6 +35,7 @@ type pullTrigger struct {
 }
 
 type job struct {
+	RunsOn   any    `yaml:"runs-on"`
 	Name     string `yaml:"name"`
 	If       string `yaml:"if"`
 	Uses     string `yaml:"uses"`
@@ -76,6 +77,54 @@ func ReadWorkflows(files map[string]string) (ws Workflows, broken []string) {
 		ws = append(ws, w)
 	}
 	return ws, broken
+}
+
+// HasMacOSJob reports whether a job of the workflows among files, texts as for
+// ReadWorkflows, runs on macOS.
+func HasMacOSJob(files map[string]string) bool {
+	for p, text := range files {
+		if !IsWorkflow(p) {
+			continue
+		}
+		w, err := readWorkflow(path.Base(p), text)
+		if err == nil && slices.ContainsFunc(w.jobs, job.onMacOS) {
+			return true
+		}
+	}
+	return false
+}
+
+// onMacOS goes by the names GitHub gives its macOS runners. A job that takes
+// its runner from its matrix has them there.
+func (j job) onMacOS() bool {
+	labels := texts(j.RunsOn)
+	if slices.ContainsFunc(labels, func(l string) bool { return strings.Contains(l, "matrix.") }) {
+		var matrix any
+		if err := j.Strategy.Matrix.Decode(&matrix); err == nil {
+			labels = append(labels, texts(matrix)...)
+		}
+	}
+	return slices.ContainsFunc(labels, func(l string) bool {
+		return strings.HasPrefix(l, "macos-") || strings.HasPrefix(l, "xcode-")
+	})
+}
+
+// texts are the strings anywhere in a YAML value, but for keys.
+func texts(v any) []string {
+	var out []string
+	switch v := v.(type) {
+	case string:
+		out = append(out, v)
+	case []any:
+		for _, e := range v {
+			out = append(out, texts(e)...)
+		}
+	case map[string]any:
+		for _, e := range v {
+			out = append(out, texts(e)...)
+		}
+	}
+	return out
 }
 
 func neverRequired(rel string) bool {

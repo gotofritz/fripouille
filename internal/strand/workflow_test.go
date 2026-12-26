@@ -85,6 +85,43 @@ func TestWorkflows_whichFiles(t *testing.T) {
 	}
 }
 
+func TestHasMacOSJob(t *testing.T) {
+	const matrix = "runs-on: '${{ matrix.os }}', strategy: { matrix: "
+	for job, want := range map[string]bool{
+		"runs-on: macos-latest":                                                true,
+		"runs-on: xcode-27":                                                    true,
+		"runs-on: [self-hosted, macos-26]":                                     true,
+		"runs-on: { group: big, labels: [macos-26] }":                          true,
+		matrix + "{ os: [ubuntu-latest, macos-latest] } }":                     true,
+		matrix + "{ include: [{ os: xcode-27 }] } }":                           true,
+		"runs-on: ubuntu-latest":                                               false,
+		matrix + "{ os: [ubuntu-latest, windows-latest] } }":                   false,
+		"runs-on: ubuntu-latest, strategy: { matrix: { os: [macos-latest] } }": false,
+		"name: macos-latest, runs-on: ubuntu-latest, steps: [{ name: macos-latest, run: echo macos-latest }]": false,
+		"uses: ./.github/workflows/macos-latest.yml":                                                          false,
+	} {
+		text := "# macos-latest\non: push\njobs:\n  other: { runs-on: ubuntu-latest }\n  it: { " + job + " }\n"
+		if got := strand.HasMacOSJob(map[string]string{workflows + "ci.yml": text}); got != want {
+			t.Errorf("%s: HasMacOSJob() = %v, want %v", job, got, want)
+		}
+	}
+	const mac = "on: push\njobs:\n  it: { runs-on: macos-latest }\n"
+	for name, tc := range map[string]struct {
+		files map[string]string
+		want  bool
+	}{
+		"none":                         {nil, false},
+		"next to one that is not YAML": {map[string]string{workflows + "a.yml": "on: [\n", workflows + "b.yml": mac}, true},
+		"not YAML":                     {map[string]string{workflows + "a.yml": mac + "on: [\n"}, false},
+		"not a workflow":               {map[string]string{"ci.yml": mac}, false},
+		"in a shared workflow":         {map[string]string{workflows + "terraform.yml": mac}, true},
+	} {
+		if got := strand.HasMacOSJob(tc.files); got != tc.want {
+			t.Errorf("%s: HasMacOSJob() = %v, want %v", name, got, tc.want)
+		}
+	}
+}
+
 func TestSettingsFiles_checksFromWorkflows(t *testing.T) {
 	files := map[string]string{
 		workflows + "ci.yml":            "on: pull_request\njobs:\n  z: { name: Build }\n  a: { name: 'Test (${{ matrix.os }})', strategy: { matrix: { os: [x] } } }\n  passed: { name: CI passed, if: always() }\n  badge: { if: github.event_name == 'push' }\n",

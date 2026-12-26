@@ -28,6 +28,7 @@ jobs:
         id: diff
         run: |
           bash .github/scripts/test-code-changed.sh
+          bash .github/scripts/test-retry-without-runner.sh
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             bash .github/scripts/code-changed.sh "$(git rev-parse HEAD^1)" | tee -a "$GITHUB_OUTPUT"
           else

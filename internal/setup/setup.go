@@ -312,7 +312,7 @@ func makeIn(ctx context.Context, opts Options, h hub.Hub, in scan.Located, start
 		return Plan{}, refuse("%s is under not_needed in %s: take it out first", and(without), instance.FileName)
 	}
 	for _, key := range without {
-		if wide || f.expects(key) {
+		if wide || f.expects(ctx, key) {
 			p.Notes = append(p.Notes, key+" is declared as not needed: left out")
 		}
 	}

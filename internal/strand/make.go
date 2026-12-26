@@ -183,10 +183,10 @@ func (m makeStrand) Units(files, languages []string) []Unit {
 	return units
 }
 
-func (makeStrand) Expected(languages, files []string) []string {
-	out := append([]string(nil), languages...)
+func (makeStrand) Expected(p Place) []string {
+	out := append([]string(nil), p.Languages...)
 	for _, name := range makefileNames() {
-		if contains(files, name) {
+		if contains(p.Files, name) {
 			out = append(out, commonInclude)
 			break
 		}

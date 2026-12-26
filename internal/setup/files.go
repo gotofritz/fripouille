@@ -51,7 +51,7 @@ func (f *filesPlanner) plan(ctx context.Context, p *Plan, settings *strand.Setti
 	if !wide {
 		owned = f.in.Owned(f.comp)
 	}
-	names, unrecorded := f.missing(p, owned)
+	names, unrecorded := f.missing(ctx, p, owned)
 	branch := "frip/setup-" + f.opts.Strand.Name()
 	if f.comp != "." {
 		branch += "-" + strings.ReplaceAll(f.comp, "/", "-")
@@ -167,8 +167,8 @@ func (f *filesPlanner) keys(names []string) []string {
 }
 
 // places are the components, as far as missing units go.
-func (f *filesPlanner) places() map[string]strand.Place {
-	places := map[string]strand.Place{".": {Languages: report.Languages(f.in.Components), Files: f.in.Files}}
+func (f *filesPlanner) places(ctx context.Context) map[string]strand.Place {
+	places := map[string]strand.Place{".": {Languages: report.Languages(f.in.Components), Files: f.in.Files, MacOSJob: strand.HasMacOSJob(f.workflows(ctx))}}
 	if !strand.RepositoryWide(f.opts.Strand) {
 		places = map[string]strand.Place{".": {Files: f.in.Owned(".")}}
 		for comp, c := range f.in.Components {
@@ -184,19 +184,19 @@ func (f *filesPlanner) places() map[string]strand.Place {
 }
 
 // lacks lists the units the component should have and does not.
-func (f *filesPlanner) lacks() []string {
-	return strand.Missing(f.opts.Strand, f.places(), stack.Languages(), func(string) bool { return true })[f.comp]
+func (f *filesPlanner) lacks(ctx context.Context) []string {
+	return strand.Missing(f.opts.Strand, f.places(ctx), stack.Languages(), func(string) bool { return true })[f.comp]
 }
 
 // expects reports whether the component lacks the unit called key.
-func (f *filesPlanner) expects(key string) bool {
-	return slices.ContainsFunc(f.lacks(), func(n string) bool { return strand.UnitKey(f.opts.Strand, n) == key })
+func (f *filesPlanner) expects(ctx context.Context, key string) bool {
+	return slices.ContainsFunc(f.lacks(ctx), func(n string) bool { return strand.UnitKey(f.opts.Strand, n) == key })
 }
 
 // missing lists the units to add, and those among them that are there but not
 // recorded, and notes the ones left alone.
-func (f *filesPlanner) missing(p *Plan, owned []string) (names, unrecorded []string) {
-	for _, name := range f.lacks() {
+func (f *filesPlanner) missing(ctx context.Context, p *Plan, owned []string) (names, unrecorded []string) {
+	for _, name := range f.lacks(ctx) {
 		switch {
 		case slices.Contains(f.names, name):
 			names = append(names, name)
@@ -277,14 +277,8 @@ func (f *filesPlanner) settingsStarter(ctx context.Context, s strand.Settings, a
 			there = append(there, p)
 		}
 	}
-	texts := map[string]string{}
-	for _, p := range f.in.Files {
-		if strand.IsWorkflow(p) {
-			texts[p] = f.read(ctx, p)
-		}
-	}
 	// One that cannot be read gives no checks; status warns about it.
-	s.Workflows, _ = strand.ReadWorkflows(texts)
+	s.Workflows, _ = strand.ReadWorkflows(f.workflows(ctx))
 	s.NotRequired = f.inst.NotRequired
 	starters := strand.SettingsFiles(s)
 	if len(there) == 0 {
@@ -304,6 +298,17 @@ func (f *filesPlanner) settingsStarter(ctx context.Context, s strand.Settings, a
 		})
 	}
 	return out
+}
+
+// workflows are the texts of the repository's workflows, by path.
+func (f *filesPlanner) workflows(ctx context.Context) map[string]string {
+	texts := map[string]string{}
+	for _, p := range f.in.Files {
+		if strand.IsWorkflow(p) {
+			texts[p] = f.read(ctx, p)
+		}
+	}
+	return texts
 }
 
 // inUnit reports whether the file at p belongs to a unit that is there.

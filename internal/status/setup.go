@@ -64,6 +64,16 @@ type ownWorkflows struct {
 // readWorkflows reads the workflows of an instance in dir with files, and
 // warns about those it cannot read.
 func readWorkflows(name, dir string, files, onPurpose []string) (ownWorkflows, []string) {
+	all, broken := strand.ReadWorkflows(workflowTexts(dir, files))
+	var warnings []string
+	for _, f := range broken {
+		warnings = append(warnings, fmt.Sprintf("%s: %s cannot be read as a workflow", name, f))
+	}
+	return ownWorkflows{all: all, onPurpose: onPurpose}, warnings
+}
+
+// workflowTexts are the texts of the workflows among files in dir, by path.
+func workflowTexts(dir string, files []string) map[string]string {
 	texts := map[string]string{}
 	for _, f := range files {
 		if !strand.IsWorkflow(f) {
@@ -75,12 +85,7 @@ func readWorkflows(name, dir string, files, onPurpose []string) (ownWorkflows, [
 		}
 		texts[f] = string(data)
 	}
-	all, broken := strand.ReadWorkflows(texts)
-	var warnings []string
-	for _, f := range broken {
-		warnings = append(warnings, fmt.Sprintf("%s: %s cannot be read as a workflow", name, f))
-	}
-	return ownWorkflows{all: all, onPurpose: onPurpose}, warnings
+	return texts
 }
 
 // needsSetup reports whether is has a unit of s that needs something on
