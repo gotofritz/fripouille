@@ -32,7 +32,7 @@ type Located struct {
 func Locate(ctx context.Context, cwd string, cfg config.Config, git *gitx.Runner, h hub.Hub) (Located, error) {
 	dir, ok := instance.Find(cwd)
 	if !ok {
-		return Located{}, fmt.Errorf("%s is not inside an instance (a repository with %s): run frip discover to register it", cwd, instance.FileName)
+		return Located{}, NotInside(cwd)
 	}
 	res, err := Run(ctx, Options{Root: dir, Config: cfg, Git: git, Ignored: h.Ignored})
 	if err != nil {
@@ -46,6 +46,11 @@ func Locate(ctx context.Context, cwd string, cfg config.Config, git *gitx.Runner
 		out = Located{Dir: dir, Name: h.NameOf(dir), GitHub: p.GitHub, Components: p.Components, Files: res.Files[name]}
 	}
 	return out, nil
+}
+
+// NotInside is the error for a command that needs an instance around cwd.
+func NotInside(cwd string) error {
+	return fmt.Errorf("%s is not inside an instance (a repository with %s): run frip discover to register it", cwd, instance.FileName)
 }
 
 // ErrNoInstance is LocateAt's error for a commit without an instance file.

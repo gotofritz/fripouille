@@ -17,6 +17,7 @@ import (
 	"github.com/gotofritz/fripouille/internal/gitx"
 	"github.com/gotofritz/fripouille/internal/hcp"
 	"github.com/gotofritz/fripouille/internal/hub"
+	"github.com/gotofritz/fripouille/internal/pulls"
 	"github.com/gotofritz/fripouille/internal/setup"
 	"github.com/gotofritz/fripouille/internal/store"
 )
@@ -27,11 +28,27 @@ type setupEnv struct {
 	updateEnv
 	opened []string
 	hcp    func() (setup.HCP, error)
+	pulls  *fakePulls
+	cwd    string // the instance when empty
 }
 
 func newSetupEnv(t *testing.T) *setupEnv {
 	t.Helper()
-	e := &setupEnv{updateEnv: newUpdateEnv(t), hcp: func() (setup.HCP, error) {
+	return addSetupUnits(t, newUpdateEnv(t))
+}
+
+// newSetupPullsEnv is newSetupEnv with a second instance, b, like a, both on
+// GitHub, run in the root.
+func newSetupPullsEnv(t *testing.T) *setupEnv {
+	t.Helper()
+	e := addSetupUnits(t, newPullsEnv(t))
+	e.pulls, e.cwd = &fakePulls{}, e.updateEnv.cwd
+	return e
+}
+
+func addSetupUnits(t *testing.T, u updateEnv) *setupEnv {
+	t.Helper()
+	e := &setupEnv{updateEnv: u, hcp: func() (setup.HCP, error) {
 		t.Error("asked for HCP Terraform")
 		return nil, os.ErrInvalid
 	}}
@@ -62,10 +79,17 @@ func (e *setupEnv) run(t *testing.T, answers string, args ...string) (stdout, st
 	cmd := newSetupCmd(setupDeps{
 		asker:    newTerminalSetupAsker,
 		terminal: func(io.Reader, io.Writer) bool { return answers != "" },
-		getwd:    func() (string, error) { return e.inst, nil },
-		now:      func() time.Time { return time.Date(2026, 12, 25, 9, 0, 0, 0, time.UTC) },
-		hcp:      e.hcp,
-		open:     func(_ context.Context, url string) { e.opened = append(e.opened, url) },
+		getwd: func() (string, error) {
+			if e.cwd != "" {
+				return e.cwd, nil
+			}
+			return e.inst, nil
+		},
+		now:    func() time.Time { return time.Date(2026, 12, 25, 9, 0, 0, 0, time.UTC) },
+		hcp:    e.hcp,
+		github: func() pulls.GitHub { return e.pulls },
+		sleep:  sleep,
+		open:   func(_ context.Context, url string) { e.opened = append(e.opened, url) },
 	})
 	var out, errOut bytes.Buffer
 	cmd.SetIn(strings.NewReader(answers))

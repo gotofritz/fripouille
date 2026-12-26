@@ -1,0 +1,185 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/gotofritz/fripouille/internal/hcp"
+	"github.com/gotofritz/fripouille/internal/setup"
+)
+
+// ready answers for repositories that lack only the files of the settings.
+func (e *setupEnv) ready(t *testing.T) {
+	t.Helper()
+	answers := map[string]string{
+		"rulesets":  `[]`,
+		"variables": `{"variables":[{"name":"TF_CLOUD_ORGANIZATION","value":"my-org"},{"name":"TF_WORKSPACE","value":"ws"}]}`,
+		"secrets":   `{"secrets":[{"name":"TF_API_TOKEN"},{"name":"TF_GITHUB_TOKEN"}]}`,
+	}
+	for _, r := range []string{"a", "b"} {
+		answers["repos/me/"+r] = `{"private":false,"default_branch":"main","permissions":{"admin":true}}`
+	}
+	fakeGH(t, answers)
+	e.hcp = func() (setup.HCP, error) { return localWorkspace{}, nil }
+}
+
+// localWorkspace is an HCP Terraform with every workspace in Local mode.
+type localWorkspace struct{ setup.HCP }
+
+func (localWorkspace) Organizations(context.Context) ([]string, error) {
+	return []string{"my-org"}, nil
+}
+
+func (localWorkspace) Workspace(context.Context, string, string) (*hcp.Workspace, error) {
+	return &hcp.Workspace{ID: "ws-1", Mode: hcp.ModeLocal}, nil
+}
+
+func TestSetupPR_one(t *testing.T) {
+	e := newSetupPullsEnv(t)
+	e.cwd = e.inst
+	stdout, stderr, err := e.run(t, "y\n", "make", "--pr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantLines(t, stdout, "me/a: this will\n  add make/common version 1 in a pull request\n", "    it stays open for you: ", "include mk/common.mk")
+	wantLines(t, stderr, "Go ahead? [y/N]", "opened https://github.com/me/a/pull/7\n", "me/a: left open: its description says")
+	if len(e.pulls.opened) != 1 || len(e.pulls.merged) != 0 || e.branches(t) != "" {
+		t.Errorf("opened %v, merged %v, local branches %q", e.pulls.opened, e.pulls.merged, e.branches(t))
+	}
+
+	e.pulls.open = []string{"https://github.com/me/a/pull/7"}
+	stdout, stderr, err = e.run(t, "y\n", "make", "--pr")
+	if err != nil || strings.Contains(stderr, "Go ahead") {
+		t.Errorf("again: stderr = %s, error = %v", stderr, err)
+	}
+	wantLines(t, stdout, "me/a: skipped: a pull request from frip is still open: https://github.com/me/a/pull/7\n")
+}
+
+func TestSetupPR_mergesByItself(t *testing.T) {
+	e := newSetupPullsEnv(t)
+	e.cwd = e.inst
+	put(t, e.inst, "Makefile", "include mk/*.mk\n")
+	gitT(t, e.inst, "commit", "-q", "-am", "all")
+	gitT(t, e.inst, "push", "-q", "origin", "HEAD:main")
+	stdout, stderr, err := e.run(t, "", "make", "--pr", "--yes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantLines(t, stdout, "it merges by itself when its required checks pass")
+	wantLines(t, stderr, "me/a: merges when its checks pass\n")
+	if len(e.pulls.merged) != 1 {
+		t.Errorf("merged %v", e.pulls.merged)
+	}
+}
+
+func TestSetupPR_all(t *testing.T) {
+	for _, answers := range []string{"", "n\n"} {
+		e := newSetupPullsEnv(t)
+		e.ready(t)
+		stdout, _, err := e.run(t, answers, "github", "--pr")
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantLines(t, stdout, "scope: every instance under ", "me/a: this will\n", "me/b: this will\n")
+		if len(e.pulls.opened) != 0 {
+			t.Errorf("answer %q opened %v", answers, e.pulls.opened)
+		}
+	}
+
+	// Inside an instance, --all does the same.
+	e := newSetupPullsEnv(t)
+	e.ready(t)
+	e.cwd = e.inst
+	_, stderr, err := e.run(t, "y\n", "github", "--pr", "--all")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantLines(t, stderr, "Open a pull request in me/a, me/b? [y/N]", "me/a: opened https://github.com/me/a/pull/7\n", "me/b: opened ", "me/b: left open: merging it applies the settings")
+	if strings.Count(stderr, "[y/N]") != 1 || len(e.pulls.opened) != 2 {
+		t.Errorf("opened %v; stderr = %s", e.pulls.opened, stderr)
+	}
+
+	e.pulls.open = []string{"u"}
+	stdout, _, err := e.run(t, "y\n", "github", "--pr", "--all")
+	if err != nil {
+		t.Error(err)
+	}
+	wantLines(t, stdout, "me/a: skipped: ", "me/b: skipped: ")
+}
+
+func TestSetupPR_failures(t *testing.T) {
+	e := newSetupPullsEnv(t)
+	e.ready(t)
+	e.pulls.refusePull = map[string]bool{"me/a": true}
+	_, stderr, err := e.run(t, "", "github", "--pr", "--yes")
+	if err == nil || !strings.Contains(err.Error(), "not set up: me/a") {
+		t.Errorf("error = %v", err)
+	}
+	wantLines(t, stderr, "me/a: failed: ", "https://github.com/me/a/compare/main...frip/setup-github-2026-12-25-1", "me/b: opened ")
+
+	e = newSetupPullsEnv(t)
+	e.ready(t)
+	gitT(t, e.inst, "remote", "set-url", "origin", "git@github.com:me/gone.git")
+	stdout, stderr, err := e.run(t, "", "github", "--pr", "--yes")
+	if err == nil || !strings.Contains(err.Error(), "not set up: me/gone") {
+		t.Errorf("error = %v", err)
+	}
+	wantLines(t, stdout, "me/gone: failed: ")
+	wantLines(t, stderr, "me/b: opened ")
+
+	e.pulls.signedOut = errors.New("run gh auth login")
+	if _, _, err := e.run(t, "", "github", "--pr", "--yes"); !errors.Is(err, e.pulls.signedOut) {
+		t.Errorf("signed out: %v", err)
+	}
+}
+
+func TestSetupPR_nothingToAdd(t *testing.T) {
+	e := newSetupPullsEnv(t)
+	e.ready(t)
+	yml := "components: {}\nsynced:\n  .:\n    github/settings: { version: 1, path: infra/modules/repository/main.tf }\n"
+	put(t, e.inst, ".fripouille.yml", yml)
+	put(t, e.inst, "infra/modules/repository/main.tf", "resource {}\n")
+	put(t, e.inst, "infra/main.tf", "module \"a\" {}\n")
+	gitT(t, e.inst, "add", ".")
+	gitT(t, e.inst, "commit", "-q", "-m", "settings")
+	gitT(t, e.inst, "push", "-q", "origin", "HEAD:main")
+	stdout, _, err := e.run(t, "", "github", "--pr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantLines(t, stdout, "nothing to add in 1 of 2\n")
+	if strings.Contains(stdout, "me/a") {
+		t.Errorf("a is mentioned: %s", stdout)
+	}
+}
+
+func TestSetupPR_misuse(t *testing.T) {
+	e := newSetupPullsEnv(t)
+	for want, args := range map[string][]string{
+		"--all needs --pr":               {"github", "--all"},
+		"one repository at a time":       {"make", "--all", "--pr"},
+		"--renew is for one repository":  {"github", "--all", "--pr", "--renew"},
+		"--org is for one repository":    {"github", "--pr", "--org", "x"}, // in the root
+		"not inside an instance":         {"make", "--pr"},
+		"not inside an instance (a repo": {"github"},
+	} {
+		if _, _, err := e.run(t, "", args...); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("setup %v: error = %v, want %q", args, err, want)
+		}
+	}
+}
+
+func put(t *testing.T, dir, p, content string) {
+	t.Helper()
+	full := filepath.Join(dir, p)
+	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(full, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}

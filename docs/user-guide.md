@@ -65,8 +65,9 @@ Three things to know before you start:
   a new branch for you to review. Your checked-out branch, index and files stay as
   they are.
 - **frip changes nothing on GitHub unless you ask.** Only two commands do, and both
-  ask first: [`frip update --pr`](#pull-requests) pushes a new branch and opens a pull
-  request in each repository, and `frip setup github` sets up what the
+  ask first. With `--pr`, [`frip update`](#pull-requests) and
+  [`frip setup`](#setup-pull-requests) push a new branch and open a pull request in
+  each repository, and `frip setup github` also sets up what the
   [GitHub settings](#github-settings) need. `frip status` only reads whether those
   work.
 - **frip never runs anything from your repositories.** It reads files and calls
@@ -98,7 +99,7 @@ frip makes a few assumptions about how you work:
 - **GitHub settings are Terraform in `infra/`**, if you want them in sync, and
   the repository is public. See [GitHub settings](#github-settings).
 - **You have `gh`**, signed in with `gh auth login`, if you want `frip status` to
-  check those settings on GitHub, or `frip update --pr` to open pull requests.
+  check those settings on GitHub, or `--pr` to open pull requests.
 
 Your repositories do not have to look like this on the first day. A repository
 without a Makefile can still be registered, and
@@ -331,6 +332,9 @@ gives it the ones it is missing.
 
 4. **Commit, push and merge.** There is nothing to `adopt`: the versions are
    recorded already.
+
+`frip setup make --pr` does steps 1 and 4 on GitHub: it opens the pull request, with
+the lines to add in its description. Fetch its branch to trim the `Makefile`.
 
 If the repository already has a `mk/go.mk`, frip leaves it alone and says so. When
 it is the same as the store's latest version, `frip adopt make go` records it.
@@ -591,7 +595,7 @@ until the store exists, and tell you to run `frip init`.
 | [`frip init`](#frip-init) | set frip up on this machine | the store, sometimes the config |
 | [`frip discover`](#frip-discover) | find repositories and register new ones | the hub, and new `.fripouille.yml` files you agree to |
 | [`frip status`](#frip-status) | show how the repositories compare | nothing |
-| [`frip setup`](#frip-setup) | give a repository the units it is missing | a new branch in the repository; for GitHub settings, also a workspace in HCP Terraform, and Actions variables and secrets |
+| [`frip setup`](#frip-setup) | give a repository the units it is missing | a new branch in the repository; for GitHub settings, also a workspace in HCP Terraform, and Actions variables and secrets; with `--pr`, a branch and a pull request on GitHub instead |
 | [`frip adopt`](#frip-adopt) | make a repository's unit the next version | the store, the repository's `.fripouille.yml` |
 | [`frip update`](#frip-update) | bring repositories to the latest versions | a new branch in each repository; with `--pr`, a branch and a pull request on GitHub instead |
 | [`frip doctor`](#frip-doctor) | show where frip's files are | nothing |
@@ -776,6 +780,8 @@ The summary is made to be piped to `yq`: see
 cd ~/work/worker && frip setup make    # the component you are in
 frip setup make --component ui         # another component
 frip setup github                      # the GitHub settings, and what they need
+frip setup make --pr                   # open a pull request instead
+frip setup github --pr                 # in the root: every repository that lacks something
 ```
 
 It adds the units the repository is missing, in the store's latest version, and a
@@ -793,7 +799,29 @@ If the branch already exists, frip adds no files. Merge the branch, or delete it
 start again.
 
 What `frip setup github` does outside the repository, and its options, is under
-[GitHub settings](#github-settings). `frip setup make` does not use the network.
+[GitHub settings](#github-settings). `frip setup make` uses the network only with `--pr`.
+
+#### Setup pull requests
+
+`frip setup <strand> --pr` opens a pull request with what the repository is missing. As
+with [`frip update --pr`](#pull-requests), it starts from GitHub's default branch,
+leaves your copy as it is, asks once, and needs `gh`, signed in.
+
+- **It merges by itself only when it just adds shared files.** It stays open, with the
+  reason, when there is something to look at or finish: a first `Makefile` or
+  `infra/main.tf`, lines for you to add, files it replaces or removes, or the
+  [GitHub settings](#github-settings), whose Terraform plan you read first. It also
+  stays open when the default branch requires no checks.
+- **What is left for you is in its description**, such as the lines for your
+  `Makefile`. Add them on its branch before you merge.
+- **`frip setup github --pr` covers every repository** when you run it outside one, or
+  with `--all`. It asks one question for all of them. `frip setup make` works on one
+  repository at a time.
+- **A repository that needs you is skipped**, with the command to run in it: one that
+  lacks a token, for example. So is one that has a pull request from frip open, does
+  not need the unit, is private, or has no `.fripouille.yml` on GitHub yet.
+
+If one fails, the others carry on, and the exit status is not zero.
 
 ### `frip adopt`
 
@@ -862,8 +890,8 @@ signed in with `gh auth login`.
   is. Your branches and files stay as they are, and there is no local branch to
   clean up.
 - **It asks once**, after showing every diff. `--yes` skips the question.
-- **One update at a time.** A repository whose last `frip/update-...` pull request is
-  still open is skipped, and frip prints its address.
+- **One pull request at a time.** A repository where one from `frip update` or
+  `frip setup` is still open is skipped, and frip prints its address.
 
 A pull request stays open for you, with the reason, when:
 
@@ -1077,7 +1105,8 @@ Go ahead? [y/N]
 - **Both tokens last 360 days**, just under the longest GitHub allows.
   `frip setup github --renew` replaces them, and says where to delete the old ones.
 
-Then push the branch and open a pull request. The merge applies the settings, and
+Then push the branch and open a pull request, or let `--pr` do both. The merge applies
+the settings, and
 [`frip status`](#frip-status) says whether they work. `infra/README.md` has the
 same setup step by step, to do or check by hand.
 

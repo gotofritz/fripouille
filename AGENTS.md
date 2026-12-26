@@ -46,8 +46,9 @@ internal/strand/    strands (kinds of config frip compares): make, its targets a
 internal/fingerprint/ content hash with line endings normalised
 internal/status/    orchestration: scan + strand + fingerprint + git dates + ghx -> status report
 internal/adopt/     orchestration: scan + strand + store -> a new unit version
-internal/setup/     orchestration: scan + store + strand + gitx writer, and for github ghx + hcp -> a strand a repository lacks
-internal/update/    orchestration: store + strand + gitx writer -> merged units on a new branch; with --pr and ghx, on GitHub in a pull request
+internal/pulls/      a commit on a new branch on GitHub and its pull request, and which ones merge by themselves; gitx writer + ghx
+internal/setup/     orchestration: scan + store + strand + gitx writer, and for github ghx + hcp -> a strand a repository lacks; with --pr and pulls, in a pull request
+internal/update/    orchestration: store + strand + gitx writer -> merged units on a new branch; with --pr and pulls, on GitHub in a pull request
 ```
 
 `scan`, `status`, `adopt`, `setup`, `update` and `store` sit above the leaf packages
@@ -92,11 +93,11 @@ so running it again finishes the rest. One function, `strand.Missing`, says whic
 units are missing, for `status` and `setup`. Starters (`strand.Makefile`,
 `strand.SettingsFiles`) are pure functions of plain data.
 
-Only `status`, `setup github` and `update --pr` use the network, through `ghx`,
+Only `status`, `setup github` and, with `--pr`, `setup` and `update` use the network, through `ghx`,
 `hcp` and git's `origin`; every other command stays offline. `setup github` changes
 things there through `ghx.Writer` (set a variable, set a secret) and `hcp`.
-`update --pr` pushes a new branch, opens a pull request and sets it to merge
-(`ghx.Writer`), after one question. No token is printed, written
+`--pr` pushes a new branch, opens a pull request and sets it to merge
+(`internal/pulls`, `ghx.Writer`), after one question. No token is printed, written
 to a file, or put in an argument or an error: the HCP Terraform one goes to `gh` on
 standard input, and `gh` itself asks for the GitHub one.
 
@@ -108,18 +109,21 @@ fixed methods make objects, a commit built in a temporary index, a new
 branch (refusing an existing one) and a new worktree: never a checkout, an
 index change or a working-file change, with hooks off and a fixed `frip`
 author. Its only push makes a new branch on `origin` (refusing an existing one),
-and only `update --pr` uses it. The read-only `Runner` has no write method. Every command except `init`, `doctor`, `version` and
+and only `internal/pulls` uses it. The read-only `Runner` has no write method. Every command except `init`, `doctor`, `version` and
 `help` stops until the store exists. A unit is a shared include
 with its helper files (`make/go`) or the repository's settings
 (`github/settings`), and a version is a folder holding its files
 (`units/make/go/<N>/`); `adopt` writes a version to the store first, then
 the instance's `synced` entry, which it never commits.
 
-`update --pr` plans from the default branch on GitHub (`update.Options.Pulls`), so
-the local copy's state does not matter and does not change. It never gets around a
+`--pr` plans from the default branch on GitHub (`Options.Pulls` of `update` and
+`setup`), so the local copy's state does not matter and does not change. The setup
+planner reads files through one function, from the folder or from that commit
+(`scan.LocateAt`). It never gets around a
 repository's rules: a pull request is set to merge only when the default branch
 requires checks, and one that changes a unit with a workflow (`strand.Needs`) only
-when the Terraform plan is empty. In doubt it stays open, with the reason.
+when the Terraform plan is empty. A setup's merges only when it just adds shared files (`setup.description.leaveOpen`).
+In doubt it stays open, with the reason.
 
 Deterministic commands come first. Do not add a model call, an agent or a
 daemon outside an accepted OpenSpec change that is about adding one.

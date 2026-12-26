@@ -52,6 +52,8 @@ func New() *cobra.Command {
 		now:      time.Now,
 		hcp:      loginToHCP,
 		open:     openBrowser(runtime.GOOS),
+		github:   newGitHub,
+		sleep:    sleep,
 	}))
 	root.AddCommand(newInitCmd(initDeps{
 		asker:    newTerminalAsker,

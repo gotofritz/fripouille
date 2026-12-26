@@ -160,7 +160,7 @@ func plan(t *testing.T, opts setup.Options) setup.Plan {
 func apply(t *testing.T, p setup.Plan) string {
 	t.Helper()
 	var said []string
-	if err := setup.Apply(context.Background(), p, func(s string) { said = append(said, s) }); err != nil {
+	if _, err := setup.Apply(context.Background(), p, func(s string) { said = append(said, s) }); err != nil {
 		t.Fatal(err)
 	}
 	return strings.Join(said, "\n")

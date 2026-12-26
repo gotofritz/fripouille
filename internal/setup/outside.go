@@ -79,9 +79,9 @@ func readSettings(ctx context.Context, gh GitHub, repo string) (*strand.Settings
 	case err != nil:
 		return nil, err
 	case !r.Public:
-		return nil, fmt.Errorf("%s is private, and these settings need a public repository: on GitHub's free plan a private one has no rulesets", repo)
+		return nil, refuse("%s is private, and these settings need a public repository: on GitHub's free plan a private one has no rulesets", repo)
 	case !r.Admin:
-		return nil, fmt.Errorf("the account gh uses is not an admin of %s", repo)
+		return nil, refuse("the account gh uses is not an admin of %s", repo)
 	}
 	_, name, _ := strings.Cut(repo, "/")
 	s := &strand.Settings{
@@ -117,13 +117,13 @@ func pickOrg(ctx context.Context, client HCP, out Outside, set string) (string, 
 	case len(orgs) == 0:
 		return "", fmt.Errorf("you are in no organization in HCP Terraform: create one at %s", hcp.Address)
 	case org != "" && !slices.Contains(orgs, org):
-		return "", fmt.Errorf("you are not in the HCP Terraform organization %s, only in %s", org, and(orgs))
+		return "", refuse("you are not in the HCP Terraform organization %s, only in %s", org, and(orgs))
 	case org != "":
 		return org, nil
 	case len(orgs) == 1:
 		return orgs[0], nil
 	case out.Pick == nil:
-		return "", fmt.Errorf("you are in several HCP Terraform organizations, %s: choose one with --org", and(orgs))
+		return "", refusal{fmt.Errorf("you are in several HCP Terraform organizations, %s: choose one with --org", and(orgs)), true}
 	}
 	return out.Pick("Which HCP Terraform organization?", orgs)
 }
@@ -161,7 +161,7 @@ func planWorkspace(ctx context.Context, client HCP, org, name string, named bool
 			},
 		})
 	case !named && ws.Resources > 0:
-		return fmt.Errorf("the workspace %s in %s holds the state of something else (%d resources): choose another with --workspace, or set the variable %s if it is this repository's", name, org, ws.Resources, varWorkspace)
+		return refusal{fmt.Errorf("the workspace %s in %s holds the state of something else (%d resources): choose another with --workspace, or set the variable %s if it is this repository's", name, org, ws.Resources, varWorkspace), true}
 	case ws.Mode != hcp.ModeLocal:
 		p.Steps = append(p.Steps, Step{
 			Text: fmt.Sprintf("change the HCP Terraform workspace %s in %s from %s to Local mode", name, org, ws.Mode),
