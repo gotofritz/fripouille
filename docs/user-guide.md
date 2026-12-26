@@ -402,9 +402,9 @@ scope: every instance under ~/work: api, docs, web, worker
 ...
 Open a pull request in me/web, me/worker? They merge by themselves when their checks pass. [y/N] y
 web: opened https://github.com/me/web/pull/12
+    ✅ merges when its checks pass
 worker: opened https://github.com/me/worker/pull/8
-web: merges when its checks pass
-worker: left open: main requires no checks, so it is for you to merge
+    left open: main requires no checks, so it is for you to merge
 ```
 
 See [Pull requests](#pull-requests) for which ones stay open.
@@ -937,8 +937,9 @@ A pull request stays open for you, with the reason, when:
   That needs "Allow auto-merge", which the shared [GitHub settings](#github-settings)
   turn on
 - it changes the GitHub settings and its Terraform plan shows changes, failed, could
-  not be read, or has not finished. frip waits up to five minutes for the plans, and
-  prints their addresses. Read the plan, then merge
+  not be read, or has not finished. Such a repository says `waits for its Terraform
+  plan` at first. Once all are open, frip waits up to five minutes for the plans, and
+  prints what became of each, with the plan's address. Read the plan, then merge
 - a check fails, or your rules ask for something else, such as a review. GitHub
   shows that, as frip does not wait for the checks
 

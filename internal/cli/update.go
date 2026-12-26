@@ -208,21 +208,24 @@ func updatePulls(cmd *cobra.Command, opts update.Options, plan update.Plan, ask 
 			}
 		}
 	}
-	var opened []pulls.Pull
+	report := &pullReport{out: out, opts: *opts.Pulls}
 	for _, ip := range ready {
 		pull, err := update.Open(cmd.Context(), opts, ip)
 		msg := "opened " + pull.URL
 		if err != nil {
 			failed = append(failed, ip.Name)
 			msg = "failed: " + err.Error()
-		} else {
-			opened = append(opened, pull)
 		}
 		if _, err := fmt.Fprintf(out, "%s: %s\n", ip.Name, msg); err != nil {
 			return err
 		}
+		if err == nil {
+			if err := report.opened(cmd.Context(), pull); err != nil {
+				return err
+			}
+		}
 	}
-	if err := mergePulls(cmd.Context(), out, *opts.Pulls, opened); err != nil {
+	if err := report.finish(cmd.Context()); err != nil {
 		return err
 	}
 	if len(failed) > 0 {
