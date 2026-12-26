@@ -1,7 +1,8 @@
 // Package ghx asks GitHub about a repository through the user's own gh: only
 // GET requests to fixed paths, never through a shell, always with a timeout
 // and without prompts. It never sees gh's token. Writer is the exception that
-// changes something: a repository's Actions variables and secrets.
+// changes something: a repository's Actions variables and secrets, and pull
+// requests.
 package ghx
 
 import (
@@ -14,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"time"
 )
 
@@ -55,6 +57,7 @@ var (
 	errMissing     = errors.New("gh is not installed")
 	errSignedOut   = errors.New("gh is not signed in: run gh auth login")
 	errUnreachable = errors.New("GitHub cannot be reached")
+	errSlow        = errors.New("GitHub did not answer in time")
 	errUnreadable  = errors.New("gh gave an answer frip cannot read")
 )
 
@@ -63,19 +66,40 @@ const exitSignedOut = 4
 
 var httpStatus = regexp.MustCompile(`\bHTTP (\d{3})\b`)
 
-// get asks for path and calls decode for each page of the answer. args are
-// further options of gh api.
-func (r *Runner) get(ctx context.Context, path string, decode func(*json.Decoder) error, args ...string) error {
+const allowEscapes = "--allow-escape-sequences"
+
+// raw asks for path and returns the answer. options are further options of gh
+// api.
+func (r *Runner) raw(ctx context.Context, path string, options ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.Timeout)
 	defer cancel()
-	args = append(append([]string{"api", "--method", "GET", "--hostname", "github.com"}, args...), path)
+	args := append(append([]string{"api", "--method", "GET", "--hostname", "github.com"}, options...), path)
 	cmd := exec.CommandContext(ctx, r.Bin, args...)
 	// No questions, and no colours in the JSON.
 	cmd.Env = append(os.Environ(), "GH_PROMPT_DISABLED=1", "GH_NO_UPDATE_NOTIFIER=1", "GH_FORCE_TTY=", "CLICOLOR_FORCE=")
 	cmd.WaitDelay = time.Second // a child of gh may keep the output open
 	out, err := cmd.Output()
+	if err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return nil, errSlow
+	}
 	if err != nil {
-		return cause(err)
+		// Newer versions of gh refuse to print colour codes, which a log has,
+		// without this option, and older ones do not know it. frip only reads
+		// the answer, so they do no harm.
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && bytes.Contains(exit.Stderr, []byte(allowEscapes)) && !slices.Contains(args, allowEscapes) {
+			return r.raw(ctx, path, append(options, allowEscapes)...)
+		}
+		return nil, cause(err)
+	}
+	return out, nil
+}
+
+// get is raw, calling decode for each page of a JSON answer.
+func (r *Runner) get(ctx context.Context, path string, decode func(*json.Decoder) error, args ...string) error {
+	out, err := r.raw(ctx, path, args...)
+	if err != nil {
+		return err
 	}
 	dec := json.NewDecoder(bytes.NewReader(out))
 	for page := 0; ; page++ {

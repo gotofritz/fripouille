@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/gotofritz/fripouille/internal/ghx"
 	"github.com/gotofritz/fripouille/internal/gitx"
 	"github.com/gotofritz/fripouille/internal/update"
 )
@@ -56,10 +58,35 @@ type updateDeps struct {
 	terminal  func(in io.Reader, errOut io.Writer) bool
 	getwd     func() (string, error)
 	now       func() time.Time
+	github    func() update.GitHub
+	sleep     func(ctx context.Context, d time.Duration) error
+}
+
+// sleep waits for d, or until ctx is cancelled.
+func sleep(ctx context.Context, d time.Duration) error {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-t.C:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// gitHub is GitHub through the user's gh.
+type gitHub struct {
+	*ghx.Runner
+	*ghx.Writer
+}
+
+func newGitHub() update.GitHub {
+	r := ghx.NewRunner()
+	return gitHub{r, ghx.NewWriter(r)}
 }
 
 func newUpdateCmd(deps updateDeps) *cobra.Command {
-	var here, all, yes bool
+	var here, all, yes, pr bool
 	cmd := &cobra.Command{
 		Use:   "update",
 		Short: "Bring repositories to the latest unit versions, on a new branch",
@@ -67,7 +94,11 @@ func newUpdateCmd(deps updateDeps) *cobra.Command {
 			"into the repository's committed files, and commits the result on a new\n" +
 			"branch frip/update-<date>-<n>. Your checked-out branch, index and files are\n" +
 			"not changed, and nothing is pushed. Inside an instance it updates that one,\n" +
-			"elsewhere every instance under the root.",
+			"elsewhere every instance under the root.\n\n" +
+			"With --pr it starts from each repository's default branch on GitHub instead,\n" +
+			"makes no local branch, and opens a pull request that GitHub merges once its\n" +
+			"required checks pass. One that changes the GitHub settings merges only when\n" +
+			"its Terraform plan shows no changes. It needs gh, signed in.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if here && all {
@@ -95,6 +126,7 @@ func newUpdateCmd(deps updateDeps) *cobra.Command {
 			opts := update.Options{
 				Cwd: cwd, Here: here, All: all, Root: root,
 				Config: su.cfg, Git: gitx.NewRunner(), Store: su.store, Now: deps.now,
+				Pulls: pr, GitHub: deps.github(), Sleep: deps.sleep,
 			}
 			plan, err := update.Make(cmd.Context(), opts)
 			if err != nil {
@@ -107,6 +139,9 @@ func newUpdateCmd(deps updateDeps) *cobra.Command {
 			var ask confirmer
 			if !yes && deps.terminal(cmd.InOrStdin(), cmd.ErrOrStderr()) {
 				ask = deps.confirmer(cmd.InOrStdin(), cmd.ErrOrStderr())
+			}
+			if pr {
+				return updatePulls(cmd, opts, plan, ask, yes)
 			}
 			planOnly := false
 			for _, ip := range plan.Instances {
@@ -143,8 +178,7 @@ func newUpdateCmd(deps updateDeps) *cobra.Command {
 				}
 			}
 			if planOnly {
-				_, err := fmt.Fprintln(cmd.ErrOrStderr(), "plan only, nothing written: run on a terminal to review, or with --yes")
-				return err
+				return sayPlanOnly(cmd)
 			}
 			return nil
 		},
@@ -152,7 +186,89 @@ func newUpdateCmd(deps updateDeps) *cobra.Command {
 	cmd.Flags().BoolVar(&here, "here", false, "update only the instance holding the current folder")
 	cmd.Flags().BoolVar(&all, "all", false, "update every instance under the root")
 	cmd.Flags().BoolVar(&yes, "yes", false, "create the branches without asking")
+	cmd.Flags().BoolVar(&pr, "pr", false, "open a pull request on GitHub for each update, and merge it when its checks pass")
 	return cmd
+}
+
+func sayPlanOnly(cmd *cobra.Command) error {
+	_, err := fmt.Fprintln(cmd.ErrOrStderr(), "plan only, nothing written: run on a terminal to review, or with --yes")
+	return err
+}
+
+// updatePulls shows every plan, asks once (ask is nil without a terminal),
+// then opens the pull requests and lets GitHub merge them.
+func updatePulls(cmd *cobra.Command, opts update.Options, plan update.Plan, ask confirmer, yes bool) error {
+	out := cmd.OutOrStdout()
+	var ready []update.InstancePlan
+	var repos, failed []string
+	for _, ip := range plan.Instances {
+		if err := renderPlan(cmd, opts.Git, ip); err != nil {
+			return err
+		}
+		if ip.Err != nil {
+			failed = append(failed, ip.Name)
+		}
+		if len(ip.Files) > 0 {
+			ready = append(ready, ip)
+			repos = append(repos, ip.Repo)
+		}
+	}
+	if len(ready) > 0 && !yes {
+		if ask == nil {
+			ready = nil
+			if err := sayPlanOnly(cmd); err != nil {
+				return err
+			}
+		} else {
+			ok, err := ask.Confirm(fmt.Sprintf("\nOpen a pull request in %s? They merge by themselves when their checks pass. [y/N] ", strings.Join(repos, ", ")))
+			if err != nil {
+				return err
+			}
+			if !ok {
+				ready = nil
+			}
+		}
+	}
+	var pulls []update.Pull
+	for _, ip := range ready {
+		pull, err := update.Open(cmd.Context(), opts, ip)
+		msg := "opened " + pull.URL
+		if err != nil {
+			failed = append(failed, ip.Name)
+			msg = "failed: " + err.Error()
+		} else {
+			pulls = append(pulls, pull)
+		}
+		if _, err := fmt.Fprintf(out, "%s: %s\n", ip.Name, msg); err != nil {
+			return err
+		}
+	}
+	for _, p := range pulls {
+		if p.Workflow != "" {
+			if _, err := fmt.Fprintln(out, "waiting for the Terraform plans, for up to five minutes"); err != nil {
+				return err
+			}
+			break
+		}
+	}
+	err := update.Merge(cmd.Context(), opts, pulls, func(o update.Outcome) error {
+		msg := "merges when its checks pass"
+		if !o.Merges {
+			msg = "left open: " + o.Reason
+			if o.PlanURL != "" {
+				msg += "\n  plan: " + o.PlanURL
+			}
+		}
+		_, err := fmt.Fprintf(out, "%s: %s\n", o.Pull.Name, msg)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	if len(failed) > 0 {
+		return fmt.Errorf("not updated: %s", strings.Join(failed, ", "))
+	}
+	return nil
 }
 
 func renderScope(w io.Writer, plan update.Plan, root string) error {
@@ -173,7 +289,12 @@ func renderScope(w io.Writer, plan update.Plan, root string) error {
 func renderPlan(cmd *cobra.Command, git *gitx.Runner, ip update.InstancePlan) error {
 	var b strings.Builder
 	b.WriteString("\n")
-	if len(ip.Units) == 0 && len(ip.Files) == 0 {
+	switch {
+	case ip.Err != nil:
+		fmt.Fprintf(&b, "%s: failed: %v\n", ip.Name, ip.Err)
+	case ip.OpenPull != "":
+		fmt.Fprintf(&b, "%s: skipped, its last update is still open: %s\n", ip.Name, ip.OpenPull)
+	case len(ip.Units) == 0 && len(ip.Files) == 0:
 		fmt.Fprintf(&b, "%s: nothing to update\n", ip.Name)
 	}
 	for _, u := range ip.Units {

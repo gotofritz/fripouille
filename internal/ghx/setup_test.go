@@ -13,10 +13,10 @@ import (
 )
 
 func TestRunner_Repository(t *testing.T) {
-	r := fake(t, `{"private":false,"description":null,"homepage":"https://x.org","topics":["a"],"is_template":true,`+
+	r := fake(t, `{"full_name":"me/new-name","private":false,"description":null,"homepage":"https://x.org","topics":["a"],"is_template":true,`+
 		`"has_issues":true,"has_projects":false,"has_wiki":true,"has_discussions":false,"default_branch":"main","permissions":{"admin":true}}`)
 	got, err := r.Repository(context.Background(), "me/api")
-	want := ghx.Repository{Public: true, Admin: true, Homepage: "https://x.org", Topics: []string{"a"}, IsTemplate: true, HasIssues: true, HasWiki: true, DefaultBranch: "main"}
+	want := ghx.Repository{FullName: "me/new-name", Public: true, Admin: true, Homepage: "https://x.org", Topics: []string{"a"}, IsTemplate: true, HasIssues: true, HasWiki: true, DefaultBranch: "main"}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("Repository() = %+v, %v; want %+v", got, err, want)
 	}

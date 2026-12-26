@@ -8,7 +8,9 @@ import (
 
 // Repository is what GitHub says about a repository's settings.
 type Repository struct {
-	Public bool
+	// FullName is "owner/name" as it is now: an older name still finds it.
+	FullName string
+	Public   bool
 	// Admin is whether the user can change them.
 	Admin                                           bool
 	Description, Homepage                           string
@@ -21,6 +23,7 @@ type Repository struct {
 // Repository reads the settings of repo ("owner/name").
 func (r *Runner) Repository(ctx context.Context, repo string) (Repository, error) {
 	var got struct {
+		FullName       string   `json:"full_name"`
 		Private        bool     `json:"private"`
 		Description    string   `json:"description"`
 		Homepage       string   `json:"homepage"`
@@ -39,7 +42,7 @@ func (r *Runner) Repository(ctx context.Context, repo string) (Repository, error
 		return Repository{}, err
 	}
 	return Repository{
-		Public: !got.Private, Admin: got.Permissions.Admin,
+		FullName: got.FullName, Public: !got.Private, Admin: got.Permissions.Admin,
 		Description: got.Description, Homepage: got.Homepage, Topics: got.Topics, IsTemplate: got.IsTemplate,
 		HasIssues: got.HasIssues, HasProjects: got.HasProjects, HasWiki: got.HasWiki, HasDiscussions: got.HasDiscussions,
 		DefaultBranch: got.DefaultBranch,

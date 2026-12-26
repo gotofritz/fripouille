@@ -202,7 +202,12 @@ func GitHubRepo(url string) string {
 // Committed returns path's content at HEAD (slash-separated, relative to
 // dir), whatever the working copy holds.
 func (r *Runner) Committed(ctx context.Context, dir, path string) ([]byte, error) {
-	out, err := r.Run(ctx, dir, "show", "HEAD:"+path)
+	return r.FileAt(ctx, dir, "HEAD", path)
+}
+
+// FileAt is Committed at the commit rev.
+func (r *Runner) FileAt(ctx context.Context, dir, rev, path string) ([]byte, error) {
+	out, err := r.Run(ctx, dir, "show", rev+":"+path)
 	if err != nil {
 		return nil, err
 	}
@@ -230,7 +235,12 @@ func (r *Runner) Head(ctx context.Context, dir string) (string, error) {
 // CommittedFiles lists the files under dir's folder prefix at HEAD
 // (slash-separated, relative to dir), sorted.
 func (r *Runner) CommittedFiles(ctx context.Context, dir, prefix string) ([]string, error) {
-	out, err := r.Run(ctx, dir, "ls-tree", "-r", "-z", "--name-only", "HEAD", "--", prefix)
+	return r.FilesAt(ctx, dir, "HEAD", prefix)
+}
+
+// FilesAt is CommittedFiles at the commit rev.
+func (r *Runner) FilesAt(ctx context.Context, dir, rev, prefix string) ([]string, error) {
+	out, err := r.Run(ctx, dir, "ls-tree", "-r", "-z", "--name-only", rev, "--", prefix)
 	if err != nil {
 		return nil, err
 	}

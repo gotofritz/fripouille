@@ -33,8 +33,8 @@ internal/cli/       cobra root and commands; thin: parse input, call, render
 internal/config/    locate, load and validate fripouille.yml
 internal/ignore/    gitignore-style pattern matcher
 internal/discover/  find project roots under a root
-internal/gitx/      git runner (read-only: no shell, timeouts, fsmonitor and pager off) and a write-limited writer
-internal/ghx/       gh runner: read-only questions to GitHub (no shell, timeouts, no prompts) and a writer for variables and secrets
+internal/gitx/      git runner (read-only: no shell, timeouts, fsmonitor and pager off) and a write-limited writer, which also fetches a branch and pushes a new one
+internal/ghx/       gh runner: read-only questions to GitHub (no shell, timeouts, no prompts) and a writer for variables, secrets and pull requests
 internal/hcp/       the few HCP Terraform API requests frip setup github needs; never state
 internal/stack/     components and their languages, tools, function, from a path list
 internal/instance/  read and create a repository's own .fripouille.yml
@@ -47,7 +47,7 @@ internal/fingerprint/ content hash with line endings normalised
 internal/status/    orchestration: scan + strand + fingerprint + git dates + ghx -> status report
 internal/adopt/     orchestration: scan + strand + store -> a new unit version
 internal/setup/     orchestration: scan + store + strand + gitx writer, and for github ghx + hcp -> a strand a repository lacks
-internal/update/    orchestration: store + strand + gitx writer -> merged units on a new branch
+internal/update/    orchestration: store + strand + gitx writer -> merged units on a new branch; with --pr and ghx, on GitHub in a pull request
 ```
 
 `scan`, `status`, `adopt`, `setup`, `update` and `store` sit above the leaf packages
@@ -92,9 +92,11 @@ so running it again finishes the rest. One function, `strand.Missing`, says whic
 units are missing, for `status` and `setup`. Starters (`strand.Makefile`,
 `strand.SettingsFiles`) are pure functions of plain data.
 
-Only `status` and `setup github` use the network, through `ghx` and `hcp`; every
-other command stays offline. Only `setup github` changes anything there, through
-`ghx.Writer` (set a variable, set a secret) and `hcp`. No token is printed, written
+Only `status`, `setup github` and `update --pr` use the network, through `ghx`,
+`hcp` and git's `origin`; every other command stays offline. `setup github` changes
+things there through `ghx.Writer` (set a variable, set a secret) and `hcp`.
+`update --pr` pushes a new branch, opens a pull request and sets it to merge
+(`ghx.Writer`), after one question. No token is printed, written
 to a file, or put in an argument or an error: the HCP Terraform one goes to `gh` on
 standard input, and `gh` itself asks for the GitHub one.
 
@@ -104,13 +106,20 @@ checking it is clean, with hooks off and a fixed `frip` author. In users'
 repositories, only `setup` and `update` write, and only through `gitx.Writer`, whose
 fixed methods make objects, a commit built in a temporary index, a new
 branch (refusing an existing one) and a new worktree: never a checkout, an
-index change, a working-file change or a push, with hooks off and a fixed
-`frip` author. The read-only `Runner` has no write method. Every command except `init`, `doctor`, `version` and
+index change or a working-file change, with hooks off and a fixed `frip`
+author. Its only push makes a new branch on `origin` (refusing an existing one),
+and only `update --pr` uses it. The read-only `Runner` has no write method. Every command except `init`, `doctor`, `version` and
 `help` stops until the store exists. A unit is a shared include
 with its helper files (`make/go`) or the repository's settings
 (`github/settings`), and a version is a folder holding its files
 (`units/make/go/<N>/`); `adopt` writes a version to the store first, then
 the instance's `synced` entry, which it never commits.
+
+`update --pr` plans from the default branch on GitHub (`update.Options.Pulls`), so
+the local copy's state does not matter and does not change. It never gets around a
+repository's rules: a pull request is set to merge only when the default branch
+requires checks, and one that changes a unit with a workflow (`strand.Needs`) only
+when the Terraform plan is empty. In doubt it stays open, with the reason.
 
 Deterministic commands come first. Do not add a model call, an agent or a
 daemon outside an accepted OpenSpec change that is about adding one.

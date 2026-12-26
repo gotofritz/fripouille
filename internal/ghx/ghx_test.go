@@ -2,11 +2,13 @@ package ghx_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -71,6 +73,26 @@ func fakeGH(mode string) int {
 	case "broken":
 		fmt.Fprintln(os.Stderr, "gh: Bad Gateway (HTTP 502)")
 		return 1
+	case "no-auto-merge":
+		fmt.Fprintln(os.Stderr, "GraphQL: Auto merge is not allowed for this repository (enablePullRequestAutoMerge)")
+		return 1
+	case "answers": // by the end of the path
+		var answers map[string]string
+		if json.Unmarshal([]byte(os.Getenv("FAKE_GH_ANSWERS")), &answers) != nil {
+			return 9
+		}
+		for end, answer := range answers {
+			if strings.HasSuffix(os.Args[len(os.Args)-1], end) {
+				// As newer versions of gh do.
+				if strings.Contains(answer, "\x1b") && !slices.Contains(os.Args, "--allow-escape-sequences") {
+					fmt.Fprintln(os.Stderr, "the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway")
+					return 1
+				}
+				fmt.Print(answer)
+				return 0
+			}
+		}
+		return 9
 	case "slow":
 		time.Sleep(20 * time.Second)
 		return 0
@@ -161,7 +183,7 @@ func TestRunner_errors(t *testing.T) {
 		{"signed-out", "gh is not signed in: run gh auth login"},
 		{"bad-token", "gh is not signed in: run gh auth login"},
 		{"offline", "GitHub cannot be reached"},
-		{"slow", "GitHub cannot be reached"},
+		{"slow", "GitHub did not answer in time"},
 		{"refused", "GitHub refused (HTTP 403)"},
 		{"not-found", "GitHub refused (HTTP 404)"},
 		{"broken", "GitHub answered with HTTP 502"},

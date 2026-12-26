@@ -1,0 +1,111 @@
+package gitx_test
+
+import (
+	"context"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/gotofritz/fripouille/internal/gitx"
+)
+
+func gitDo(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	full := append([]string{"-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "init.defaultBranch=main", "-C", dir}, args...)
+	out, err := exec.Command("git", full...).CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// behindClone is a clone whose origin has one commit more.
+func behindClone(t *testing.T) (origin, clone, newest string) {
+	t.Helper()
+	root := t.TempDir()
+	origin, clone = filepath.Join(root, "origin.git"), filepath.Join(root, "clone")
+	other := filepath.Join(root, "other")
+	gitDo(t, root, "init", "-q", "--bare", origin)
+	gitDo(t, root, "clone", "-q", origin, other)
+	gitDo(t, other, "commit", "-q", "--allow-empty", "-m", "one")
+	gitDo(t, other, "push", "-q", "origin", "HEAD:main")
+	gitDo(t, root, "clone", "-q", origin, clone)
+	gitDo(t, other, "commit", "-q", "--allow-empty", "-m", "two")
+	gitDo(t, other, "push", "-q", "origin", "HEAD:main")
+	return origin, clone, gitDo(t, other, "rev-parse", "HEAD")
+}
+
+func TestWriter_Fetch(t *testing.T) {
+	_, clone, newest := behindClone(t)
+	before, branches := snapshot(t, clone), gitDo(t, clone, "branch", "-v")
+	got, err := gitx.NewWriter(gitx.NewRunner()).Fetch(context.Background(), clone, "main")
+	if err != nil || got != newest {
+		t.Errorf("Fetch() = %q, %v, want %s", got, err, newest)
+	}
+	if after := snapshot(t, clone); after != before {
+		t.Errorf("the checkout changed:\n%s\nwas\n%s", after, before)
+	}
+	if after := gitDo(t, clone, "branch"); after != "* main" || !strings.Contains(branches, "one") || !strings.Contains(gitDo(t, clone, "log", "-1", "--format=%s", "main"), "one") {
+		t.Errorf("the local branches changed: %q", after)
+	}
+	if _, err := gitx.NewWriter(gitx.NewRunner()).Fetch(context.Background(), clone, "gone"); err == nil {
+		t.Error("Fetch() of a missing branch gave no error")
+	}
+}
+
+func TestWriter_PushNew(t *testing.T) {
+	ctx := context.Background()
+	origin, clone, _ := behindClone(t)
+	w := gitx.NewWriter(gitx.NewRunner())
+	base := gitDo(t, clone, "rev-parse", "HEAD")
+	first, err := w.CommitFiles(ctx, clone, base, map[string][]byte{"a": []byte("1")}, "first")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := w.CommitFiles(ctx, clone, first, map[string][]byte{"a": []byte("2")}, "second")
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := snapshot(t, clone) + gitDo(t, clone, "branch")
+	if err := w.PushNew(ctx, clone, first, "frip/update-x-1"); err != nil {
+		t.Fatal(err)
+	}
+	if got := gitDo(t, origin, "rev-parse", "frip/update-x-1"); got != first {
+		t.Errorf("pushed %s, want %s", got, first)
+	}
+	// second would be a fast-forward: it is refused because the branch is there.
+	if err := w.PushNew(ctx, clone, second, "frip/update-x-1"); err == nil {
+		t.Error("a second push to the same branch gave no error")
+	}
+	if got := gitDo(t, origin, "rev-parse", "frip/update-x-1"); got != first {
+		t.Errorf("the branch moved to %s", got)
+	}
+	if after := snapshot(t, clone) + gitDo(t, clone, "branch"); after != before {
+		t.Errorf("the checkout changed:\n%s\nwas\n%s", after, before)
+	}
+	got, err := w.RemoteBranches(ctx, clone, "frip/update-")
+	if err != nil || !reflect.DeepEqual(got, []string{"frip/update-x-1"}) {
+		t.Errorf("RemoteBranches() = %v, %v", got, err)
+	}
+}
+
+func TestRunner_atRevision(t *testing.T) {
+	ctx := context.Background()
+	_, clone, _ := behindClone(t)
+	r := gitx.NewRunner()
+	rev, err := gitx.NewWriter(r).CommitFiles(ctx, clone, "HEAD", map[string][]byte{"d/a": []byte("1")}, "new")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := r.FileAt(ctx, clone, rev, "d/a"); err != nil || string(got) != "1" {
+		t.Errorf("FileAt() = %q, %v", got, err)
+	}
+	if got, err := r.FilesAt(ctx, clone, rev, "."); err != nil || !reflect.DeepEqual(got, []string{"d/a"}) {
+		t.Errorf("FilesAt() = %v, %v", got, err)
+	}
+	if _, err := r.Committed(ctx, clone, "d/a"); err == nil {
+		t.Error("Committed() found a file that HEAD does not have")
+	}
+}
