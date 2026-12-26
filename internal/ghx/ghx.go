@@ -1,7 +1,8 @@
 // Package ghx asks GitHub about a repository through the user's own gh: only
 // GET requests to fixed paths, never through a shell, always with a timeout
 // and without prompts. It never sees gh's token. Writer is the exception that
-// changes something: a repository's Actions variables and secrets.
+// changes something: a repository's Actions variables and secrets, and pull
+// requests.
 package ghx
 
 import (
@@ -63,9 +64,9 @@ const exitSignedOut = 4
 
 var httpStatus = regexp.MustCompile(`\bHTTP (\d{3})\b`)
 
-// get asks for path and calls decode for each page of the answer. args are
-// further options of gh api.
-func (r *Runner) get(ctx context.Context, path string, decode func(*json.Decoder) error, args ...string) error {
+// raw asks for path and returns the answer. args are further options of gh
+// api.
+func (r *Runner) raw(ctx context.Context, path string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.Timeout)
 	defer cancel()
 	args = append(append([]string{"api", "--method", "GET", "--hostname", "github.com"}, args...), path)
@@ -75,7 +76,16 @@ func (r *Runner) get(ctx context.Context, path string, decode func(*json.Decoder
 	cmd.WaitDelay = time.Second // a child of gh may keep the output open
 	out, err := cmd.Output()
 	if err != nil {
-		return cause(err)
+		return nil, cause(err)
+	}
+	return out, nil
+}
+
+// get is raw, calling decode for each page of a JSON answer.
+func (r *Runner) get(ctx context.Context, path string, decode func(*json.Decoder) error, args ...string) error {
+	out, err := r.raw(ctx, path, args...)
+	if err != nil {
+		return err
 	}
 	dec := json.NewDecoder(bytes.NewReader(out))
 	for page := 0; ; page++ {

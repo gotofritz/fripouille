@@ -11,8 +11,8 @@ import (
 	"time"
 )
 
-// Writer sets a repository's Actions variables and secrets, and can do
-// nothing else.
+// Writer sets a repository's Actions variables and secrets, opens pull
+// requests and lets them merge, and can do nothing else.
 type Writer struct {
 	r *Runner
 }
@@ -35,16 +35,20 @@ func (w *Writer) SetSecret(ctx context.Context, repo, name, value string) error 
 }
 
 func (w *Writer) set(ctx context.Context, stdin string, args ...string) error {
-	ctx, cancel := context.WithTimeout(ctx, w.r.Timeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, w.r.Bin, args...)
-	cmd.Env = append(os.Environ(), "GH_PROMPT_DISABLED=1", "GH_NO_UPDATE_NOTIFIER=1", "GH_FORCE_TTY=")
-	cmd.Stdin = strings.NewReader(stdin)
-	cmd.WaitDelay = time.Second
-	if _, err := cmd.Output(); err != nil {
+	if _, err := w.call(ctx, stdin, args...); err != nil {
 		return cause(err)
 	}
 	return nil
+}
+
+func (w *Writer) call(ctx context.Context, stdin string, args ...string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, w.r.Timeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, w.r.Bin, args...)
+	cmd.Env = append(os.Environ(), "GH_PROMPT_DISABLED=1", "GH_NO_UPDATE_NOTIFIER=1", "GH_FORCE_TTY=", "CLICOLOR_FORCE=")
+	cmd.Stdin = strings.NewReader(stdin)
+	cmd.WaitDelay = time.Second
+	return cmd.Output()
 }
 
 // AskSecret lets gh itself ask the user for a secret on the terminal, so

@@ -10,11 +10,12 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 )
 
 // Writer makes the few git writes frip does in a user's repository: new
-// objects, a commit built without touching the checkout, a new branch and
-// a new worktree. It has no way to run any other git command, and it never
+// objects, a commit built without touching the checkout, a new branch here
+// or on origin, a new worktree, and a fetch of one branch. It has no way to run any other git command, and it never
 // changes HEAD, the index or the working files of an existing checkout.
 // Hooks are off and commits are made by a fixed frip identity.
 type Writer struct {
@@ -30,7 +31,11 @@ type LineRange struct {
 }
 
 func (w *Writer) run(ctx context.Context, dir string, env []string, stdin []byte, args ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, w.r.Timeout)
+	return w.runFor(ctx, w.r.Timeout, dir, env, stdin, args...)
+}
+
+func (w *Writer) runFor(ctx context.Context, timeout time.Duration, dir string, env []string, stdin []byte, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	full := append([]string{
 		"-c", "core.hooksPath=" + os.DevNull,
