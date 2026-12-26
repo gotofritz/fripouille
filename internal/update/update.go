@@ -1,7 +1,7 @@
 // Package update brings repositories to the store's latest unit versions:
 // it merges each behind, managed unit into the repository's committed
 // files and commits the result on a new branch, leaving the checkout as
-// it is.
+// it is. The branch is a local one, or one on GitHub with a pull request.
 package update
 
 import (
@@ -39,6 +39,12 @@ type Options struct {
 	Store  *store.Store
 	// Now dates the branch names.
 	Now func() time.Time
+	// Pulls plans from each repository's default branch on GitHub, for Open
+	// and Merge, instead of from its head commit, for Apply.
+	Pulls  bool
+	GitHub GitHub
+	// Sleep waits between two looks at the Terraform plans.
+	Sleep func(context.Context, time.Duration) error
 }
 
 // Plan is what update would do, per instance in scope.
@@ -64,6 +70,18 @@ type InstancePlan struct {
 	// Head: those edits are not in the plan.
 	Uncommitted []string
 	Warnings    []string
+
+	// The rest is only set with Options.Pulls. Repo is the repository on
+	// GitHub ("owner/name") and Base its default branch.
+	Repo, Base string
+	// OpenPull is the address of an update that is open already, in which
+	// case nothing is planned.
+	OpenPull string
+	// Workflow is the workflow that plans the settings this update changes;
+	// empty when it changes none.
+	Workflow string
+	// Err is why there is no plan.
+	Err error
 }
 
 // UnitPlan is one unit of one component.
@@ -111,10 +129,18 @@ func Make(ctx context.Context, opts Options) (Plan, error) {
 		}
 		sort.Slice(targets, func(i, j int) bool { return targets[i].name < targets[j].name })
 	}
+	if opts.Pulls {
+		if err := opts.GitHub.SignedIn(ctx); err != nil {
+			return Plan{}, err
+		}
+	}
 	w := gitx.NewWriter(opts.Git)
 	for _, t := range targets {
 		ip, err := planInstance(ctx, opts, w, h, t.name, t.dir)
-		if err != nil {
+		switch {
+		case err != nil && opts.Pulls:
+			ip = InstancePlan{Name: t.name, Dir: t.dir, Err: err}
+		case err != nil:
 			ip = InstancePlan{Name: t.name, Dir: t.dir, Warnings: []string{err.Error()}}
 		}
 		p.Instances = append(p.Instances, ip)
@@ -138,12 +164,18 @@ func under(root, p string) bool {
 
 func planInstance(ctx context.Context, opts Options, w *gitx.Writer, h hub.Hub, name, dir string) (InstancePlan, error) {
 	ip := InstancePlan{Name: name, Dir: dir, Files: map[string][]byte{}, Old: map[string][]byte{}}
-	head, err := opts.Git.Run(ctx, dir, "rev-parse", "--verify", "HEAD")
-	if err != nil {
-		return ip, fmt.Errorf("%s has no commit to update from: %w", name, err)
+	if opts.Pulls {
+		if err := startOnGitHub(ctx, opts, w, &ip); err != nil || ip.Head == "" {
+			return ip, err
+		}
+	} else {
+		head, err := opts.Git.Run(ctx, dir, "rev-parse", "--verify", "HEAD")
+		if err != nil {
+			return ip, fmt.Errorf("%s has no commit to update from: %w", name, err)
+		}
+		ip.Head = strings.TrimSpace(head)
 	}
-	ip.Head = strings.TrimSpace(head)
-	yml, err := opts.Git.Committed(ctx, dir, instance.FileName)
+	yml, err := opts.Git.FileAt(ctx, dir, ip.Head, instance.FileName)
 	if err != nil {
 		return ip, nil //nolint:nilerr // no committed instance file: nothing synced, nothing to do
 	}
@@ -157,7 +189,7 @@ func planInstance(ctx context.Context, opts Options, w *gitx.Writer, h hub.Hub, 
 				continue
 			}
 			up := UnitPlan{Component: comp, Key: key, From: s.Version, To: latest}
-			writes, conflicts, warning := planUnit(ctx, opts, w, h, dir, comp, key, s)
+			writes, conflicts, warning := planUnit(ctx, opts, w, h, dir, ip.Head, comp, key, s)
 			if warning != "" {
 				ip.Warnings = append(ip.Warnings, fmt.Sprintf("skipping %s for %s/%s: %s", key, name, comp, warning))
 				continue
@@ -170,6 +202,9 @@ func planInstance(ctx context.Context, opts Options, w *gitx.Writer, h hub.Hub, 
 			for p, c := range writes {
 				ip.Files[p] = c
 			}
+			if opts.Pulls && len(writes) > 0 && ip.Workflow == "" {
+				ip.Workflow = settingsWorkflow(key)
+			}
 			newYML, err = instance.WithSynced(newYML, comp, key, instance.Synced{Version: latest, Path: s.Path, Mode: s.Mode})
 			if err != nil {
 				return ip, err
@@ -180,8 +215,11 @@ func planInstance(ctx context.Context, opts Options, w *gitx.Writer, h hub.Hub, 
 		ip.Files[instance.FileName] = newYML
 	}
 	for _, p := range sortedKeys(ip.Files) {
-		if old, err := opts.Git.Committed(ctx, dir, p); err == nil {
+		if old, err := opts.Git.FileAt(ctx, dir, ip.Head, p); err == nil {
 			ip.Old[p] = old
+		}
+		if opts.Pulls {
+			continue
 		}
 		if clean, err := opts.Git.PathClean(ctx, dir, p); err == nil && !clean {
 			ip.Uncommitted = append(ip.Uncommitted, p)
@@ -190,9 +228,9 @@ func planInstance(ctx context.Context, opts Options, w *gitx.Writer, h hub.Hub, 
 	return ip, nil
 }
 
-// planUnit merges one unit. It returns the writes by repository path, or
+// planUnit merges one unit into the files at rev. It returns the writes by repository path, or
 // the conflicts, or a reason to skip the unit.
-func planUnit(ctx context.Context, opts Options, w *gitx.Writer, h hub.Hub, dir, comp, key string, s instance.Synced) (map[string][]byte, []Conflict, string) {
+func planUnit(ctx context.Context, opts Options, w *gitx.Writer, h hub.Hub, dir, rev, comp, key string, s instance.Synced) (map[string][]byte, []Conflict, string) {
 	strandName, unitName, _ := strings.Cut(key, "/")
 	uz := unitizer(strandName)
 	if uz == nil {
@@ -207,7 +245,7 @@ func planUnit(ctx context.Context, opts Options, w *gitx.Writer, h hub.Hub, dir,
 	if err != nil {
 		return nil, nil, err.Error()
 	}
-	files, err := opts.Git.CommittedFiles(ctx, dir, comp)
+	files, err := opts.Git.FilesAt(ctx, dir, rev, comp)
 	if err != nil {
 		return nil, nil, err.Error()
 	}
@@ -226,7 +264,7 @@ func planUnit(ctx context.Context, opts Options, w *gitx.Writer, h hub.Hub, dir,
 	}
 	ours := map[string][]byte{}
 	for _, f := range unit.Files {
-		content, err := opts.Git.Committed(ctx, dir, path.Join(comp, f))
+		content, err := opts.Git.FileAt(ctx, dir, rev, path.Join(comp, f))
 		if err != nil {
 			return nil, nil, err.Error()
 		}
@@ -325,16 +363,16 @@ func Apply(ctx context.Context, opts Options, ip InstancePlan) (Result, error) {
 	if len(ip.Files) == 0 {
 		return Result{}, nil
 	}
-	date := opts.Now().Format("2006-01-02")
+	now := opts.Now()
 	worktrees := opts.Config.RootSubpath != "" && filepath.Base(ip.Dir) == opts.Config.RootSubpath
 	var res Result
 	for n := 1; ; n++ {
 		if n > 1000 {
 			return Result{}, errors.New("no free frip/update branch name")
 		}
-		res.Branch = fmt.Sprintf("frip/update-%s-%d", date, n)
+		res.Branch = branchName(now, n)
 		if worktrees {
-			res.Worktree = filepath.Join(filepath.Dir(ip.Dir), fmt.Sprintf("frip-update-%s-%d", date, n))
+			res.Worktree = filepath.Join(filepath.Dir(ip.Dir), strings.ReplaceAll(res.Branch, "/", "-"))
 			if _, err := os.Stat(res.Worktree); err == nil {
 				continue
 			}

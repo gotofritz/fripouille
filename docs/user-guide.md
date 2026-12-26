@@ -64,9 +64,11 @@ Three things to know before you start:
 - **frip does not touch your work in progress.** What it adds or updates goes to
   a new branch for you to review. Your checked-out branch, index and files stay as
   they are.
-- **frip never pushes.** You push and open the pull requests. The network is used
-  for the [GitHub settings](#github-settings) only: `frip status` reads whether
-  they work, and `frip setup github` sets up what they need, once you agree.
+- **frip changes nothing on GitHub unless you ask.** Only two commands do, and both
+  ask first: [`frip update --pr`](#pull-requests) pushes a new branch and opens a pull
+  request in each repository, and `frip setup github` sets up what the
+  [GitHub settings](#github-settings) need. `frip status` only reads whether those
+  work.
 - **frip never runs anything from your repositories.** It reads files and calls
   `git`, and [`gh`](https://cli.github.com) for the GitHub settings.
 
@@ -94,9 +96,9 @@ frip makes a few assumptions about how you work:
 - **What is shared lives in `mk/`**, and what is the repository's own stays in
   its `Makefile`. See [Shared includes](#shared-includes).
 - **GitHub settings are Terraform in `infra/`**, if you want them in sync, and
-  the repository is public. See [GitHub settings](#github-settings). To have
-  `frip status` check them on GitHub, install `gh` and sign in with
-  `gh auth login`.
+  the repository is public. See [GitHub settings](#github-settings).
+- **You have `gh`**, signed in with `gh auth login`, if you want `frip status` to
+  check those settings on GitHub, or `frip update --pr` to open pull requests.
 
 Your repositories do not have to look like this on the first day. A repository
 without a Makefile can still be registered, and
@@ -383,15 +385,24 @@ Say you improve the `lint` target in `api`, and want it in every Go repository.
    worker: created branch frip/update-2026-12-25-1
    ```
 
-5. **Push each branch and open a pull request.** frip does not push:
+   Then push each branch and open a pull request yourself.
 
-   ```bash
-   cd ~/work/worker
-   git push -u origin frip/update-2026-12-25-1
-   ```
+If the repositories are on GitHub, run `frip update --pr` in step 4 instead, and there
+is nothing to push. It asks once, opens all the pull requests, and lets GitHub merge
+those whose checks pass:
 
-   [TBD] frip will be able to open the pull requests
-   ([#15](https://github.com/gotofritz/fripouille/issues/15)).
+```text
+$ frip update --pr
+scope: every instance under ~/work: api, docs, web, worker
+...
+Open a pull request in me/web, me/worker? They merge by themselves when their checks pass. [y/N] y
+web: opened https://github.com/me/web/pull/12
+worker: opened https://github.com/me/worker/pull/8
+web: merges when its checks pass
+worker: left open: main requires no checks, so it is for you to merge
+```
+
+See [Pull requests](#pull-requests) for which ones stay open.
 
 A repository's own edits to the include are kept: frip merges the new version
 into them.
@@ -582,7 +593,7 @@ until the store exists, and tell you to run `frip init`.
 | [`frip status`](#frip-status) | show how the repositories compare | nothing |
 | [`frip setup`](#frip-setup) | give a repository the units it is missing | a new branch in the repository; for GitHub settings, also a workspace in HCP Terraform, and Actions variables and secrets |
 | [`frip adopt`](#frip-adopt) | make a repository's unit the next version | the store, the repository's `.fripouille.yml` |
-| [`frip update`](#frip-update) | bring repositories to the latest versions | a new branch in each repository |
+| [`frip update`](#frip-update) | bring repositories to the latest versions | a new branch in each repository; with `--pr`, a branch and a pull request on GitHub instead |
 | [`frip doctor`](#frip-doctor) | show where frip's files are | nothing |
 | [`frip version`](#frip-version) | print the version | nothing |
 
@@ -814,6 +825,7 @@ no `--component`.
 cd ~/work/api && frip update     # this instance only (or --here)
 cd ~/work && frip update         # every instance under the root (or --all)
 frip update --yes                # create the branches without asking
+frip update --pr                 # open pull requests on GitHub instead
 ```
 
 For each component's `managed` unit that is behind, frip merges every file
@@ -838,6 +850,37 @@ redirected), it prints the plan only, unless you pass `--yes`.
 
 See [Resolve an update conflict](#resolve-an-update-conflict) for what to do
 about a conflict.
+
+#### Pull requests
+
+`frip update --pr` opens a pull request for each repository that is behind, and
+GitHub merges it once its checks pass. It needs [`gh`](https://cli.github.com),
+signed in with `gh auth login`.
+
+- **It starts from GitHub, not from your copy.** frip fetches the default branch and
+  updates that, so it does not matter which branch you are on or how old your `main`
+  is. Your branches and files stay as they are, and there is no local branch to
+  clean up.
+- **It asks once**, after showing every diff. `--yes` skips the question.
+- **One update at a time.** A repository whose last `frip/update-...` pull request is
+  still open is skipped, and frip prints its address.
+
+A pull request stays open for you, with the reason, when:
+
+- the default branch requires no checks, or GitHub refuses to merge it by itself.
+  That needs "Allow auto-merge", which the shared [GitHub settings](#github-settings)
+  turn on
+- it changes the GitHub settings and its Terraform plan shows changes, failed, could
+  not be read, or has not finished. frip waits up to five minutes for the plans, and
+  prints their addresses. Read the plan, then merge
+- a check fails, or your rules ask for something else, such as a review. GitHub
+  shows that, as frip does not wait for the checks
+
+A repository without a GitHub `origin` is skipped with a warning. If one fails, the
+others carry on, and the exit status is not zero.
+
+`frip status` reads the files on your machine, so it still says `behind` until you
+pull the merged changes.
 
 ### `frip doctor`
 
@@ -1002,7 +1045,7 @@ Actions permissions. Any other `.tf` file is the repository's own too.
   `not_needed` there.
 - **Visibility and GitHub Pages never change from here.** Set them on GitHub.
 - **Merging an update changes live settings.** Read the plan on the pull request
-  first.
+  first. `frip update --pr` merges only when the plan shows no changes.
 - When you edit the shared files, name no repository in them. After moving to a
   newer provider, run
   `terraform providers lock -platform=darwin_arm64 -platform=linux_amd64`.

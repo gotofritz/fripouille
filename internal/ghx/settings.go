@@ -10,7 +10,7 @@ import (
 type Repository struct {
 	// FullName is "owner/name" as it is now: an older name still finds it.
 	FullName string
-	Public bool
+	Public   bool
 	// Admin is whether the user can change them.
 	Admin                                           bool
 	Description, Homepage                           string
