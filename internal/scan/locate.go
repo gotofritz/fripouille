@@ -2,9 +2,11 @@ package scan
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/gotofritz/fripouille/internal/config"
@@ -12,6 +14,7 @@ import (
 	"github.com/gotofritz/fripouille/internal/hub"
 	"github.com/gotofritz/fripouille/internal/instance"
 	"github.com/gotofritz/fripouille/internal/report"
+	"github.com/gotofritz/fripouille/internal/stack"
 )
 
 // Located is the instance a command runs in.
@@ -42,6 +45,33 @@ func Locate(ctx context.Context, cwd string, cfg config.Config, git *gitx.Runner
 	for name, p := range res.Report.ByProject {
 		out = Located{Dir: dir, Name: h.NameOf(dir), GitHub: p.GitHub, Components: p.Components, Files: res.Files[name]}
 	}
+	return out, nil
+}
+
+// ErrNoInstance is LocateAt's error for a commit without an instance file.
+var ErrNoInstance = errors.New("it has no " + instance.FileName)
+
+// LocateAt is Locate for the instance at dir as it is in the commit rev,
+// whatever its folder holds.
+func LocateAt(ctx context.Context, dir, rev string, cfg config.Config, git *gitx.Runner, h hub.Hub) (Located, error) {
+	ignored, err := ignoredMatcher(h.Ignored)
+	if err != nil {
+		return Located{}, err
+	}
+	all, err := git.FilesAt(ctx, dir, rev, ".")
+	if err != nil {
+		return Located{}, err
+	}
+	if !slices.Contains(all, instance.FileName) {
+		return Located{}, ErrNoInstance
+	}
+	yml, err := git.FileAt(ctx, dir, rev, instance.FileName)
+	if err != nil {
+		return Located{}, err
+	}
+	inst, _ := instance.Parse(yml)
+	out := Located{Dir: dir, Name: h.NameOf(dir), GitHub: git.Facts(ctx, dir).GitHub, Files: keep(all, dir, ignored)}
+	out.Components, _ = components(stack.Find(outsideGithub(out.Files), stack.Options{MaxDepth: cfg.MaxDepth}), inst, out.Name)
 	return out, nil
 }
 
