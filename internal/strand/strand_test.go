@@ -335,3 +335,29 @@ func TestMake_targetsNamedLikeDirectives(t *testing.T) {
 		t.Errorf("targets = %v, want %v", order, want)
 	}
 }
+
+// make allows a target in many rules as long as one has the recipe.
+func TestMake_targetInSeveralRules(t *testing.T) {
+	tests := []struct {
+		name, content string
+		want          []strand.Item
+	}{
+		{"help comments above a shared recipe", "post: ## New post\ntil: ## New TIL\npost til:\n\techo $@\n", []strand.Item{
+			{Name: "post", Text: []byte("post: ## New post\npost til:\n\techo $@\n")},
+			{Name: "til", Text: []byte("til: ## New TIL\npost til:\n\techo $@\n")},
+		}},
+		{"prerequisites after the recipe", "qa:\n\techo\n\nqa: specs\n", []strand.Item{{Name: "qa", Text: []byte("qa:\n\techo\nqa: specs\n")}}},
+		{"prerequisites twice", "qa: lint\nqa: specs\n", []strand.Item{{Name: "qa", Text: []byte("qa: lint\nqa: specs\n"), Addition: true}}},
+		{"recipe after a blank line", "qa: ## All\nqa: lint\n\n\techo\n", []strand.Item{{Name: "qa", Text: []byte("qa: ## All\nqa: lint\n")}}},
+		{"two recipes", "qa:\n\techo 1\nqa: ; echo 2\n", []strand.Item{
+			{Name: "qa", Text: []byte("qa:\n\techo 1\n")}, {Name: "qa", Text: []byte("qa: ; echo 2\n")},
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := makeStrand(t).(strand.Itemizer).Items(tt.content); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("Items() = %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}
