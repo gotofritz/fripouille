@@ -258,3 +258,15 @@ func TestWithNotNeeded(t *testing.T) {
 		t.Error("no error for a broken file")
 	}
 }
+
+func TestNotRequired(t *testing.T) {
+	data := []byte("components: {}\nnot_required: [hugo.yaml] # its weekly pull request starts no checks\n")
+	f, warnings := instance.Parse(data)
+	if len(warnings) != 0 || !reflect.DeepEqual(f.NotRequired, []string{"hugo.yaml"}) {
+		t.Errorf("NotRequired = %v, warnings %v", f.NotRequired, warnings)
+	}
+	out, err := instance.WithSynced(data, ".", "make/go", instance.Synced{Version: 1, Path: "mk/go.mk"})
+	if err != nil || !strings.Contains(string(out), "not_required: [hugo.yaml] # its weekly") {
+		t.Errorf("after an edit: %s, %v", out, err)
+	}
+}

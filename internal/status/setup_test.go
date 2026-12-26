@@ -21,6 +21,9 @@ type fakeRepo struct {
 	variables, secrets []string
 	run                *ghx.Run
 	err                error
+	// checks are those main requires, and noChecks the error about them.
+	checks   []string
+	noChecks error
 }
 
 type fakeGitHub struct {
@@ -50,6 +53,18 @@ func (f *fakeGitHub) Variables(_ context.Context, repo string) ([]string, error)
 func (f *fakeGitHub) Secrets(_ context.Context, repo string) ([]string, error) {
 	r := f.repo(repo)
 	return r.secrets, r.err
+}
+
+func (f *fakeGitHub) Repository(_ context.Context, repo string) (ghx.Repository, error) {
+	return ghx.Repository{DefaultBranch: "main"}, f.repo(repo).err
+}
+
+func (f *fakeGitHub) RequiredChecks(_ context.Context, repo, branch string) ([]string, error) {
+	r := f.repo(repo)
+	if branch != "main" {
+		return nil, errors.New("asked about " + branch)
+	}
+	return r.checks, r.noChecks
 }
 
 func (f *fakeGitHub) LastPushRun(_ context.Context, repo, workflow string) (*ghx.Run, error) {
@@ -249,5 +264,73 @@ func TestRun_setupAskedTogether(t *testing.T) {
 	// One after the other would take 6 x 3 x 200 ms.
 	if extra := time.Since(start) - base; extra > 2*time.Second {
 		t.Errorf("the check took %v, want about 0.6 s", extra)
+	}
+}
+
+func TestRun_workflowsNotRequired(t *testing.T) {
+	const (
+		ci      = "on: { pull_request: { branches: [main] } }\njobs:\n  b: { name: Build & Test }\n  c: { name: CI passed }\n"
+		quality = "on: pull_request\njobs:\n  lint: { name: Lint }\n"
+	)
+	const dir = ".github/workflows/"
+	working := fakeRepo{variables: allVariables, secrets: allSecrets, run: passed}
+	with := func(checks ...string) fakeRepo {
+		r := working
+		r.checks = checks
+		return r
+	}
+	refused := working
+	refused.noChecks = errors.New("refused")
+	root := t.TempDir()
+	gh := &fakeGitHub{repos: map[string]fakeRepo{}}
+	cases := map[string]struct {
+		instance string
+		files    map[string]string
+		repo     fakeRepo
+		want     []string
+		issues   []string
+	}{
+		"nothing": {"", map[string]string{"ci.yml": ci, "quality-check.yml": quality}, working, []string{"ci.yml", "quality-check.yml"},
+			[]string{"github .: a pull request can be merged before ci.yml and quality-check.yml pass: infra/main.tf requires no job of them"}},
+		"one": {"", map[string]string{"ci.yml": ci, "quality-check.yml": quality}, with("Lint"), []string{"ci.yml"},
+			[]string{"github .: a pull request can be merged before ci.yml passes: infra/main.tf requires no job of it"}},
+		"all":     {"", map[string]string{"ci.yml": ci, "quality-check.yml": quality}, with("CI passed", "Lint"), nil, nil},
+		"purpose": {"not_required: [ci.yml]\n", map[string]string{"ci.yml": ci}, working, nil, nil},
+		"audits":  {"", map[string]string{"audit-go.yml": quality}, working, nil, nil},
+		"broken":  {"", map[string]string{"bad.yml": "on: [\n", "ci.yml": ci}, with("CI passed"), nil, nil},
+		"refused": {"", map[string]string{"ci.yml": ci}, refused, nil, nil},
+	}
+	for name, tc := range cases {
+		files := settingsFiles()
+		for f, text := range tc.files {
+			files[dir+f] = []byte(text)
+		}
+		repo := filepath.Join(root, name)
+		repoWith(t, repo, "components: {}\n"+tc.instance, files)
+		git(t, repo, "remote", "add", "origin", "git@github.com:me/"+name+".git")
+		gh.repos["me/"+name] = tc.repo
+	}
+	// Without the settings, its rules are not frip's business.
+	repoWith(t, filepath.Join(root, "without"), "components: {}\n", map[string][]byte{dir + "ci.yml": []byte(ci), dir + "bad.yml": []byte("on: [\n")})
+
+	res := run(t, status.Options{Root: root, GitHub: gh})
+	sum := status.Summarize(res.Report)
+	for name, tc := range cases {
+		state := status.SetupWorking
+		if name == "refused" {
+			state = status.SetupUnchecked
+		}
+		if got := setupOf(t, res, name); got.State != state || !reflect.DeepEqual(got.NotRequired, tc.want) {
+			t.Errorf("%s: setup = %+v, want %s and %v", name, got, state, tc.want)
+		}
+		if got := sum.ByInstance[name].Issues; !reflect.DeepEqual(got, tc.issues) {
+			t.Errorf("%s: issues = %q, want %q", name, got, tc.issues)
+		}
+	}
+	if want := []string{
+		"broken: .github/workflows/bad.yml cannot be read as a workflow",
+		"GitHub setup of refused not checked: refused",
+	}; !reflect.DeepEqual(res.Warnings, want) {
+		t.Errorf("warnings = %q, want %q", res.Warnings, want)
 	}
 }

@@ -121,8 +121,11 @@ func issues(strandName string, is *InstanceStrand) []string {
 			case StateUnsynced:
 				out = append(out, fmt.Sprintf("%sunit %s is unsynced (latest %d)", prefix, name, v.Latest))
 			}
-			if issue := setupIssue(name, c.Units[name].Setup); issue != "" {
-				out = append(out, prefix+issue)
+			setup := c.Units[name].Setup
+			for _, issue := range []string{setupIssue(name, setup), waitIssue(setup)} {
+				if issue != "" {
+					out = append(out, prefix+issue)
+				}
 			}
 		}
 		if len(c.Missing) > 0 {

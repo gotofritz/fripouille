@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -17,6 +19,8 @@ type GitHub interface {
 	Variables(ctx context.Context, repo string) ([]string, error)
 	Secrets(ctx context.Context, repo string) ([]string, error)
 	LastPushRun(ctx context.Context, repo, workflow string) (*ghx.Run, error)
+	Repository(ctx context.Context, repo string) (ghx.Repository, error)
+	RequiredChecks(ctx context.Context, repo, branch string) ([]string, error)
 }
 
 // Setup is whether what a unit needs on GitHub is there and works.
@@ -26,6 +30,9 @@ type Setup struct {
 	MissingSecrets   []string `yaml:"missing_secrets,omitempty" json:"missing_secrets,omitempty"`
 	// LastRun is the last run that put the unit into effect.
 	LastRun *LastRun `yaml:"last_run,omitempty" json:"last_run,omitempty"`
+	// NotRequired are the workflows that run on every pull request and that
+	// the default branch does not wait for.
+	NotRequired []string `yaml:"not_required,omitempty" json:"not_required,omitempty"`
 }
 
 // LastRun is a finished workflow run; Result is "passed" or "failed".
@@ -46,10 +53,56 @@ const (
 
 var errNoOrigin = errors.New("no origin on GitHub")
 
+// ownWorkflows are an instance's workflows, with the names of those that its
+// default branch does not wait for on purpose.
+type ownWorkflows struct {
+	all       strand.Workflows
+	onPurpose []string
+}
+
+// readWorkflows reads the workflows of an instance in dir with files, and
+// warns about those it cannot read.
+func readWorkflows(name, dir string, files, onPurpose []string) (ownWorkflows, []string) {
+	texts := map[string]string{}
+	for _, f := range files {
+		if !strand.IsWorkflow(f) {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(f)))
+		if err != nil {
+			continue // deleted, and the list of files has warned about the rest
+		}
+		texts[f] = string(data)
+	}
+	all, broken := strand.ReadWorkflows(texts)
+	var warnings []string
+	for _, f := range broken {
+		warnings = append(warnings, fmt.Sprintf("%s: %s cannot be read as a workflow", name, f))
+	}
+	return ownWorkflows{all: all, onPurpose: onPurpose}, warnings
+}
+
+// needsSetup reports whether is has a unit of s that needs something on
+// GitHub.
+func needsSetup(s strand.Strand, is *InstanceStrand) bool {
+	needer, ok := s.(strand.Needer)
+	if !ok || is == nil {
+		return false
+	}
+	for _, c := range is.Components {
+		for unit := range c.Units {
+			if _, ok := needer.Needs(unit); ok {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // checkSetups sets Setup on every unit of the report that needs something
 // on GitHub, asking about all of them at the same time. It returns one
 // warning per reason that kept some from being checked.
-func checkSetups(ctx context.Context, gh GitHub, strands []strand.Strand, insts map[string]Instance) []string {
+func checkSetups(ctx context.Context, gh GitHub, strands []strand.Strand, insts map[string]Instance, workflows map[string]ownWorkflows) []string {
 	var wg sync.WaitGroup
 	var mu sync.Mutex               // guards the maps below and the report
 	failed := map[string][]string{} // reason -> instances
@@ -71,7 +124,7 @@ func checkSetups(ctx context.Context, gh GitHub, strands []strand.Strand, insts 
 						continue
 					}
 					wg.Go(func() {
-						setup, err := checkSetup(ctx, gh, in.GitHub, needs)
+						setup, err := checkSetup(ctx, gh, in.GitHub, needs, workflows[name])
 						mu.Lock()
 						defer mu.Unlock()
 						if err != nil {
@@ -97,7 +150,7 @@ func checkSetups(ctx context.Context, gh GitHub, strands []strand.Strand, insts 
 
 // checkSetup compares what a unit needs with what repo has. On an error the
 // setup is unchecked.
-func checkSetup(ctx context.Context, gh GitHub, repo string, needs strand.Needs) (Setup, error) {
+func checkSetup(ctx context.Context, gh GitHub, repo string, needs strand.Needs, own ownWorkflows) (Setup, error) {
 	unchecked := Setup{State: SetupUnchecked}
 	if repo == "" {
 		return unchecked, errNoOrigin
@@ -114,8 +167,17 @@ func checkSetup(ctx context.Context, gh GitHub, repo string, needs strand.Needs)
 	if err != nil {
 		return unchecked, err
 	}
+	settings, err := gh.Repository(ctx, repo)
+	if err != nil {
+		return unchecked, err
+	}
+	checks, err := gh.RequiredChecks(ctx, repo, settings.DefaultBranch)
+	if err != nil {
+		return unchecked, err
+	}
 	out := Setup{
 		State:            SetupWorking,
+		NotRequired:      own.all.NotRequired(settings.DefaultBranch, checks, own.onPurpose),
 		MissingVariables: without(needs.Variables, variables),
 		MissingSecrets:   without(needs.Secrets, secrets),
 	}
@@ -168,6 +230,19 @@ func setupIssue(unit string, s *Setup) string {
 		return unit + " never applied"
 	}
 	return ""
+}
+
+// waitIssue says which workflows the default branch does not wait for, ""
+// when there are none.
+func waitIssue(s *Setup) string {
+	if s == nil || len(s.NotRequired) == 0 {
+		return ""
+	}
+	last := len(s.NotRequired) - 1
+	if last == 0 {
+		return fmt.Sprintf("a pull request can be merged before %s passes: infra/main.tf requires no job of it", s.NotRequired[0])
+	}
+	return fmt.Sprintf("a pull request can be merged before %s and %s pass: infra/main.tf requires no job of them", strings.Join(s.NotRequired[:last], ", "), s.NotRequired[last])
 }
 
 func plural(word string, n int) string {

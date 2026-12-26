@@ -34,6 +34,9 @@ type File struct {
 	// NotNeeded maps a component path to the keys of the units it does
 	// without on purpose. frip adds to it only when the user says so.
 	NotNeeded map[string][]string
+	// NotRequired are the file names of the workflows that the default branch
+	// does not wait for on purpose. frip never writes it.
+	NotRequired []string
 }
 
 // Synced is one unit's entry under synced.
@@ -51,9 +54,10 @@ const (
 )
 
 type rawFile struct {
-	Components map[string]rawComponent      `yaml:"components"`
-	Synced     map[string]map[string]Synced `yaml:"synced"`
-	NotNeeded  map[string][]string          `yaml:"not_needed"`
+	Components  map[string]rawComponent      `yaml:"components"`
+	Synced      map[string]map[string]Synced `yaml:"synced"`
+	NotNeeded   map[string][]string          `yaml:"not_needed"`
+	NotRequired []string                     `yaml:"not_required"`
 }
 
 type rawComponent struct {
@@ -122,6 +126,7 @@ func Parse(data []byte) (File, []string) {
 		}
 		f.NotNeeded[clean] = append(f.NotNeeded[clean], keys...)
 	}
+	f.NotRequired = raw.NotRequired
 	return f, warnings
 }
 

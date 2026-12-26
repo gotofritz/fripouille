@@ -18,8 +18,9 @@ module "me-github-io" {
 
   default_branch = "trunk"
 
-  # The checks a pull request waits for, by job name. Rename a job here too, or
-  # a pull request waits for a check that never reports.
+  # The checks a pull request waits for, by job name, besides the one of its
+  # title. Rename a job here too, or a pull request waits for a check that never
+  # reports.
   required_checks = [
     "qa (3.14)",
     "title",

@@ -56,6 +56,7 @@ vocabulary.
 | **version** | a unit's canonical content, numbered 1, 2, 3, ... per unit, kept in the store. Linear: no branches |
 | **synced** | in the instance file, the version of each unit the repository last received or adopted |
 | **not needed** | in the instance file (`not_needed`), a unit a component does without on purpose, so it is not reported as missing |
+| **not required** | in the instance file (`not_required`), a workflow that runs on every pull request and that the default branch does not wait for on purpose, so `frip status` does not name it |
 | **missing unit** | a unit a component should have, that the hub has a version of, and that is neither there nor declared as not needed |
 | **mode** | how a unit is kept in a repository: `managed` (updated), `seeded` (written once) or `local` (never touched) |
 | **doctor** | `frip doctor`: print the config, store, root and supported strands; runs without a store |

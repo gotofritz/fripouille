@@ -280,13 +280,20 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 		}
 	}
 	b := builder{ctx: ctx, git: opts.Git, units: opts.Units, groups: map[string]map[string]*groupAcc{}}
+	workflows := map[string]ownWorkflows{}
 	for _, name := range instances(sc, opts.Cwd) {
 		p := sc.Report.ByProject[name]
 		inst, _ := instance.Load(p.Path) // scan already reported its warnings
 		b.inst = inst
 		entry := Instance{Path: p.Path, GitHub: p.GitHub, Components: componentInfo(p.Components), Strands: map[string]*InstanceStrand{}}
 		for _, s := range strands {
-			entry.Strands[s.Name()] = b.instanceStrand(name, p, sc.Files[name], sc.HasGit[name], s)
+			is := b.instanceStrand(name, p, sc.Files[name], sc.HasGit[name], s)
+			entry.Strands[s.Name()] = is
+			if opts.GitHub != nil && needsSetup(s, is) {
+				own, warnings := readWorkflows(name, p.Path, sc.Files[name], inst.NotRequired)
+				workflows[name] = own
+				b.warnings = append(b.warnings, warnings...)
+			}
 		}
 		res.Report.ByInstance[name] = entry
 	}
@@ -295,7 +302,7 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 	}
 	res.Warnings = append(res.Warnings, b.warnings...)
 	if opts.GitHub != nil {
-		res.Warnings = append(res.Warnings, checkSetups(ctx, opts.GitHub, strands, res.Report.ByInstance)...)
+		res.Warnings = append(res.Warnings, checkSetups(ctx, opts.GitHub, strands, res.Report.ByInstance, workflows)...)
 	}
 	return res, nil
 }

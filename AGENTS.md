@@ -85,7 +85,10 @@ something on GitHub implement `Needer`: the names of variables and secrets, and
 the workflow that applies the unit. `status` asks about them through `ghx`, whose
 `Runner` runs the user's `gh` with `GET` requests only. When it cannot ask, the
 setup is `unchecked` with a warning, and the report and exit status stay as they
-were. Components are compared within
+were. The same units' `setup` names the
+workflows that run on every pull request and that the default branch does not wait for:
+`strand.Workflows` reads the files, `ghx` asks for the required checks, and a unit whose workflow
+need not be required is marked in the table in `github.go`. Components are compared within
 `<languages>/<function>` groups; units do not depend on the group.
 
 `setup` plans everything first, as steps with a text, and `Apply` runs them in order
