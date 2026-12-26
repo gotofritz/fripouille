@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Missing github units
-`frip status` SHALL list a github unit as missing, under component `.`, from every instance that should have it and does not, when the hub has a version of it. Every instance should have `settings` and `pr-title`. An instance should have `audit-python` when one of its components is in Python, and `audit-go` and `release-go` when one is in Go. An instance that declares a unit under `not_needed` SHALL NOT be reported as missing it.
+`frip status` SHALL list a github unit as missing, under component `.`, from every instance that should have it and does not, when the hub has a version of it. Every instance should have `settings` and `pr-title`. An instance should have `audit-python` when one of its components is in Python, `audit-go` and `release-go` when one is in Go, and `audit-javascript` when one is in JavaScript or TypeScript. An instance that declares a unit under `not_needed` SHALL NOT be reported as missing it.
 
 #### Scenario: Older single-file setup
 - **WHEN** the hub has a version of `github/settings` and `luthor` has `infra/repository.tf` and no `infra/modules/repository/main.tf`
@@ -19,9 +19,9 @@
 - **WHEN** the hub has versions of `settings` and `pr-title`, and `yarkie` has the settings and no `.github/workflows/pr-title.yml`
 - **THEN** `yarkie` is reported as missing `pr-title` only
 
-#### Scenario: Language in a subfolder
-- **WHEN** the hub has versions of `audit-python` and `audit-go`, and `nutrisho` has a Python component `server`, a TypeScript component `extension` and neither unit
-- **THEN** `nutrisho` is reported as missing `audit-python`, under component `.`, and not `audit-go`
+#### Scenario: Languages in subfolders
+- **WHEN** the hub has versions of the three audit units, and `nutrisho` has a Python component `server`, a TypeScript component `extension` and none of them
+- **THEN** `nutrisho` is reported as missing `audit-javascript` and `audit-python`, under component `.`, and not `audit-go`
 
 #### Scenario: No component in the language
 - **WHEN** the hub has a version of `audit-python`, and `luthor` is in Swift only
@@ -30,7 +30,7 @@
 ## ADDED Requirements
 
 ### Requirement: Audit units
-The units `github/audit-python` and `github/audit-go` SHALL each be one file, `.github/workflows/audit-python.yml` and `.github/workflows/audit-go.yml` from the instance's top folder. Neither SHALL need a variable, secret or run on GitHub. Each workflow SHALL run `make audit` in every folder of the repository that holds a tracked `uv.lock`, or `go.mod` for Go, and fail when one of them fails.
+The units `github/audit-python`, `github/audit-go` and `github/audit-javascript` SHALL each be one file, `.github/workflows/<name>.yml` from the instance's top folder. None SHALL need a variable, secret or run on GitHub. Each workflow SHALL run `make audit` in every folder of the repository that holds a tracked `uv.lock`, `go.mod` or `pnpm-lock.yaml`, by language, and fail when one of them fails.
 
 #### Scenario: Project in a subfolder
 - **WHEN** the Python workflow runs in a repository whose only `uv.lock` is in `server/`
