@@ -64,15 +64,16 @@ Three things to know before you start:
 
 - **frip does not touch your work in progress.** What it adds or updates goes to
   a new branch for you to review. Your checked-out branch, index and files stay as
-  they are.
+  they are. Only [`frip status --pull`](#copies-behind-github) changes them, when there is
+  nothing unsaved.
 - **frip changes nothing on GitHub unless you ask.** Only three commands do, and all
   ask first. With `--pr`, [`frip update`](#pull-requests),
   [`frip setup`](#setup-pull-requests) and [`frip adopt`](#adopt-pull-requests) push a
   new branch and open a pull request in each repository, and `frip setup github` also sets up what the
   [GitHub settings](#github-settings) need. `frip status` only reads whether those
-  work.
+  work, and which of your copies are old.
 - **frip never runs anything from your repositories.** It reads files and calls
-  `git`, and [`gh`](https://cli.github.com) for the GitHub settings.
+  `git`, and [`gh`](https://cli.github.com) for what is on GitHub.
 
 ### What frip expects
 
@@ -100,7 +101,7 @@ frip makes a few assumptions about how you work:
 - **GitHub settings are Terraform in `infra/`**, if you want them in sync, and
   the repository is public. See [GitHub settings](#github-settings).
 - **You have `gh`**, signed in with `gh auth login`, if you want `frip status` to
-  check those settings on GitHub, or `--pr` to open pull requests.
+  check those settings and say which copies are old, or `--pr` to open pull requests.
 
 Your repositories do not have to look like this on the first day. A repository
 without a Makefile can still be registered, and
@@ -598,7 +599,7 @@ until the store exists, and tell you to run `frip init`.
 |---|---|---|
 | [`frip init`](#frip-init) | set frip up on this machine | the store, sometimes the config |
 | [`frip discover`](#frip-discover) | find repositories and register new ones | the hub, and new `.fripouille.yml` files you agree to |
-| [`frip status`](#frip-status) | show how the repositories compare | nothing |
+| [`frip status`](#frip-status) | show how the repositories compare | nothing; with `--pull`, it first pulls the default branch of old copies |
 | [`frip setup`](#frip-setup) | give a repository the units it is missing | a new branch in the repository; for GitHub settings, also a workspace in HCP Terraform, and Actions variables and secrets; with `--pr`, a branch and a pull request on GitHub instead |
 | [`frip adopt`](#frip-adopt) | make a repository's units the next version | the store, the repository's `.fripouille.yml`; with `--pr`, a branch and a pull request on GitHub instead of that file |
 | [`frip update`](#frip-update) | bring repositories to the latest versions | a new branch in each repository; with `--pr`, a branch and a pull request on GitHub instead |
@@ -704,18 +705,19 @@ frip discover | yq '.by_project | with_entries(select(.value.status == "new")) |
 
 `frip status` looks at the instances under the root (repositories with a
 `.fripouille.yml`, or only the current one when run inside it). It never
-shows file content and never writes anything, on your machine or on GitHub.
+shows file content, and without `--pull` never writes anything, on your machine or on GitHub.
 
 ```bash
 frip status                    # the summary, YAML on stdout
 frip status --verbose          # every file and target, with dates and fingerprints
 frip status --make --format json
 frip status --github           # one strand only
+frip status --pull             # pull the old copies first
 ```
 
 By default it prints a summary: each instance's path, GitHub repository and
 components (languages, function and the strands they have files in), with
-an `issues` list of what needs attention: missing required targets,
+an `issues` list of what needs attention: a copy that is behind GitHub, missing required targets,
 missing units, units that are behind, modified or unsynced, GitHub settings
 that do not work, and workflows `main` does not wait for. `new` lists repositories under the root with no
 `.fripouille.yml` yet, and `missing` the known ones whose folder is gone.
@@ -770,7 +772,7 @@ about them through `gh`, and puts the answer in the unit's `setup`:
 
 Without `gh`, a login or a network, the rest of the report is still complete.
 A token that expires is noticed at the next run, so look at the date under
-`last_run` too. `frip status --make` does not use the network.
+`last_run` too.
 
 For the same repositories, `frip status` names the workflows that run on every pull
 request and that `main` does not wait for, so that one can be merged before they
@@ -791,6 +793,38 @@ The summary is made to be piped to `yq`: see
 
 [TBD] A to-do view, and a `frip check` for CI
 ([#20](https://github.com/gotofritz/fripouille/issues/20)).
+
+#### Copies behind GitHub
+
+`frip status` reads the files on your machine. If you have merged pull requests and
+not pulled them, it reports issues that are solved already. So it first asks GitHub, for
+every repository with an `origin` there, whether you have the latest commit of its
+default branch. If not, that is the repository's first issue:
+
+```text
+behind GitHub: main has newer commits
+```
+
+A warning says how many there are. To pull them all and then see the report:
+
+```bash
+frip status --pull
+```
+
+It asks nothing, because it only moves `main` forward to what is on GitHub. It leaves a
+copy alone, says why, and goes on with the others, when:
+
+- **it has unsaved changes**: modified, staged or untracked files. Files that git ignores
+  do not count
+- **another branch is checked out**, or none. frip does not switch branches for you
+- **its `main` has commits that GitHub does not**
+- **an ignored file is in the way** of a new one, such as your own `.env`
+
+Commit, stash or push, and run it again. Inside a repository it pulls only that one. It does
+not run the repository's git hooks.
+
+`--verbose` has the answer for each repository under `copy`, with both branches. Its
+`state` is `current`, `behind`, or `unchecked` when GitHub could not be asked.
 
 ### `frip setup`
 
@@ -872,7 +906,8 @@ and asks before it opens anything.
 - **Ticked** repositories get a pull request with the units they lack.
 - **Unticked** ones do without them: frip opens a pull request that adds the units to
   `not_needed` in the repository's [instance file](#the-instance-file), and changes
-  nothing else. It counts once merged, and for `frip status` once you have pulled it.
+  nothing else. It counts once merged, and for `frip status` once you have pulled it
+  ([`frip status --pull`](#copies-behind-github)).
 - **To leave everything as it is**, answer no, or press Ctrl-C in the list.
 - **To try a unit in one repository first**, run the command inside it.
 - **`--all` skips the list** and takes every repository that would have a checkbox, so
@@ -1000,7 +1035,7 @@ A repository without a GitHub `origin` is skipped with a warning. If one fails, 
 others carry on, and the exit status is not zero.
 
 `frip status` reads the files on your machine, so it still says `behind` until you
-pull the merged changes.
+pull the merged changes: [`frip status --pull`](#copies-behind-github) does it for all of them.
 
 ### `frip doctor`
 

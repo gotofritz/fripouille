@@ -130,3 +130,16 @@ func TestWriter_MergeWhenReady(t *testing.T) {
 		t.Errorf("signed out: %v", err)
 	}
 }
+
+func TestRunner_LatestCommit(t *testing.T) {
+	t.Setenv("FAKE_GH_ANSWERS", `{"repos/me/api/branches/release%2F1":"{\"name\":\"release/1\",\"commit\":{\"sha\":\"abc\"}}"}`)
+	if got, err := fake(t, "answers").LatestCommit(context.Background(), "me/api", "release/1"); err != nil || got != "abc" {
+		t.Errorf("LatestCommit() = %q, %v, want abc", got, err)
+	}
+	if _, err := fake(t, `{}`).LatestCommit(context.Background(), "me/api", "main"); err == nil {
+		t.Error("no error for an answer with no commit")
+	}
+	if _, err := fake(t, "not-found").LatestCommit(context.Background(), "me/api", "main"); err == nil {
+		t.Error("no error when GitHub refuses")
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"path"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -12,8 +13,8 @@ import (
 	"time"
 
 	"github.com/gotofritz/fripouille/internal/ghx"
+	"github.com/gotofritz/fripouille/internal/gitx"
 	"github.com/gotofritz/fripouille/internal/status"
-	"github.com/gotofritz/fripouille/internal/strand"
 )
 
 // fakeRepo is what fakeGitHub knows about one repository.
@@ -24,14 +25,22 @@ type fakeRepo struct {
 	// checks are those main requires, and noChecks the error about them.
 	checks   []string
 	noChecks error
+	// latest is main's latest commit, the copy's own when empty, and
+	// noLatest the error about it.
+	latest   string
+	noLatest error
 }
 
 type fakeGitHub struct {
 	repos map[string]fakeRepo
 	delay time.Duration
+	// root holds the copies.
+	root string
 
 	mu    sync.Mutex
 	asked map[string]bool
+	// defaults counts the questions about default branches.
+	defaults int
 }
 
 func (f *fakeGitHub) repo(name string) fakeRepo {
@@ -56,7 +65,22 @@ func (f *fakeGitHub) Secrets(_ context.Context, repo string) ([]string, error) {
 }
 
 func (f *fakeGitHub) Repository(_ context.Context, repo string) (ghx.Repository, error) {
-	return ghx.Repository{DefaultBranch: "main"}, f.repo(repo).err
+	f.mu.Lock()
+	f.defaults++
+	f.mu.Unlock()
+	return ghx.Repository{DefaultBranch: "main"}, f.repos[repo].err
+}
+
+func (f *fakeGitHub) LatestCommit(_ context.Context, repo, branch string) (string, error) {
+	r := f.repos[repo]
+	if branch != "main" {
+		return "", errors.New("asked about " + branch)
+	}
+	if r.latest != "" || r.noLatest != nil {
+		return r.latest, r.noLatest
+	}
+	head, err := gitx.NewRunner().Run(context.Background(), filepath.Join(f.root, path.Base(repo)), "rev-parse", "HEAD")
+	return strings.TrimSpace(head), err
 }
 
 func (f *fakeGitHub) RequiredChecks(_ context.Context, repo, branch string) ([]string, error) {
@@ -178,19 +202,13 @@ func TestRun_setupNotAsked(t *testing.T) {
 	gh := &fakeGitHub{}
 	run(t, status.Options{Root: root, GitHub: gh})
 	if !reflect.DeepEqual(gh.asked, map[string]bool{"me/has": true}) {
-		t.Errorf("asked about %v, want only me/has", gh.asked)
+		t.Errorf("asked about the setup of %v, want only me/has", gh.asked)
 	}
 
-	var makeOnly []strand.Strand
-	for _, s := range strand.All() {
-		if s.Name() == "make" {
-			makeOnly = append(makeOnly, s)
-		}
-	}
 	gh = &fakeGitHub{}
-	run(t, status.Options{Root: root, GitHub: gh, Strands: makeOnly})
+	run(t, status.Options{Root: root, GitHub: gh, Strands: strandsNamed("make")})
 	if len(gh.asked) != 0 {
-		t.Errorf("only make reported: asked about %v", gh.asked)
+		t.Errorf("only make reported: asked about the setup of %v", gh.asked)
 	}
 }
 
@@ -207,13 +225,13 @@ func TestRun_setupUnchecked(t *testing.T) {
 			"no network",
 			map[string]fakeRepo{"me/a": {err: offline}, "me/b": {err: offline}, "me/c": {err: offline}},
 			map[string]string{"a": "unchecked", "b": "unchecked", "c": "unchecked"},
-			[]string{"GitHub setup of a, b, c not checked: GitHub cannot be reached"},
+			[]string{"a, b, c not checked with GitHub: GitHub cannot be reached"},
 		},
 		{
 			"no access to one",
 			map[string]fakeRepo{"me/a": {err: refused}, "me/b": good, "me/c": good},
 			map[string]string{"a": "unchecked", "b": "working", "c": "working"},
-			[]string{"GitHub setup of a not checked: GitHub refused"},
+			[]string{"a not checked with GitHub: GitHub refused"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

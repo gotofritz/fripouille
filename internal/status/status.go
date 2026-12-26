@@ -1,7 +1,8 @@
 // Package status builds the status report: for each instance under the
 // root, the files of each strand by component, and how they compare across
 // components with the same languages and function, and whether the units
-// that need something on GitHub have it. It only reads.
+// that need something on GitHub have it. It also says which copies are behind
+// GitHub. It only reads.
 package status
 
 import (
@@ -18,6 +19,7 @@ import (
 
 	"github.com/gotofritz/fripouille/internal/config"
 	"github.com/gotofritz/fripouille/internal/fingerprint"
+	"github.com/gotofritz/fripouille/internal/ghx"
 	"github.com/gotofritz/fripouille/internal/gitx"
 	"github.com/gotofritz/fripouille/internal/hub"
 	"github.com/gotofritz/fripouille/internal/instance"
@@ -47,8 +49,8 @@ type Options struct {
 	Strands []strand.Strand
 	// Now gives the report time; time.Now when nil.
 	Now func() time.Time
-	// GitHub answers whether the units' setup there works; nil leaves
-	// that check out.
+	// GitHub answers whether the copies are up to date and the units' setup
+	// there works; nil leaves both checks out.
 	GitHub GitHub
 }
 
@@ -73,8 +75,10 @@ type Report struct {
 
 // Instance is one instance's entry. A strand with nothing to report is nil.
 type Instance struct {
-	Path       string                     `yaml:"path" json:"path"`
-	GitHub     string                     `yaml:"github" json:"github"`
+	Path   string `yaml:"path" json:"path"`
+	GitHub string `yaml:"github" json:"github"`
+	// Copy is nil for an instance that is not on GitHub.
+	Copy       *Copy                      `yaml:"copy,omitempty" json:"copy,omitempty"`
 	Components map[string]ComponentInfo   `yaml:"components" json:"components"`
 	Strands    map[string]*InstanceStrand `yaml:"strands" json:"strands"`
 }
@@ -281,8 +285,10 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 	}
 	b := builder{ctx: ctx, git: opts.Git, units: opts.Units, groups: map[string]map[string]*groupAcc{}}
 	workflows := map[string]ownWorkflows{}
+	branches := map[string]string{}
 	for _, name := range instances(sc, opts.Cwd) {
 		p := sc.Report.ByProject[name]
+		branches[name] = p.Branch
 		inst, _ := instance.Load(p.Path) // scan already reported its warnings
 		b.inst = inst
 		entry := Instance{Path: p.Path, GitHub: p.GitHub, Components: componentInfo(p.Components), Strands: map[string]*InstanceStrand{}}
@@ -302,7 +308,10 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 	}
 	res.Warnings = append(res.Warnings, b.warnings...)
 	if opts.GitHub != nil {
-		res.Warnings = append(res.Warnings, checkSetups(ctx, opts.GitHub, strands, res.Report.ByInstance, workflows)...)
+		gh := &rememberRepository{GitHub: opts.GitHub, asked: map[string]func() (ghx.Repository, error){}}
+		copies := checkCopies(ctx, gh, opts.Git, res.Report.ByInstance, branches)
+		setups := checkSetups(ctx, gh, strands, res.Report.ByInstance, workflows)
+		res.Warnings = append(res.Warnings, uncheckedWarnings(copies, setups)...)
 	}
 	return res, nil
 }

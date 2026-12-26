@@ -196,3 +196,20 @@ func (w *Writer) MergeWhenReady(ctx context.Context, url, commit string) error {
 	}
 	return cause(err)
 }
+
+// LatestCommit is the full id of the newest commit of repo's branch.
+func (r *Runner) LatestCommit(ctx context.Context, repo, branch string) (string, error) {
+	var got struct {
+		Commit struct {
+			SHA string `json:"sha"`
+		} `json:"commit"`
+	}
+	path := fmt.Sprintf("repos/%s/branches/%s", repo, url.PathEscape(branch))
+	if err := r.get(ctx, path, func(d *json.Decoder) error { return d.Decode(&got) }); err != nil {
+		return "", err
+	}
+	if got.Commit.SHA == "" {
+		return "", errUnreadable
+	}
+	return got.Commit.SHA, nil
+}

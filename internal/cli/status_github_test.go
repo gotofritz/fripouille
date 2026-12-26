@@ -72,6 +72,7 @@ func TestStatus_githubSetup(t *testing.T) {
 		"repos/me/griot":               `{"full_name":"me/griot","default_branch":"main"}`,
 
 		"repos/me/griot/rules/branches/main": `[]`,
+		"repos/me/griot/branches/main":       `{"commit":{"sha":"` + commitOf(t, filepath.Join(e.root, "griot"), "HEAD") + `"}}`,
 	})
 	before := tree(t, e.root)
 	for _, args := range [][]string{nil, {"--verbose"}} {
@@ -99,8 +100,9 @@ func TestStatus_githubSetup(t *testing.T) {
 	if _, _, err := runStatus(t, e.root, "--make", "--root", e.root); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(calls); err == nil {
-		t.Error("status --make ran gh")
+	asked, err := os.ReadFile(calls)
+	if want := "repos/me/griot\nrepos/me/griot/branches/main\n"; err != nil || string(asked) != want {
+		t.Errorf("status --make asked %q, %v, want %q", asked, err, want)
 	}
 }
 
@@ -113,10 +115,10 @@ func TestStatus_githubSignedOut(t *testing.T) {
 	if err != nil {
 		t.Fatalf("status error = %v, want none", err)
 	}
-	if got := strings.Count(stdout, "state: unchecked"); got != 2 {
-		t.Errorf("%d setups are unchecked, want 2:\n%s", got, stdout)
+	if got := strings.Count(stdout, "state: unchecked"); got != 4 {
+		t.Errorf("%d copies and setups are unchecked, want 4:\n%s", got, stdout)
 	}
-	if want := "warning: GitHub setup of a, b not checked: gh is not signed in: run gh auth login\n"; stderr != want {
+	if want := "warning: a, b not checked with GitHub: gh is not signed in: run gh auth login\n"; stderr != want {
 		t.Errorf("stderr = %q, want %q", stderr, want)
 	}
 }

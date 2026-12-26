@@ -109,3 +109,24 @@ func TestRunner_atRevision(t *testing.T) {
 		t.Error("Committed() found a file that HEAD does not have")
 	}
 }
+
+func TestRunner_HeadIncludes(t *testing.T) {
+	ctx, r := context.Background(), gitx.NewRunner()
+	_, clone, newest := behindClone(t)
+	check := func(what, commit string, want bool) {
+		t.Helper()
+		if got, err := r.HeadIncludes(ctx, clone, commit); err != nil || got != want {
+			t.Errorf("%s: HeadIncludes() = %v, %v, want %v", what, got, err, want)
+		}
+	}
+	first := gitDo(t, clone, "rev-parse", "HEAD")
+	check("its own", first, true)
+	check("never seen", newest, false)
+	gitDo(t, clone, "fetch", "-q")
+	check("fetched", newest, false)
+	gitDo(t, clone, "commit", "-q", "--allow-empty", "-m", "mine")
+	check("one more here", first, true)
+	if _, err := r.HeadIncludes(ctx, t.TempDir(), first); err == nil {
+		t.Error("no error outside a repository")
+	}
+}
