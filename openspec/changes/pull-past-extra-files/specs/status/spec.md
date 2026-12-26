@@ -5,10 +5,6 @@
 ### Requirement: Files that do not stop a pull
 An untracked file that GitHub's branch does not have SHALL NOT stop `frip status --pull`. An ignored file SHALL NOT stop it either, and SHALL be replaced when GitHub's branch has one of the same name.
 
-#### Scenario: Ignored file in the way
-- **WHEN** GitHub's `main` adds `.env.example`, and the copy has an ignored file of that name
-- **THEN** the copy is pulled, and the file is the one from GitHub
-
 #### Scenario: Untracked file
 - **WHEN** `griot` is behind, and has a `todo.txt` that git does not track and GitHub does not have
 - **THEN** `griot` is pulled, and `todo.txt` is as it was
@@ -33,6 +29,10 @@ An untracked file that GitHub's branch does not have SHALL NOT stop `frip status
 #### Scenario: Both have new commits
 - **WHEN** `anklipper`'s `main` has a commit that was never pushed, and GitHub's has a newer one
 - **THEN** a warning says so, and `main` stays where it was
+
+#### Scenario: Ignored file in the way
+- **WHEN** GitHub's `main` adds `.env.example`, and the copy has an ignored file of that name
+- **THEN** the copy is pulled, and the file is the one from GitHub
 
 #### Scenario: Untracked file in the way
 - **WHEN** GitHub's `main` adds `todo.txt`, and the copy has an untracked file of that name
