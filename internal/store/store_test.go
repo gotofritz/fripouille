@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gotofritz/fripouille/internal/fingerprint"
 	"github.com/gotofritz/fripouille/internal/gitx"
 	"github.com/gotofritz/fripouille/internal/hub"
 	"github.com/gotofritz/fripouille/internal/store"
@@ -224,5 +225,29 @@ func TestCommit_ignoredFiles(t *testing.T) {
 	}
 	if got := git(t, s.Dir(), "ls-files", "units"); !strings.Contains(got, "infra/x.hcl") {
 		t.Errorf("committed = %q, want the file the unit's own .gitignore matches too", got)
+	}
+}
+
+func TestVerified(t *testing.T) {
+	s := newStore(t)
+	const key = "make/go"
+	content := map[string][]byte{"go.mk": []byte("test:\n")}
+	h := hub.Hub{Units: map[string]hub.Unit{key: {Versions: map[int]hub.Version{
+		1: {Fingerprint: fingerprint.OfFiles(content)}, 2: {Fingerprint: "other"},
+	}}}}
+	files := map[string][]byte{}
+	for n := 1; n <= 2; n++ {
+		files[store.VersionPath(key, n)+"/go.mk"] = content["go.mk"]
+	}
+	if err := s.Commit(context.Background(), "v", h, files); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Verified(h, key, 1); err != nil || !reflect.DeepEqual(got, content) {
+		t.Errorf("Verified(1) = %q, %v", got, err)
+	}
+	for n, want := range map[int]string{2: "does not match its fingerprint", 3: "missing from the store"} {
+		if _, err := s.Verified(h, key, n); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("Verified(%d): error = %v, want %q", n, err, want)
+		}
 	}
 }

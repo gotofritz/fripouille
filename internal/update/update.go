@@ -17,7 +17,6 @@ import (
 	"time"
 
 	"github.com/gotofritz/fripouille/internal/config"
-	"github.com/gotofritz/fripouille/internal/fingerprint"
 	"github.com/gotofritz/fripouille/internal/gitx"
 	"github.com/gotofritz/fripouille/internal/hub"
 	"github.com/gotofritz/fripouille/internal/instance"
@@ -200,11 +199,11 @@ func planUnit(ctx context.Context, opts Options, w *gitx.Writer, h hub.Hub, dir,
 		return nil, nil, "no strand has this unit"
 	}
 	latest := h.Units[key].Latest()
-	base, err := version(opts.Store, h, key, s.Version)
+	base, err := opts.Store.Verified(h, key, s.Version)
 	if err != nil {
 		return nil, nil, err.Error()
 	}
-	theirs, err := version(opts.Store, h, key, latest)
+	theirs, err := opts.Store.Verified(h, key, latest)
 	if err != nil {
 		return nil, nil, err.Error()
 	}
@@ -255,19 +254,6 @@ func unitizer(name string) strand.Unitizer {
 		}
 	}
 	return nil
-}
-
-// version reads version n of key from the store, checking it against the
-// hub's fingerprint.
-func version(s *store.Store, h hub.Hub, key string, n int) (map[string][]byte, error) {
-	files, err := s.Version(key, n)
-	if err != nil {
-		return nil, fmt.Errorf("version %d is missing from the store: %w", n, err)
-	}
-	if fingerprint.OfFiles(files) != h.Units[key].Versions[n].Fingerprint {
-		return nil, fmt.Errorf("version %d in the store does not match its fingerprint in the hub", n)
-	}
-	return files, nil
 }
 
 // mergeUnit merges each file of a unit, by its path in the unit. Writes
@@ -357,18 +343,8 @@ func Apply(ctx context.Context, opts Options, ip InstancePlan) (Result, error) {
 			break // no such branch
 		}
 	}
-	w := gitx.NewWriter(opts.Git)
-	commit, err := w.CommitFiles(ctx, ip.Dir, ip.Head, ip.Files, commitMessage(ip))
-	if err != nil {
+	if err := gitx.NewWriter(opts.Git).CommitBranch(ctx, ip.Dir, ip.Head, ip.Files, commitMessage(ip), res.Branch, res.Worktree); err != nil {
 		return Result{}, err
-	}
-	if err := w.CreateBranch(ctx, ip.Dir, res.Branch, commit); err != nil {
-		return Result{}, err
-	}
-	if worktrees {
-		if err := w.AddWorktree(ctx, ip.Dir, res.Worktree, res.Branch); err != nil {
-			return Result{}, err
-		}
 	}
 	return res, nil
 }

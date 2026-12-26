@@ -3,6 +3,7 @@ package ghx_test
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -24,12 +25,30 @@ func TestMain(m *testing.M) {
 
 func fakeGH(mode string) int {
 	if log := os.Getenv("FAKE_GH_LOG"); log != "" {
-		line := strings.Join(os.Args[1:], " ") + " | prompt=" + os.Getenv("GH_PROMPT_DISABLED") + " tty=" + os.Getenv("GH_FORCE_TTY")
+		disabled, set := os.LookupEnv("GH_PROMPT_DISABLED") // gh only looks whether it is there
+		if !set {
+			disabled = "unset"
+		}
+		line := strings.Join(os.Args[1:], " ") + " | prompt=" + disabled + " tty=" + os.Getenv("GH_FORCE_TTY")
 		if err := os.WriteFile(log, []byte(line), 0o600); err != nil {
 			return 9
 		}
 	}
+	if in := os.Getenv("FAKE_GH_STDIN"); in != "" {
+		data, err := io.ReadAll(os.Stdin)
+		if err != nil || os.WriteFile(in, data, 0o600) != nil {
+			return 9
+		}
+	}
 	switch mode {
+	case "rulesets":
+		if strings.HasSuffix(os.Args[len(os.Args)-1], "/rulesets/7") {
+			fmt.Print(`{"id":7,"name":"main","conditions":{"ref_name":{"include":["~DEFAULT_BRANCH"],"exclude":["refs/heads/x"]}},"rules":[{"type":"deletion"},` +
+				`{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"qa"},{"context":"title"}]}}]}`)
+			return 0
+		}
+		fmt.Print(`[{"id":7,"name":"main","target":"branch"},{"id":8,"name":"tags","target":"tag"}]`)
+		return 0
 	case "signed-out":
 		fmt.Fprintln(os.Stderr, "To get started with GitHub CLI, please run:  gh auth login")
 		return 4
@@ -42,6 +61,9 @@ func fakeGH(mode string) int {
 	case "refused":
 		fmt.Println(`{"message":"Must have admin rights"}`)
 		fmt.Fprintln(os.Stderr, "gh: Must have admin rights to Repository. (HTTP 403)")
+		return 1
+	case "refused-set":
+		fmt.Fprintln(os.Stderr, "failed to set variable \"A\": HTTP 403: Resource not accessible (https://api.github.com/repos/me/api)")
 		return 1
 	case "not-found":
 		fmt.Fprintln(os.Stderr, "gh: Not Found (HTTP 404)")

@@ -9,14 +9,12 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
-	"strings"
 
 	"github.com/gotofritz/fripouille/internal/config"
 	"github.com/gotofritz/fripouille/internal/fingerprint"
 	"github.com/gotofritz/fripouille/internal/gitx"
 	"github.com/gotofritz/fripouille/internal/hub"
 	"github.com/gotofritz/fripouille/internal/instance"
-	"github.com/gotofritz/fripouille/internal/report"
 	"github.com/gotofritz/fripouille/internal/scan"
 	"github.com/gotofritz/fripouille/internal/stack"
 	"github.com/gotofritz/fripouille/internal/store"
@@ -57,35 +55,26 @@ type Result struct {
 // Run adopts opts.Name. It writes the store (one commit) and then the
 // instance's .fripouille.yml, which it leaves uncommitted.
 func Run(ctx context.Context, opts Options) (Result, error) {
-	dir, err := findInstance(opts.Cwd)
-	if err != nil {
-		return Result{}, err
-	}
 	h, err := opts.Store.Hub()
 	if err != nil {
 		return Result{}, err
 	}
-	sc, err := scan.Run(ctx, scan.Options{Root: dir, Config: opts.Config, Git: opts.Git, Ignored: h.Ignored})
+	in, err := scan.Locate(ctx, opts.Cwd, opts.Config, opts.Git, h)
 	if err != nil {
 		return Result{}, err
 	}
-	name, project, ok := only(sc.Report)
-	if !ok {
-		return Result{}, fmt.Errorf("%s is not a repository frip can read", dir)
-	}
-	tracked := sc.Files[name] // keyed by the scan's name, which the hub's can differ from
-	name = instanceName(h, dir, name)
+	dir, name := in.Dir, in.Name
 	var comp string
-	files := tracked
+	files := in.Files
 	if strand.RepositoryWide(opts.Strand) {
 		if comp = "."; opts.Component != "" && path.Clean(filepath.ToSlash(opts.Component)) != comp {
 			return Result{}, fmt.Errorf("%s belongs to the whole repository: leave --component out", strand.UnitKey(opts.Strand, opts.Name))
 		}
 	} else {
-		if comp, err = pickComponent(opts.Component, opts.Cwd, dir, project.Components); err != nil {
+		if comp, err = in.Component(opts.Component, opts.Cwd); err != nil {
 			return Result{}, err
 		}
-		files = owned(tracked, comp, project.Components)
+		files = in.Owned(comp)
 	}
 	res := Result{Instance: name, Component: comp, Unit: strand.UnitKey(opts.Strand, opts.Name)}
 	u, err := findUnit(opts.Strand, opts.Name, comp, name, files)
@@ -138,64 +127,6 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 	return res, nil
 }
 
-// findInstance walks up from cwd to the folder holding .fripouille.yml.
-func findInstance(cwd string) (string, error) {
-	if dir, ok := instance.Find(cwd); ok {
-		return dir, nil
-	}
-	return "", fmt.Errorf("%s is not inside an instance (a repository with %s): run frip discover to register it", cwd, instance.FileName)
-}
-
-func only(r report.Report) (string, report.Project, bool) {
-	for name, p := range r.ByProject {
-		return name, p, len(r.ByProject) == 1
-	}
-	return "", report.Project{}, false
-}
-
-// instanceName is the hub's name for dir, else the scan's.
-func instanceName(h hub.Hub, dir, fallback string) string {
-	for name, in := range h.Instances {
-		if filepath.Clean(in.Path) == dir {
-			return name
-		}
-	}
-	return fallback
-}
-
-// pickComponent is the named component, else the nearest one holding cwd,
-// else ".".
-func pickComponent(named, cwd, dir string, comps map[string]report.Component) (string, error) {
-	if named != "" {
-		clean := path.Clean(filepath.ToSlash(named))
-		if _, ok := comps[clean]; !ok && clean != "." {
-			return "", fmt.Errorf("%s is not a component of %s", named, dir)
-		}
-		return clean, nil
-	}
-	rel, err := filepath.Rel(dir, cwd)
-	if err != nil {
-		return ".", nil //nolint:nilerr // cwd is inside dir, found by walking up from it
-	}
-	for p := filepath.ToSlash(rel); p != "."; p = path.Dir(p) {
-		if _, ok := comps[p]; ok {
-			return p, nil
-		}
-	}
-	return ".", nil
-}
-
-// owned lists comp's files, relative to it.
-func owned(files []string, comp string, comps map[string]report.Component) []string {
-	var out []string
-	for _, f := range files {
-		if owner(f, comps) == comp {
-			out = append(out, strings.TrimPrefix(f, comp+"/"))
-		}
-	}
-	return out
-}
-
 // findUnit finds the unit called name among files, relative to comp.
 func findUnit(s strand.Strand, name, comp, inst string, files []string) (strand.Unit, error) {
 	uz, ok := s.(strand.Unitizer)
@@ -237,14 +168,4 @@ func committed(ctx context.Context, git *gitx.Runner, dir, comp string, u strand
 		files[u.Rel(f)] = content
 	}
 	return files, nil
-}
-
-// owner returns the nearest component folder above f, "." when none.
-func owner(f string, comps map[string]report.Component) string {
-	for d := path.Dir(f); d != "."; d = path.Dir(d) {
-		if _, ok := comps[d]; ok {
-			return d
-		}
-	}
-	return "."
 }

@@ -1,6 +1,7 @@
-// Package ghx asks GitHub about a repository's Actions through the user's
-// own gh: only GET requests to fixed paths, never through a shell, always
-// with a timeout and without prompts. It never sees a token.
+// Package ghx asks GitHub about a repository through the user's own gh: only
+// GET requests to fixed paths, never through a shell, always with a timeout
+// and without prompts. It never sees gh's token. Writer is the exception that
+// changes something: a repository's Actions variables and secrets.
 package ghx
 
 import (
@@ -60,7 +61,7 @@ var (
 // exitSignedOut is gh's exit code when it has no login.
 const exitSignedOut = 4
 
-var httpStatus = regexp.MustCompile(`\(HTTP (\d{3})\)`)
+var httpStatus = regexp.MustCompile(`\bHTTP (\d{3})\b`)
 
 // get asks for path and calls decode for each page of the answer. args are
 // further options of gh api.
@@ -123,19 +124,34 @@ func names(list []named) []string {
 	return out
 }
 
-// Variables lists the names of repo's Actions variables ("owner/name"). The
-// values are never kept.
+// Variables lists the names of repo's Actions variables ("owner/name").
 func (r *Runner) Variables(ctx context.Context, repo string) ([]string, error) {
 	var out []string
-	err := r.get(ctx, "repos/"+repo+"/actions/variables?per_page=30", func(d *json.Decoder) error {
+	err := r.eachVariable(ctx, repo, func(name, _ string) { out = append(out, name) })
+	return out, err
+}
+
+// VariableValues are repo's Actions variables with their values.
+func (r *Runner) VariableValues(ctx context.Context, repo string) (map[string]string, error) {
+	out := map[string]string{}
+	err := r.eachVariable(ctx, repo, func(name, value string) { out[name] = value })
+	return out, err
+}
+
+func (r *Runner) eachVariable(ctx context.Context, repo string, do func(name, value string)) error {
+	return r.get(ctx, "repos/"+repo+"/actions/variables?per_page=30", func(d *json.Decoder) error {
 		var page struct {
-			Variables []named `json:"variables"`
+			Variables []struct {
+				Name  string `json:"name"`
+				Value string `json:"value"`
+			} `json:"variables"`
 		}
 		err := d.Decode(&page)
-		out = append(out, names(page.Variables)...)
+		for _, v := range page.Variables {
+			do(v.Name, v.Value)
+		}
 		return err
 	}, "--paginate")
-	return out, err
 }
 
 // Secrets lists the names of repo's Actions secrets.

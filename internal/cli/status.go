@@ -26,7 +26,7 @@ func newStatusCmd(getwd func() (string, error)) *cobra.Command {
 			if err := report.ValidateFormat(format); err != nil {
 				return err
 			}
-			su, err := loadSetup()
+			su, err := loadEnv()
 			if err != nil {
 				return err
 			}

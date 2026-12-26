@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/gotofritz/fripouille/internal/fingerprint"
 	"github.com/gotofritz/fripouille/internal/gitx"
 	"github.com/gotofritz/fripouille/internal/hub"
 )
@@ -88,6 +89,18 @@ func (s *Store) Version(key string, n int) (map[string][]byte, error) {
 	})
 	if err != nil {
 		return nil, fmt.Errorf("store: version %d of %s: %w", n, key, err)
+	}
+	return files, nil
+}
+
+// Verified is Version, checked against the fingerprint h has for it.
+func (s *Store) Verified(h hub.Hub, key string, n int) (map[string][]byte, error) {
+	files, err := s.Version(key, n)
+	if err != nil {
+		return nil, fmt.Errorf("version %d is missing from the store: %w", n, err)
+	}
+	if fingerprint.OfFiles(files) != h.Units[key].Versions[n].Fingerprint {
+		return nil, fmt.Errorf("version %d in the store does not match its fingerprint in the hub", n)
 	}
 	return files, nil
 }

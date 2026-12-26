@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"runtime"
 	"syscall"
 	"time"
 
@@ -41,6 +42,14 @@ func New() *cobra.Command {
 		terminal:  func(in io.Reader, errOut io.Writer) bool { return isTerminal(in) && isTerminal(errOut) },
 		getwd:     os.Getwd,
 		now:       time.Now,
+	}))
+	root.AddCommand(newSetupCmd(setupDeps{
+		asker:    newTerminalSetupAsker,
+		terminal: func(in io.Reader, errOut io.Writer) bool { return isTerminal(in) && isTerminal(errOut) },
+		getwd:    os.Getwd,
+		now:      time.Now,
+		hcp:      loginToHCP,
+		open:     openBrowser(runtime.GOOS),
 	}))
 	root.AddCommand(newInitCmd(initDeps{
 		asker:    newTerminalAsker,

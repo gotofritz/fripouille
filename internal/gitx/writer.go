@@ -159,6 +159,22 @@ func (w *Writer) CreateBranch(ctx context.Context, dir, name, commit string) err
 	return err
 }
 
+// CommitBranch is CommitFiles, then CreateBranch, then AddWorktree unless
+// worktree is "".
+func (w *Writer) CommitBranch(ctx context.Context, dir, parent string, files map[string][]byte, msg, branch, worktree string) error {
+	commit, err := w.CommitFiles(ctx, dir, parent, files, msg)
+	if err != nil {
+		return err
+	}
+	if err := w.CreateBranch(ctx, dir, branch, commit); err != nil {
+		return err
+	}
+	if worktree == "" {
+		return nil
+	}
+	return w.AddWorktree(ctx, dir, worktree, branch)
+}
+
 // AddWorktree checks out branch in a new worktree at path, which must not
 // exist yet.
 func (w *Writer) AddWorktree(ctx context.Context, dir, path, branch string) error {

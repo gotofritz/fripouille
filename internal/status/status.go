@@ -10,7 +10,6 @@ import (
 	"io"
 	"maps"
 	"os"
-	"path"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -381,7 +380,7 @@ func (b *builder) instanceStrand(name string, p report.Project, files []string, 
 	byComp, owned := map[string][]string{}, map[string][]string{}
 	var all []string
 	for _, f := range files {
-		comp := owner(f, p.Components)
+		comp := scan.Owner(f, p.Components)
 		owned[comp] = append(owned[comp], relTo(comp, f))
 		if !s.Includes(f) {
 			continue
@@ -424,7 +423,7 @@ func (b *builder) instanceStrand(name string, p report.Project, files []string, 
 		maps.Copy(comps, p.Components)
 	}
 	if wide || len(all) > 0 {
-		out.MissingUnits = b.missingUnits(s, comps, out, owned)
+		out.MissingUnits = b.missingUnits(s, comps, owned)
 	}
 	if len(all) == 0 && len(out.MissingUnits) == 0 && len(out.NotNeeded) == 0 {
 		return nil
@@ -456,33 +455,13 @@ func (b *builder) notNeeded(inst string, s strand.Strand, have map[string]Compon
 	return out
 }
 
-// missingUnits lists, for each of comps, the units it should have, that the
-// hub has versions of, that neither it nor a folder above it holds, and
-// that are not declared as not needed.
-func (b *builder) missingUnits(s strand.Strand, comps map[string]report.Component, is *InstanceStrand, owned map[string][]string) map[string][]string {
-	uz, ok := s.(strand.Unitizer)
-	if !ok {
-		return nil
-	}
-	held := func(comp, name string) bool {
-		for d := comp; ; d = path.Dir(d) {
-			if _, ok := is.Components[d].Units[name]; ok {
-				return true
-			}
-			if d == "." {
-				return false
-			}
-		}
-	}
-	out := map[string][]string{}
+// missingUnits lists, for each of comps, the units it should have and lacks.
+func (b *builder) missingUnits(s strand.Strand, comps map[string]report.Component, owned map[string][]string) map[string][]string {
+	places := make(map[string]strand.Place, len(comps))
 	for comp, info := range comps {
-		for _, name := range uz.Expected(info.Languages, owned[comp]) {
-			if b.units[strand.UnitKey(s, name)].Latest() > 0 && !held(comp, name) && !slices.Contains(is.NotNeeded[comp], name) {
-				out[comp] = append(out[comp], name)
-			}
-		}
+		places[comp] = strand.Place{Languages: info.Languages, Files: owned[comp], NotNeeded: b.inst.NotNeeded[comp]}
 	}
-	return out
+	return strand.Missing(s, places, stack.Languages(), func(key string) bool { return b.units[key].Latest() > 0 })
 }
 
 // unitsOf reports the units among a component's files.
@@ -537,16 +516,6 @@ func (t targets) add(it strand.Item, file, include string) string {
 	}
 	t.byName[it.Name] = Target{File: file, Kind: kind, Fingerprint: fingerprint.Of(it.Text)}
 	return ""
-}
-
-// owner returns the nearest component folder above f, "." when none.
-func owner(f string, comps map[string]report.Component) string {
-	for dir := path.Dir(f); dir != "."; dir = path.Dir(dir) {
-		if _, ok := comps[dir]; ok {
-			return dir
-		}
-	}
-	return "."
 }
 
 func relTo(comp, f string) string {

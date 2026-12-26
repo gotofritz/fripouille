@@ -23,7 +23,7 @@ func newAdoptCmd(getwd func() (string, error)) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			su, err := loadSetup()
+			su, err := loadEnv()
 			if err != nil {
 				return err
 			}

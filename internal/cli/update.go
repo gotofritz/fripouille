@@ -73,7 +73,7 @@ func newUpdateCmd(deps updateDeps) *cobra.Command {
 			if here && all {
 				return errors.New("--here and --all cannot be combined")
 			}
-			su, err := loadSetup()
+			su, err := loadEnv()
 			if err != nil {
 				return err
 			}

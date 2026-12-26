@@ -1,0 +1,45 @@
+package strand
+
+import "path"
+
+// Place is a component as far as the units it should have go.
+type Place struct {
+	Languages []string
+	// Files are slash separated and relative to the component.
+	Files []string
+	// NotNeeded are the keys of the units it does without on purpose.
+	NotNeeded []string
+}
+
+// Missing lists, by component path, the units of s that a component should
+// have, that are versioned, that neither it nor a folder above it holds, and
+// that it does not do without on purpose. languages are all the languages
+// frip detects.
+func Missing(s Strand, places map[string]Place, languages []string, versioned func(key string) bool) map[string][]string {
+	out := map[string][]string{}
+	uz, ok := s.(Unitizer)
+	if !ok {
+		return out
+	}
+	held := func(comp, name string) bool {
+		for d := comp; ; d = path.Dir(d) {
+			for _, u := range uz.Units(places[d].Files, languages) {
+				if u.Name == name {
+					return true
+				}
+			}
+			if d == "." {
+				return false
+			}
+		}
+	}
+	for comp, p := range places {
+		for _, name := range uz.Expected(p.Languages, p.Files) {
+			key := UnitKey(s, name)
+			if versioned(key) && !contains(p.NotNeeded, key) && !held(comp, name) {
+				out[comp] = append(out[comp], name)
+			}
+		}
+	}
+	return out
+}
