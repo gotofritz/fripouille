@@ -3,6 +3,7 @@ package strand
 import (
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -53,23 +54,26 @@ var targetVariable = regexp.MustCompile(`^\s*((export|unexport|override|private)
 // Special targets (".PHONY") and pattern rules ("%.o") are not targets.
 // As in make, a recipe may come after blank or comment lines; it is not in
 // the block, but the rule then has a recipe and is not an addition.
+// A target in several rules is one item, unless more than one has a recipe:
+// make then uses only the last.
 func (makeStrand) Items(content string) []Item {
 	var items []Item
+	var bare []bool // for each item, whether its rule has no recipe
 	var comments, block []string
 	var names []string
 	inDefine, continued := false, false
 	rule, recipe := "", false // the current rule line, continuations joined, and whether it has a recipe
-	var last []Item           // the items of the last rule, while a recipe may still follow
+	last := 0                 // the first item of the last rule, while a recipe may still follow
 	flush := func() {
 		if names == nil {
 			return
 		}
 		text := []byte(strings.Join(block, "\n") + "\n")
-		start := len(items)
+		last = len(items)
 		for _, n := range names {
 			items = append(items, Item{Name: n, Text: text, Addition: !recipe && onlyPrerequisites(rule)})
+			bare = append(bare, !recipe && !recipeOnLine(rule))
 		}
-		last = items[start:]
 		block, names = nil, nil
 	}
 	for _, line := range normalise(content) {
@@ -94,8 +98,8 @@ func (makeStrand) Items(content string) []Item {
 			flush()
 			comments = nil
 			if line != "" {
-				for i := range last {
-					last[i].Addition = false
+				for i := last; i < len(items); i++ {
+					items[i].Addition, bare[i] = false, false
 				}
 			}
 		case strings.HasPrefix(line, "define ") || line == "define":
@@ -104,7 +108,7 @@ func (makeStrand) Items(content string) []Item {
 			inDefine = true
 		default:
 			flush()
-			last = nil
+			last = len(items)
 			if targets, ok := ruleTargets(line); ok {
 				names, rule, recipe = targets, line, false
 				block = append(append(block, comments...), line)
@@ -114,7 +118,31 @@ func (makeStrand) Items(content string) []Item {
 		continued = names != nil && strings.HasSuffix(line, `\`)
 	}
 	flush()
-	return items
+	return joinRules(items, bare)
+}
+
+// joinRules makes one item of a target's rules when at most one of them has a
+// recipe; bare says, for each item, that its rule has none.
+func joinRules(items []Item, bare []bool) []Item {
+	recipes := map[string]int{}
+	for i, it := range items {
+		if !bare[i] {
+			recipes[it.Name]++
+		}
+	}
+	var out []Item
+	at := map[string]int{}
+	for _, it := range items {
+		i, seen := at[it.Name]
+		if !seen || recipes[it.Name] > 1 {
+			at[it.Name] = len(out)
+			out = append(out, it)
+			continue
+		}
+		out[i].Text = append(slices.Clone(out[i].Text), it.Text...)
+		out[i].Addition = out[i].Addition && it.Addition
+	}
+	return out
 }
 
 // ruleTargets returns the targets a rule line names, or false when the
@@ -139,10 +167,17 @@ func ruleTargets(line string) ([]string, bool) {
 // onlyPrerequisites reports whether a rule line names prerequisites and
 // has no recipe after a ";".
 func onlyPrerequisites(rule string) bool {
+	return afterColon(rule) != "" && !recipeOnLine(rule)
+}
+
+// recipeOnLine reports whether a rule line has a recipe after a ";".
+func recipeOnLine(rule string) bool { return strings.Contains(afterColon(rule), ";") }
+
+// afterColon is what a rule line has after its targets, without a comment.
+func afterColon(rule string) string {
 	rule, _, _ = strings.Cut(rule, "#")
 	_, rest, _ := strings.Cut(rule, ":")
-	rest = strings.TrimSpace(strings.TrimPrefix(rest, ":"))
-	return rest != "" && !strings.Contains(rest, ";")
+	return strings.TrimSpace(strings.TrimPrefix(rest, ":"))
 }
 
 // Shared includes are "mk/<name>.mk", with helper files in "mk/<name>/".
