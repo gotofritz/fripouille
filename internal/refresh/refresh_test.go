@@ -72,7 +72,7 @@ func TestRun(t *testing.T) {
 			write(t, filepath.Join(dir, "README.md"), "mine")
 			git(t, dir, "add", ".")
 		}, "unsaved changes", true},
-		{"untracked", behind, func(dir string) { write(t, filepath.Join(dir, "todo.txt"), "mine") }, "unsaved changes", true},
+		{"untracked", behind, func(dir string) { write(t, filepath.Join(dir, "todo.txt"), "mine") }, "", false},
 	}
 	insts, before := map[string]status.Instance{}, map[string]string{}
 	for _, tc := range cases {
@@ -102,6 +102,11 @@ func TestRun(t *testing.T) {
 		if tc.left == "" {
 			if head := git(t, dir, "rev-parse", "main"); got[i].Left != nil || head != git(t, seed, "rev-parse", "HEAD") {
 				t.Errorf("%s: left: %v, main at %s", tc.name, got[i].Left, head)
+			}
+			if tc.name == "untracked" {
+				if todo, err := os.ReadFile(filepath.Join(dir, "todo.txt")); err != nil || string(todo) != "mine" {
+					t.Errorf("todo.txt = %q, %v, want it kept", todo, err)
+				}
 			}
 			continue
 		}

@@ -69,7 +69,8 @@ func TestStatus_behind(t *testing.T) {
 
 func TestStatus_pull(t *testing.T) {
 	e, latest := newCopiesEnv(t, "a", "b", "current", "dirty")
-	writeFile(t, filepath.Join(e.root, "dirty", "todo.txt"), "mine")
+	writeFile(t, filepath.Join(e.root, "dirty", "Makefile"), "help:\n\techo mine\n")
+	writeFile(t, filepath.Join(e.root, "b", "todo.txt"), "mine")
 	writeFile(t, filepath.Join(e.root, "current", "todo.txt"), "mine")
 	stdout, stderr, err := runStatus(t, e.root, "--root", e.root, "--pull")
 	if err != nil {

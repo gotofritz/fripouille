@@ -64,8 +64,8 @@ Three things to know before you start:
 
 - **frip does not touch your work in progress.** What it adds or updates goes to
   a new branch for you to review. Your checked-out branch, index and files stay as
-  they are. Only [`frip status --pull`](#copies-behind-github) changes them, when there is
-  nothing unsaved.
+  they are. Only [`frip status --pull`](#copies-behind-github) changes them, when no
+  file that git tracks has unsaved changes.
 - **frip changes nothing on GitHub unless you ask.** Only four commands do, and all
   ask first. With `--pr`, [`frip discover`](#discover-pull-requests),
   [`frip update`](#pull-requests), [`frip setup`](#setup-pull-requests) and
@@ -848,11 +848,13 @@ frip status --pull
 It asks nothing, because it only moves `main` forward to what is on GitHub. It leaves a
 copy alone, says why, and goes on with the others, when:
 
-- **it has unsaved changes**: modified, staged or untracked files. Files that git ignores
-  do not count
+- **it has unsaved changes**: modified or staged files
 - **another branch is checked out**, or none. frip does not switch branches for you
 - **its `main` has commits that GitHub does not**
-- **an ignored file is in the way** of a new one, such as your own `.env`
+- **an untracked file is in the way** of a new one with the same name
+
+Other untracked files stay as they are. A file that git ignores is replaced when GitHub has
+one with the same name, as `git pull` does.
 
 Commit, stash or push, and run it again. Inside a repository it pulls only that one. It does
 not run the repository's git hooks.

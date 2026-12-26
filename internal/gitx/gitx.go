@@ -146,6 +146,16 @@ func (r *Runner) Dirty(ctx context.Context, dir string) (bool, error) {
 	return strings.TrimSpace(out) != "", nil
 }
 
+// TrackedChanges reports whether the repository at dir has modified or
+// staged files. Untracked files do not count.
+func (r *Runner) TrackedChanges(ctx context.Context, dir string) (bool, error) {
+	out, err := r.Run(ctx, dir, "status", "--porcelain", "--untracked-files=no")
+	if err != nil {
+		return false, err
+	}
+	return strings.TrimSpace(out) != "", nil
+}
+
 // lastCommitChunk bounds the paths passed to one git log call.
 const lastCommitChunk = 200
 

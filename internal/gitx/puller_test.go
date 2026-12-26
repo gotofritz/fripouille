@@ -73,16 +73,35 @@ func TestPuller(t *testing.T) {
 
 	t.Run("ignored file in the way", func(t *testing.T) {
 		origin, clone, _ := behindClone(t)
-		addOnGitHub(t, origin, ".env.example", "theirs")
+		newest := addOnGitHub(t, origin, ".env.example", "theirs")
 		put(t, filepath.Join(clone, ".git", "info", "exclude"), ".env*\n")
 		put(t, filepath.Join(clone, ".env.example"), "mine")
+		if err := p.Pull(ctx, clone, "main"); err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := os.ReadFile(filepath.Join(clone, ".env.example")); string(got) != "theirs" {
+			t.Errorf(".env.example = %q, want the one from GitHub", got)
+		}
+		if got := gitDo(t, clone, "rev-parse", "main"); got != newest {
+			t.Errorf("main is at %s, want %s", got, newest)
+		}
+	})
+
+	t.Run("untracked file in the way", func(t *testing.T) {
+		origin, clone, _ := behindClone(t)
+		addOnGitHub(t, origin, "a.txt", "theirs")
+		addOnGitHub(t, origin, "todo.txt", "theirs")
+		put(t, filepath.Join(clone, "todo.txt"), "mine")
 		before := gitDo(t, clone, "rev-parse", "main")
 		err := p.Pull(ctx, clone, "main")
-		if err == nil || !strings.Contains(err.Error(), ".env.example") || strings.Contains(err.Error(), "\n") {
+		if err == nil || !strings.Contains(err.Error(), "todo.txt") || strings.Contains(err.Error(), "\n") {
 			t.Errorf("Pull() = %v, want one line naming the file", err)
 		}
-		if got, _ := os.ReadFile(filepath.Join(clone, ".env.example")); string(got) != "mine" {
-			t.Errorf(".env.example = %q, want it kept", got)
+		if got, _ := os.ReadFile(filepath.Join(clone, "todo.txt")); string(got) != "mine" {
+			t.Errorf("todo.txt = %q, want it kept", got)
+		}
+		if got := gitDo(t, clone, "status", "--porcelain"); got != "?? todo.txt" {
+			t.Errorf("status = %q, want only the untracked file", got)
 		}
 		if after := gitDo(t, clone, "rev-parse", "main"); after != before {
 			t.Errorf("main moved to %s", after)
