@@ -19,6 +19,9 @@ const branchPrefix = "frip/update-"
 const (
 	planPoll     = 10 * time.Second
 	planPatience = 5 * time.Minute
+	// planTries is how often in a row reading a plan may fail: a run's log
+	// can be out of reach just after it finishes.
+	planTries = 3
 )
 
 // GitHub is what Make, Open and Merge ask of GitHub.
@@ -159,6 +162,7 @@ func description(ip InstancePlan) string {
 func Merge(ctx context.Context, opts Options, pulls []Pull, report func(Outcome) error) error {
 	deadline := opts.Now().Add(planPatience)
 	var waiting []Pull
+	failures := map[string]int{}
 	for _, p := range pulls {
 		if p.Workflow != "" {
 			waiting = append(waiting, p)
@@ -172,8 +176,15 @@ func Merge(ctx context.Context, opts Options, pulls []Pull, report func(Outcome)
 		last := opts.Now().Add(planPoll).After(deadline)
 		var still []Pull
 		for _, p := range waiting {
-			out, decided := readPlan(ctx, opts, p)
-			if !decided && !last {
+			out, state, err := readPlan(ctx, opts, p)
+			again := err == nil && state == ghx.PlanWaiting
+			if err != nil {
+				failures[p.URL]++
+				again = failures[p.URL] < planTries
+			} else {
+				delete(failures, p.URL)
+			}
+			if again && !last {
 				still = append(still, p)
 				continue
 			}
@@ -194,27 +205,26 @@ func Merge(ctx context.Context, opts Options, pulls []Pull, report func(Outcome)
 	return nil
 }
 
-// readPlan decides on a pull request that changes settings; false while its
-// plan has not finished.
-func readPlan(ctx context.Context, opts Options, p Pull) (Outcome, bool) {
+// readPlan decides on a pull request that changes settings, by what its plan
+// says now.
+func readPlan(ctx context.Context, opts Options, p Pull) (Outcome, ghx.PlanState, error) {
 	plan, err := opts.GitHub.Plan(ctx, p.Repo, p.Workflow, p.Commit)
 	out := Outcome{Pull: p, PlanURL: plan.URL}
 	if err != nil {
 		out.Reason = "its Terraform plan could not be read: " + err.Error()
-		return out, true
+		return out, plan.State, err
 	}
 	switch plan.State {
 	case ghx.PlanEmpty:
-		return mergeOne(ctx, opts, out), true
+		out = mergeOne(ctx, opts, out)
 	case ghx.PlanChanges:
 		out.Reason = "its Terraform plan shows changes, so read it first"
 	case ghx.PlanFailed:
 		out.Reason = "its Terraform plan failed"
 	default:
 		out.Reason = "its Terraform plan has not finished"
-		return out, false
 	}
-	return out, true
+	return out, plan.State, nil
 }
 
 // mergeOne sets out's pull request to merge, unless nothing would check it.

@@ -177,7 +177,7 @@ func TestRunner_errors(t *testing.T) {
 		{"signed-out", "gh is not signed in: run gh auth login"},
 		{"bad-token", "gh is not signed in: run gh auth login"},
 		{"offline", "GitHub cannot be reached"},
-		{"slow", "GitHub cannot be reached"},
+		{"slow", "GitHub did not answer in time"},
 		{"refused", "GitHub refused (HTTP 403)"},
 		{"not-found", "GitHub refused (HTTP 404)"},
 		{"broken", "GitHub answered with HTTP 502"},

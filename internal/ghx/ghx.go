@@ -56,6 +56,7 @@ var (
 	errMissing     = errors.New("gh is not installed")
 	errSignedOut   = errors.New("gh is not signed in: run gh auth login")
 	errUnreachable = errors.New("GitHub cannot be reached")
+	errSlow        = errors.New("GitHub did not answer in time")
 	errUnreadable  = errors.New("gh gave an answer frip cannot read")
 )
 
@@ -75,6 +76,9 @@ func (r *Runner) raw(ctx context.Context, path string, args ...string) ([]byte, 
 	cmd.Env = append(os.Environ(), "GH_PROMPT_DISABLED=1", "GH_NO_UPDATE_NOTIFIER=1", "GH_FORCE_TTY=", "CLICOLOR_FORCE=")
 	cmd.WaitDelay = time.Second // a child of gh may keep the output open
 	out, err := cmd.Output()
+	if err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return nil, errSlow
+	}
 	if err != nil {
 		return nil, cause(err)
 	}

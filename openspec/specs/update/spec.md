@@ -162,7 +162,7 @@ With `--pr`, frip SHALL set each pull request it opened to be squash-merged once
 - **THEN** `b`'s pull request stays open, and frip says that it is for the user to merge
 
 ### Requirement: Merging a settings update
-When a pull request changes files of `github/settings`, frip SHALL first wait for its Terraform plan, for at most five minutes in all, and SHALL set it to merge only when the plan succeeded and says that there are no changes. In every other case, including a plan frip cannot read, frip SHALL leave the pull request open, say why, and print the address of the plan when there is one.
+When a pull request changes files of `github/settings`, frip SHALL first wait for its Terraform plan, for at most five minutes in all, and SHALL set it to merge only when the plan succeeded and says that there are no changes. When reading a plan fails, frip SHALL try again, up to three times in a row. In every other case, including a plan frip still cannot read, frip SHALL leave the pull request open, say why, and print the address of the plan when there is one.
 
 #### Scenario: Plan without changes
 - **WHEN** the plan of `a`'s pull request says `No changes`
@@ -175,6 +175,10 @@ When a pull request changes files of `github/settings`, frip SHALL first wait fo
 #### Scenario: Plan not finished
 - **WHEN** five minutes pass and `c`'s plan is still waiting to run
 - **THEN** `c`'s pull request stays open and frip says that its plan has not finished
+
+#### Scenario: Log out of reach at first
+- **WHEN** reading the finished plan of `e`'s pull request fails twice, and the third time it says `No changes`
+- **THEN** the pull request is set to merge when `e`'s required checks pass
 
 #### Scenario: Only the version number changes
 - **WHEN** `d` already has the content of version 2, so the update only records the version in `.fripouille.yml`

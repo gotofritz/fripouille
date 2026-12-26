@@ -23,6 +23,7 @@ type github struct {
 	checks    map[string][]string
 	// plans are the answers to each question about a plan; the last stays.
 	plans      map[string][]ghx.Plan
+	planErrors map[string]int // failures before the first answer
 	refusePull map[string]bool
 	refuseAuto map[string]bool
 	pulls      map[string]ghx.PullRequest
@@ -52,6 +53,10 @@ func (g *github) RequiredChecks(_ context.Context, repo, branch string) ([]strin
 func (g *github) Plan(_ context.Context, repo, file, commit string) (ghx.Plan, error) {
 	if file != "terraform.yml" || len(commit) < 40 {
 		return ghx.Plan{}, errors.New("wrong question")
+	}
+	if g.planErrors[repo] > 0 {
+		g.planErrors[repo]--
+		return ghx.Plan{}, errors.New("GitHub cannot be reached")
 	}
 	left := g.plans[repo]
 	if len(left) == 0 {
@@ -84,7 +89,7 @@ func pullURL(repo string) string { return "https://github.com/" + repo + "/pull/
 func newGitHub(t *testing.T) *github {
 	t.Helper()
 	g := &github{root: t.TempDir(), open: map[string][]string{}, checks: map[string][]string{}, plans: map[string][]ghx.Plan{},
-		refusePull: map[string]bool{}, refuseAuto: map[string]bool{}, pulls: map[string]ghx.PullRequest{}, merged: map[string]string{}}
+		planErrors: map[string]int{}, refusePull: map[string]bool{}, refuseAuto: map[string]bool{}, pulls: map[string]ghx.PullRequest{}, merged: map[string]string{}}
 	// git reaches git@github.com:<repo>.git through this instead of ssh: the
 	// last argument is the command to run there.
 	ssh := filepath.Join(t.TempDir(), "ssh")
@@ -345,6 +350,7 @@ func TestMerge(t *testing.T) {
 		"failed":        {{State: ghx.PlanFailed, URL: run}},
 		"late":          {{State: ghx.PlanWaiting, URL: run}},
 		"unreadable":    nil,
+		"flaky":         {{State: ghx.PlanEmpty, URL: run}},
 	} {
 		settingsInstance(t, e, g, name, false)
 		g.plans["me/"+name] = plans
@@ -356,6 +362,7 @@ func TestMerge(t *testing.T) {
 		}
 	}
 	g.refuseAuto[pullURL("me/refused")] = true
+	g.planErrors["me/flaky"] = 2
 
 	o := e.prOpts(g)
 	start := o.Now()
@@ -382,6 +389,7 @@ func TestMerge(t *testing.T) {
 		"changes":       {false, "plan shows changes", run},
 		"failed":        {false, "plan failed", run},
 		"late":          {false, "plan has not finished", run},
+		"flaky":         {true, "", run},
 		"unreadable":    {false, "cannot be reached", ""},
 		"number":        {true, "", ""},
 	} {
@@ -394,8 +402,8 @@ func TestMerge(t *testing.T) {
 			t.Errorf("%s: set to merge at %q", name, commit)
 		}
 	}
-	if len(got) != 10 {
-		t.Errorf("%d outcomes, want 10", len(got))
+	if len(got) != 11 {
+		t.Errorf("%d outcomes, want 11", len(got))
 	}
 }
 
