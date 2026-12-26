@@ -137,7 +137,7 @@ Before it changes anything, `frip setup` SHALL list every change it will make, n
 - **THEN** frip asked one question that named the ten, and opens ten pull requests
 
 ### Requirement: Setup refusals
-`frip setup` SHALL change nothing and exit with a non-zero status, saying what to do, when the strand is unknown, the working folder is not in an instance and only one can be set up, the instance file has uncommitted changes and `--pr` is not given, the store has no version of the settings unit, or the instance declares it as not needed; and, for github, when there is no GitHub `origin`, the repository is not public, `gh` is missing, signed out or lacks admin access, or there is no HCP Terraform login.
+`frip setup` SHALL change nothing, say what to do and exit with a non-zero status when the strand is unknown, the working folder is not in an instance and only one can be set up, the instance file has uncommitted changes (without `--pr`), the store has no settings unit, or the instance declares it as not needed; and, for github, when there is no GitHub `origin`, the repository is not public, `gh` is missing, signed out or lacks admin access, or there is no HCP Terraform login.
 
 #### Scenario: Private repository
 - **WHEN** the repository is private and the user runs `frip setup github`
