@@ -72,7 +72,7 @@ A unit SHALL have one fingerprint, over the path, as in the store, and content o
 - **THEN** their `make/go` fingerprints are equal
 
 ### Requirement: Units a repository does not need
-A repository's `.fripouille.yml` SHALL accept a `not_needed` map from component path to a list of unit keys, written by the user. It declares that the component does without those units on purpose. A key that is not a unit of any strand SHALL be a warning, and SHALL otherwise be ignored. No frip command SHALL add or remove entries. When the component holds a unit it declares as not needed, `frip status` SHALL warn, naming both, and report the unit as if it were not declared.
+A repository's `.fripouille.yml` SHALL accept a `not_needed` map from component path to a list of unit keys. It declares that the component does without those units on purpose. A key that is not a unit of any strand SHALL be a warning, and SHALL otherwise be ignored. When the component holds a unit it declares as not needed, `frip status` SHALL warn, naming both, and report the unit as if it were not declared.
 
 #### Scenario: Declared
 - **WHEN** `.fripouille.yml` has `not_needed: { .: [github/settings] }`
@@ -89,3 +89,10 @@ A repository's `.fripouille.yml` SHALL accept a `not_needed` map from component 
 #### Scenario: Changed mind
 - **WHEN** the user deletes the entry
 - **THEN** the next `frip status` lists the unit as missing again
+
+### Requirement: Who writes not_needed
+The user SHALL write the `not_needed` entries. frip SHALL add one only when the user marks a repository in the list of `frip setup --pr`, in a pull request, and SHALL never remove one.
+
+#### Scenario: Unit set up elsewhere
+- **WHEN** the user runs `frip setup`, `frip update`, `frip adopt` or `frip status` without marking a repository
+- **THEN** no `not_needed` entry changes

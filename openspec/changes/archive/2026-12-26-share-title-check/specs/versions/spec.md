@@ -1,5 +1,14 @@
 # Spec Delta
 
+## ADDED Requirements
+
+### Requirement: Who writes not_needed
+The user SHALL write the `not_needed` entries. frip SHALL add one only when the user marks a repository in the list of `frip setup --pr`, in a pull request, and SHALL never remove one.
+
+#### Scenario: Unit set up elsewhere
+- **WHEN** the user runs `frip setup`, `frip update`, `frip adopt` or `frip status` without marking a repository
+- **THEN** no `not_needed` entry changes
+
 ## MODIFIED Requirements
 
 ### Requirement: Unit identity
@@ -35,3 +44,22 @@ The content of each version SHALL be kept in the store in the folder `units/<uni
 #### Scenario: Unit of the whole repository
 - **WHEN** version 1 of `github/settings` was adopted
 - **THEN** the store has `units/github/settings/1/infra/versions.tf` and `units/github/settings/1/.github/workflows/terraform.yml`
+
+### Requirement: Units a repository does not need
+A repository's `.fripouille.yml` SHALL accept a `not_needed` map from component path to a list of unit keys. It declares that the component does without those units on purpose. A key that is not a unit of any strand SHALL be a warning, and SHALL otherwise be ignored. When the component holds a unit it declares as not needed, `frip status` SHALL warn, naming both, and report the unit as if it were not declared.
+
+#### Scenario: Declared
+- **WHEN** `.fripouille.yml` has `not_needed: { .: [github/settings] }`
+- **THEN** component `.` is recorded as not needing that unit
+
+#### Scenario: Declared and present
+- **WHEN** component `.` declares `make/go` as not needed and has `mk/go.mk`
+- **THEN** `frip status` warns that `make/go` is declared as not needed but is there, and reports its version state
+
+#### Scenario: Misspelt unit
+- **WHEN** `not_needed` lists `github/setings`
+- **THEN** a warning names it as not a unit, and the rest of the file is used
+
+#### Scenario: Changed mind
+- **WHEN** the user deletes the entry
+- **THEN** the next `frip status` lists the unit as missing again
