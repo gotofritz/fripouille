@@ -9,7 +9,7 @@ it last received, so drift and updates can be stated exactly.
 ## Requirements
 
 ### Requirement: Unit identity
-A unit SHALL be a piece of a strand that frip versions as a whole, identified by the strand and the unit's name, written `<strand>/<name>`. The make units SHALL be the shared includes, each held by a component; no other target or Makefile SHALL be a unit. The github units SHALL be `github/settings` and `github/pr-title`, held by component `.` for the whole instance. Neither function nor repository SHALL be part of the key.
+A unit SHALL be a piece of a strand that frip versions as a whole, identified by the strand and the unit's name, written `<strand>/<name>`. The make units SHALL be the shared includes, each held by a component; no other target or Makefile SHALL be a unit. The github units SHALL be `settings`, `pr-title`, `audit-python`, `audit-go`, `audit-javascript` and `release-go`, held by component `.` for the whole instance. Neither function nor repository SHALL be part of the key.
 
 #### Scenario: Unit key
 - **WHEN** go cli component `api/.` and go library component `lib/.` both have `mk/go.mk`

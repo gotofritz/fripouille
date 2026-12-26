@@ -109,11 +109,20 @@ func TestGithub_units(t *testing.T) {
 	}
 }
 
-func TestGithub_expectedEverywhere(t *testing.T) {
-	want := []string{"pr-title", "settings"}
-	if got := githubUnits(t).Expected(nil, nil); !reflect.DeepEqual(got, want) {
-		t.Errorf("Expected() = %v, want %v", got, want)
+func TestGithub_expected(t *testing.T) {
+	for _, tt := range []struct{ languages, want []string }{
+		{nil, []string{"pr-title", "settings"}},
+		{[]string{"swift", "terraform"}, []string{"pr-title", "settings"}},
+		{[]string{"python"}, []string{"audit-python", "pr-title", "settings"}},
+		{[]string{"go"}, []string{"audit-go", "pr-title", "release-go", "settings"}},
+		{[]string{"javascript"}, []string{"audit-javascript", "pr-title", "settings"}},
+		{[]string{"python", "typescript"}, []string{"audit-javascript", "audit-python", "pr-title", "settings"}},
+	} {
+		if got := githubUnits(t).Expected(tt.languages, nil); !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("Expected(%v) = %v, want %v", tt.languages, got, tt.want)
+		}
 	}
+	want := []string{"audit-go", "audit-javascript", "audit-python", "pr-title", "release-go", "settings"}
 	if got := githubUnits(t).UnitNames(known); !reflect.DeepEqual(got, want) {
 		t.Errorf("UnitNames() = %v, want %v", got, want)
 	}
@@ -134,6 +143,28 @@ func TestGithub_titleUnit(t *testing.T) {
 	}
 	if _, ok := githubStrand(t).(strand.Needer).Needs("pr-title"); ok {
 		t.Error("the title check needs something on GitHub")
+	}
+}
+
+func TestGithub_languageUnits(t *testing.T) {
+	const dir = ".github/workflows/"
+	uz := githubUnits(t)
+	for name, files := range map[string][]string{
+		"audit-go":         {dir + "audit-go.yml"},
+		"audit-javascript": {dir + "audit-javascript.yml"},
+		"audit-python":     {dir + "audit-python.yml"},
+		"release-go":       {dir + "auto-release.yml", dir + "release.yml"},
+	} {
+		want := strand.Unit{Name: name, Main: files[0], Files: files, Scope: files}
+		if got := uz.Units(append([]string{dir + "ci.yml"}, files...), known); !reflect.DeepEqual(got, []strand.Unit{want}) {
+			t.Errorf("Units() = %+v, want only %+v", got, want)
+		}
+		if _, ok := githubStrand(t).(strand.Needer).Needs(name); ok {
+			t.Errorf("%s needs something on GitHub", name)
+		}
+	}
+	if got := uz.Units([]string{dir + "release.yml"}, known); len(got) != 0 {
+		t.Errorf("a release workflow of its own: Units() = %+v, want none", got)
 	}
 }
 
@@ -161,7 +192,7 @@ func TestUnitizer_messages(t *testing.T) {
 	if got := unitizer(t).Main("go"); got != "mk/go.mk" {
 		t.Errorf("make Main() = %q", got)
 	}
-	if got := githubUnits(t).NotUnit("ci", known); !strings.Contains(got, "ci is not a unit") || !strings.Contains(got, "pr-title and settings") {
+	if got := githubUnits(t).NotUnit("ci", known); !strings.Contains(got, "ci is not a unit") || !strings.Contains(got, "pr-title, release-go and settings") {
 		t.Errorf("github NotUnit() = %q", got)
 	}
 	if got := unitizer(t).NotUnit("seed", known); !strings.Contains(got, "seed is not a shared include") || !strings.Contains(got, "go, python") {

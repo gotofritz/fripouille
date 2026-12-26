@@ -419,7 +419,9 @@ func (b *builder) instanceStrand(name string, p report.Project, files []string, 
 	}
 	out.NotNeeded = b.notNeeded(name, s, out.Components)
 	comps := map[string]report.Component{".": noComponent}
-	if !wide {
+	if wide {
+		comps["."] = report.Component{Languages: report.Languages(p.Components)}
+	} else {
 		maps.Copy(comps, p.Components)
 	}
 	if wide || len(all) > 0 {

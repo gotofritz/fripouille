@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -51,6 +52,16 @@ type Component struct {
 	FunctionDetected string   `yaml:"function_detected" json:"function_detected"`
 	FunctionDeclared string   `yaml:"function_declared" json:"function_declared"`
 	Evidence         []string `yaml:"evidence" json:"evidence"`
+}
+
+// Languages are those of all comps, sorted.
+func Languages(comps map[string]Component) []string {
+	var out []string
+	for _, c := range comps {
+		out = append(out, c.Languages...)
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 // Strand is one strand's data for a project. Strand changes fill it in.

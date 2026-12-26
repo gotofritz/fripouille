@@ -466,6 +466,27 @@ func TestGitHub_unitNotInTheStore(t *testing.T) {
 	wants(t, describe(p), "add github/settings version 1", "the store has no github/pr-title", "frip adopt github pr-title")
 }
 
+func TestGitHub_unitsOfALanguage(t *testing.T) {
+	w := newWorld(t)
+	w.titleCheck(t)
+	w.version(t, "github/audit-python", 1, map[string]string{".github/workflows/audit-python.yml": "py\n"})
+	w.version(t, "github/audit-go", 1, map[string]string{".github/workflows/audit-go.yml": "go\n"})
+	yml := "components: {}\nnot_needed:\n  .: [github/settings]\n"
+	dir := w.repo(t, "shop", map[string]string{".fripouille.yml": yml, "server/pyproject.toml": ""})
+	opts := w.options(t, dir)
+	offline(t, w, &opts)
+
+	p := plan(t, opts)
+	wants(t, describe(p), "github/audit-python version 1", "github/pr-title version 1")
+	if text := describe(p); strings.Contains(text, "-go") {
+		t.Errorf("a Go unit is mentioned: %s", text)
+	}
+	opts.Unit = "audit-go"
+	if p := plan(t, opts); len(p.Steps)+len(p.Notes)+len(p.Leave) != 0 {
+		t.Errorf("audit-go: plan = %s, want nothing", describe(p))
+	}
+}
+
 func TestGitHub_notRecorded(t *testing.T) {
 	for name, tt := range map[string]struct {
 		content, yml string
