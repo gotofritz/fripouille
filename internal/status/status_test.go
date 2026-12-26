@@ -98,6 +98,9 @@ func run(t *testing.T, opts status.Options) status.Result {
 		opts.Config.MaxDepth = 2
 	}
 	opts.Now = fixedNow
+	if gh, ok := opts.GitHub.(*fakeGitHub); ok {
+		gh.root = opts.Root
+	}
 	res, err := status.Run(context.Background(), opts)
 	if err != nil {
 		t.Fatalf("Run() error = %v", err)

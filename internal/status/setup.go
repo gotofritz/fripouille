@@ -18,6 +18,7 @@ import (
 type GitHub interface {
 	Variables(ctx context.Context, repo string) ([]string, error)
 	Secrets(ctx context.Context, repo string) ([]string, error)
+	LatestCommit(ctx context.Context, repo, branch string) (string, error)
 	LastPushRun(ctx context.Context, repo, workflow string) (*ghx.Run, error)
 	Repository(ctx context.Context, repo string) (ghx.Repository, error)
 	RequiredChecks(ctx context.Context, repo, branch string) ([]string, error)
@@ -100,9 +101,9 @@ func needsSetup(s strand.Strand, is *InstanceStrand) bool {
 }
 
 // checkSetups sets Setup on every unit of the report that needs something
-// on GitHub, asking about all of them at the same time. It returns one
-// warning per reason that kept some from being checked.
-func checkSetups(ctx context.Context, gh GitHub, strands []strand.Strand, insts map[string]Instance, workflows map[string]ownWorkflows) []string {
+// on GitHub, asking about all of them at the same time. It returns the
+// instances that could not be checked, by reason.
+func checkSetups(ctx context.Context, gh GitHub, strands []strand.Strand, insts map[string]Instance, workflows map[string]ownWorkflows) map[string][]string {
 	var wg sync.WaitGroup
 	var mu sync.Mutex               // guards the maps below and the report
 	failed := map[string][]string{} // reason -> instances
@@ -139,13 +140,7 @@ func checkSetups(ctx context.Context, gh GitHub, strands []strand.Strand, insts 
 		}
 	}
 	wg.Wait()
-	var warnings []string
-	for _, reason := range sortedKeys(failed) {
-		names := failed[reason]
-		slices.Sort(names)
-		warnings = append(warnings, fmt.Sprintf("GitHub setup of %s not checked: %s", strings.Join(slices.Compact(names), ", "), reason))
-	}
-	return warnings
+	return failed
 }
 
 // checkSetup compares what a unit needs with what repo has. On an error the

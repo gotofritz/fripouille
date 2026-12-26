@@ -573,3 +573,7 @@ func TestGitHub_requiredChecks(t *testing.T) {
 	apply(t, plan(t, w.options(t, dir)))
 	wants(t, git(t, dir, "show", "frip/setup-github:infra/main.tf"), "required_checks = [\n    \"Build & Test\",\n    \"Lint\",\n  ]\n")
 }
+
+func (g *fakeGitHub) LatestCommit(context.Context, string, string) (string, error) {
+	return "", errors.New("not asked in these tests")
+}

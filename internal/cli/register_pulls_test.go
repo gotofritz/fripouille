@@ -21,7 +21,8 @@ func pullOf(repo string) string { return "https://github.com/me/" + repo + "/pul
 // in the returned folder.
 func newGitHubEnv(t *testing.T) (e env, bare string) {
 	t.Helper()
-	e, bare = newEnv(t), gitHubFolder(t)
+	e, bare = newEnv(t), t.TempDir()
+	fakeSSH(t, bare)
 	for _, name := range []string{"b", "c"} {
 		dir := filepath.Join(e.root, name)
 		cleanRepo(t, dir)

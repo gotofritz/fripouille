@@ -69,11 +69,9 @@ func (g *fakePulls) MergeWhenReady(_ context.Context, url, _ string) error {
 	return nil
 }
 
-// gitHubFolder is a new folder in which git finds the repositories of
-// github.com.
-func gitHubFolder(t *testing.T) string {
+// fakeSSH makes git find the repositories of github.com in the folder root.
+func fakeSSH(t *testing.T, root string) {
 	t.Helper()
-	root := t.TempDir()
 	ssh := filepath.Join(t.TempDir(), "ssh")
 	// The last argument is the command to run on github.com.
 	script := "#!/bin/sh\nfor c; do :; done\ncd '" + root + "' && exec sh -c \"$c\"\n"
@@ -82,7 +80,6 @@ func gitHubFolder(t *testing.T) string {
 	}
 	t.Setenv("GIT_SSH", ssh)
 	t.Setenv("GIT_SSH_VARIANT", "simple")
-	return root
 }
 
 // newPullsEnv is newUpdateEnv with a second instance, b, like a, both with
@@ -90,7 +87,8 @@ func gitHubFolder(t *testing.T) string {
 func newPullsEnv(t *testing.T) updateEnv {
 	t.Helper()
 	e := newUpdateEnv(t)
-	root := gitHubFolder(t)
+	root := t.TempDir()
+	fakeSSH(t, root)
 
 	b := filepath.Join(e.cwd, "b")
 	gitT(t, e.cwd, "clone", "-q", e.inst, b)
