@@ -321,7 +321,7 @@ When it covers several instances, `frip setup` SHALL skip one that declares ever
 - **THEN** every instance that lacks the title check gets a pull request, the private one too
 
 ### Requirement: One open setup at a time
-With `--pr`, `frip setup` SHALL skip an instance whose GitHub repository has an open pull request from a `frip/setup-`, `frip/update-` or `frip/adopt-` branch of that same repository, and SHALL print its address.
+With `--pr`, `frip setup` SHALL skip an instance whose GitHub repository has an open pull request from a `frip/setup-`, `frip/update-`, `frip/adopt-` or `frip/discover-` branch of that same repository, and SHALL print its address.
 
 #### Scenario: Run twice
 - **WHEN** the user runs `frip setup github --pr` again before merging `a`'s pull request
@@ -329,6 +329,10 @@ With `--pr`, `frip setup` SHALL skip an instance whose GitHub repository has an 
 
 #### Scenario: Adopt still open
 - **WHEN** `a` has an open pull request from `frip adopt --pr` and the user runs `frip setup github --pr`
+- **THEN** `a` is skipped with the address of that pull request
+
+#### Scenario: Registration still open
+- **WHEN** `a` has an open pull request from `frip discover --pr` and the user runs `frip setup github --pr`
 - **THEN** `a` is skipped with the address of that pull request
 
 ### Requirement: What a setup's pull request needs

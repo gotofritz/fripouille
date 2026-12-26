@@ -11,9 +11,11 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gotofritz/fripouille/internal/gitx"
 	"github.com/gotofritz/fripouille/internal/hub"
+	"github.com/gotofritz/fripouille/internal/pulls"
 	"github.com/gotofritz/fripouille/internal/store"
 )
 
@@ -56,10 +58,12 @@ func cleanRepo(t *testing.T, dir string) {
 
 // scripted answers from a list, and runs a hook before each dirty answer.
 type scripted struct {
-	answers  []Choice
-	asked    []string
-	onDirty  func(project string)
-	unignore bool
+	answers []Choice
+	asked   []string
+	// components are those of each question about a new project.
+	components []string
+	onDirty    func(project string)
+	unignore   bool
 }
 
 func (s *scripted) AskUnignore(path, entry string, wildcard bool) (bool, error) {
@@ -76,8 +80,9 @@ func (s *scripted) next() Choice {
 	return c
 }
 
-func (s *scripted) Ask(project string, _ []string) (Choice, error) {
+func (s *scripted) Ask(project string, components []string, _ bool) (Choice, error) {
 	s.asked = append(s.asked, project)
+	s.components = append(s.components, strings.Join(components, ", "))
 	return s.next(), nil
 }
 
@@ -140,10 +145,17 @@ func (e env) run(t *testing.T, p Prompter, tty bool, args ...string) (stdout, st
 
 func (e env) runIn(t *testing.T, cwd string, p Prompter, tty bool, args ...string) (stdout, stderr string, err error) {
 	t.Helper()
+	return e.runWith(t, nil, cwd, p, tty, args...)
+}
+
+func (e env) runWith(t *testing.T, g pulls.GitHub, cwd string, p Prompter, tty bool, args ...string) (stdout, stderr string, err error) {
+	t.Helper()
 	cmd := newDiscoverCmd(discoverDeps{
 		prompter: func(io.Reader, io.Writer) Prompter { return p },
 		terminal: func(io.Reader, io.Writer) bool { return tty },
 		getwd:    func() (string, error) { return cwd, nil },
+		now:      func() time.Time { return time.Date(2026, 12, 26, 9, 0, 0, 0, time.UTC) },
+		github:   func() pulls.GitHub { return g },
 	})
 	var out, errOut bytes.Buffer
 	cmd.SetOut(&out)
@@ -372,19 +384,23 @@ func TestTerminalPrompter(t *testing.T) {
 	tests := []struct {
 		input string
 		want  Choice
+		pr    bool
 	}{
-		{"c\n", Create}, {"create\n", Create}, {"i\n", Ignore}, {"s\n", Skip},
-		{"\n", Skip}, {"", Skip}, {"what\nc\n", Create},
+		{"c\n", Create, false}, {"create\n", Create, true}, {"i\n", Ignore, false}, {"s\n", Skip, false},
+		{"\n", Skip, false}, {"", Skip, true}, {"what\nc\n", Create, false},
 	}
 	for _, tt := range tests {
 		var out bytes.Buffer
 		p := newTerminalPrompter(strings.NewReader(tt.input), &out)
-		got, err := p.Ask("b", []string{". (cli)"})
+		got, err := p.Ask("b", []string{". (cli)"}, tt.pr)
 		if err != nil || got != tt.want {
 			t.Errorf("Ask(%q) = %v, %v; want %v", tt.input, got, err, tt.want)
 		}
 		if !strings.Contains(out.String(), "b") || !strings.Contains(out.String(), ". (cli)") {
 			t.Errorf("prompt %q lacks the project or its components", out.String())
+		}
+		if strings.Contains(out.String(), "pull request") != tt.pr {
+			t.Errorf("with --pr %v, the prompt is %q", tt.pr, out.String())
 		}
 	}
 	for input, want := range map[string]Choice{"r\n": Retry, "retry\n": Retry, "s\n": Skip, "": Skip} {

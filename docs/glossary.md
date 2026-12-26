@@ -24,7 +24,7 @@ vocabulary.
 | **instance** | a project frip knows: it has a `.fripouille.yml` and is listed in the hub |
 | **instance file** | a repository's own `.fripouille.yml`, declaring what its components are for, which unit versions they have and which units they do without |
 | **copy** | an instance's folder on your machine, compared with the default branch on GitHub: `current`, `behind` (what is checked out lacks its latest commit) or `unchecked`. `frip status --pull` brings those that are behind up to date |
-| **status** | how discover reports a project: `known` (has a `.fripouille.yml`), `new` (has none) or `created` (frip just wrote one) |
+| **status** | how discover reports a project: `known` (has a `.fripouille.yml`), `new` (has none), `created` (frip just wrote one) or `waiting` (the file is in a pull request that is not merged and pulled yet) |
 
 ## Inside a repository
 

@@ -71,6 +71,27 @@ func TestSaveAndLoad(t *testing.T) {
 	}
 }
 
+// An instance that waits for its pull request keeps the address; others have
+// no such line.
+func TestSave_pull(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hub.yml")
+	const url = "https://github.com/me/b/pull/1"
+	want := map[string]hub.Instance{"a": {Path: "/a"}, "b": {Path: "/b", GitHub: "me/b", Pull: url}}
+	if err := hub.Save(path, hub.Hub{Instances: want}); err != nil {
+		t.Fatal(err)
+	}
+	h, err := hub.Load(path)
+	if err != nil || !reflect.DeepEqual(h.Instances, want) {
+		t.Errorf("Load() = %+v, %v", h.Instances, err)
+	}
+	if data, _ := os.ReadFile(path); strings.Count(string(data), "pull:") != 1 {
+		t.Errorf("hub.yml:\n%s", data)
+	}
+	if h.PullOf("/b") != url || h.PullOf("/a") != "" || h.PullOf("/c") != "" {
+		t.Error("PullOf is wrong")
+	}
+}
+
 func TestSave_stable(t *testing.T) {
 	dir := t.TempDir()
 	h := hub.Hub{Instances: map[string]hub.Instance{"b": {Path: "/w/b"}, "a": {Path: "/w/a"}}, Ignored: []string{"/w/z", "/w/y"}}

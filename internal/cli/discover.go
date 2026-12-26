@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 	"go.yaml.in/yaml/v3"
@@ -16,6 +17,7 @@ import (
 	"github.com/gotofritz/fripouille/internal/config"
 	"github.com/gotofritz/fripouille/internal/gitx"
 	"github.com/gotofritz/fripouille/internal/hub"
+	"github.com/gotofritz/fripouille/internal/pulls"
 	"github.com/gotofritz/fripouille/internal/report"
 	"github.com/gotofritz/fripouille/internal/scan"
 )
@@ -27,21 +29,32 @@ type discoverDeps struct {
 	// terminal reports whether to prompt, given the command's streams.
 	terminal func(in io.Reader, errOut io.Writer) bool
 	getwd    func() (string, error)
+	now      func() time.Time
+	github   func() pulls.GitHub
 }
 
 func newDiscoverCmd(deps discoverDeps) *cobra.Command {
 	var root, format string
-	var create, ignoreNew bool
+	var create, ignoreNew, pr bool
 	cmd := &cobra.Command{
 		Use:   "discover",
 		Short: "Report the projects under a folder and register new ones",
-		Args:  cobra.NoArgs,
+		Long: "Discover reports the projects under a folder. On a terminal it asks about each\n" +
+			"new one: create its .fripouille.yml, ignore it, or skip it. The file is left\n" +
+			"for you to commit.\n\n" +
+			"With --pr it starts from the repository's default branch on GitHub instead,\n" +
+			"changes nothing in the folder, and opens a pull request that adds the file,\n" +
+			"for you to merge. It needs gh, signed in.",
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := report.ValidateFormat(format); err != nil {
 				return err
 			}
 			if create && ignoreNew {
 				return errors.New("--create and --ignore cannot be combined")
+			}
+			if pr && ignoreNew {
+				return errors.New("--pr and --ignore cannot be combined")
 			}
 			su, err := loadEnv()
 			if err != nil {
@@ -65,6 +78,17 @@ func newDiscoverCmd(deps discoverDeps) *cobra.Command {
 					return err
 				}
 			}
+			git := gitx.NewRunner()
+			var gh *onGitHub
+			if pr {
+				gh = &onGitHub{
+					opts: pulls.Options{Git: git, GitHub: deps.github(), Now: deps.now},
+					cfg:  su.cfg, out: cmd.ErrOrStderr(),
+				}
+				if err := gh.opts.GitHub.SignedIn(cmd.Context()); err != nil {
+					return err
+				}
+			}
 			var prompter Prompter
 			if tty {
 				prompter = deps.prompter(cmd.InOrStdin(), cmd.ErrOrStderr())
@@ -72,7 +96,6 @@ func newDiscoverCmd(deps discoverDeps) *cobra.Command {
 			if err := offerUnignore(cmd.ErrOrStderr(), deps.getwd, rootDir, &h, prompter); err != nil {
 				return err
 			}
-			git := gitx.NewRunner()
 			res, err := scan.Run(cmd.Context(), scan.Options{
 				Root:    rootDir,
 				Config:  su.cfg,
@@ -82,7 +105,7 @@ func newDiscoverCmd(deps discoverDeps) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			reg := registration{git: git, hub: &h, mode: Skip}
+			reg := registration{git: git, hub: &h, mode: Skip, gh: gh}
 			switch {
 			case tty:
 				reg.prompter = prompter
@@ -107,6 +130,7 @@ func newDiscoverCmd(deps discoverDeps) *cobra.Command {
 			}
 			lines = append(lines, summaries(res.Report)...)
 			lines = append(lines, reg.hints...)
+			lines = append(lines, reg.waitingLines()...)
 			if len(reg.created) > 0 {
 				lines = append(lines, "created .fripouille.yml, uncommitted: review and commit it in each of:")
 				for _, c := range reg.created {
@@ -118,13 +142,20 @@ func newDiscoverCmd(deps discoverDeps) *cobra.Command {
 					return err
 				}
 			}
-			return report.Write(cmd.OutOrStdout(), res.Report, format)
+			if err := report.Write(cmd.OutOrStdout(), res.Report, format); err != nil {
+				return err
+			}
+			if len(reg.failed) > 0 {
+				return fmt.Errorf("not registered: %s", strings.Join(reg.failed, ", "))
+			}
+			return nil
 		},
 	}
 	cmd.Flags().StringVar(&root, "root", "", "folder to look in (default: root from config, else the current folder)")
 	cmd.Flags().StringVar(&format, "format", "yaml", "output format: yaml or json")
 	cmd.Flags().BoolVar(&create, "create", false, "without a terminal, create .fripouille.yml in every new repository")
 	cmd.Flags().BoolVar(&ignoreNew, "ignore", false, "without a terminal, add every new repository to the hub's ignored list")
+	cmd.Flags().BoolVar(&pr, "pr", false, "create .fripouille.yml in a pull request on GitHub instead of in the folder")
 	return cmd
 }
 

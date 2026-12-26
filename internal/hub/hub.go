@@ -57,6 +57,9 @@ func (u Unit) Latest() int {
 type Instance struct {
 	Path   string `yaml:"path"`
 	GitHub string `yaml:"github"`
+	// Pull is the address of the pull request that adds the instance file,
+	// while the folder does not have it.
+	Pull string `yaml:"pull,omitempty"`
 }
 
 // Load reads the hub at path. A missing hub is empty; an invalid one is an
@@ -112,6 +115,26 @@ func (h Hub) NameOf(dir string) string {
 		}
 	}
 	return filepath.Base(dir)
+}
+
+// PullOf is the address of the pull request that the instance at dir waits
+// for, "" when it waits for none.
+func (h Hub) PullOf(dir string) string {
+	for _, in := range h.Instances {
+		if in.Pull != "" && filepath.Clean(in.Path) == filepath.Clean(dir) {
+			return in.Pull
+		}
+	}
+	return ""
+}
+
+// Forget removes the instances at dir.
+func (h *Hub) Forget(dir string) {
+	for name, in := range h.Instances {
+		if filepath.Clean(in.Path) == filepath.Clean(dir) {
+			delete(h.Instances, name)
+		}
+	}
 }
 
 // Under lists the names of the instances in root, sorted.

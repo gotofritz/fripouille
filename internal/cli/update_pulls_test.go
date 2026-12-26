@@ -22,6 +22,8 @@ import (
 type fakePulls struct {
 	signedOut  error
 	open       []string
+	openIn     map[string][]string
+	requests   []ghx.PullRequest
 	unchecked  map[string]bool
 	refusePull map[string]bool
 	opened     []string
@@ -35,8 +37,8 @@ func (g *fakePulls) Repository(_ context.Context, repo string) (ghx.Repository, 
 	return ghx.Repository{FullName: repo, DefaultBranch: "main"}, nil
 }
 
-func (g *fakePulls) OpenPulls(context.Context, string, ...string) ([]string, error) {
-	return g.open, nil
+func (g *fakePulls) OpenPulls(_ context.Context, repo string, _ ...string) ([]string, error) {
+	return append(g.openIn[repo], g.open...), nil
 }
 
 func (g *fakePulls) RequiredChecks(_ context.Context, repo, _ string) ([]string, error) {
@@ -53,11 +55,12 @@ func (g *fakePulls) Plan(_ context.Context, repo, _, _ string) (ghx.Plan, error)
 	return ghx.Plan{}, errors.New("no settings here")
 }
 
-func (g *fakePulls) OpenPullRequest(_ context.Context, repo string, _ ghx.PullRequest) (string, error) {
+func (g *fakePulls) OpenPullRequest(_ context.Context, repo string, pr ghx.PullRequest) (string, error) {
 	if g.refusePull[repo] {
 		return "", errors.New("GitHub answered with HTTP 422")
 	}
 	g.opened = append(g.opened, repo)
+	g.requests = append(g.requests, pr)
 	return "https://github.com/" + repo + "/pull/7", nil
 }
 

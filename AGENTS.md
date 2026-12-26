@@ -59,7 +59,9 @@ queries. Writing is a separate step in `cli` (the `discover` command): it
 creates a new repository's `.fripouille.yml` only with the user's consent or
 `--create`, never in a repository with uncommitted changes and never commits
 it, and commits the hub in the store. Without a terminal and without flags,
-discover writes nothing under the root. `stack` never touches the
+discover writes nothing under the root. With `--pr` the file goes in a pull request
+instead, and the hub keeps its address (`pull`) until the folder has the file: such a
+project is `waiting`, and never offered again offline. `stack` never touches the
 filesystem: `scan` gives it the files
 git lists (`ls-files`, so each repository's ignore rules apply), or a
 bounded walk when there is no git. Detection rules are tables in `stack`:
@@ -106,18 +108,18 @@ strand: without one among the units to set up, none of them run.
 only code that changes a user's checkout, and only `refresh` uses it: a fetch and a
 fast-forward, hooks off, never with unsaved changes or on another branch.
 
-Only `status`, `setup` of `github/settings` and, with `--pr`, `setup`, `update` and `adopt` use the network, through `ghx`,
+Only `status`, `setup` of `github/settings` and, with `--pr`, `discover`, `setup`, `update` and `adopt` use the network, through `ghx`,
 `hcp` and git's `origin`; every other command stays offline. `setup github` changes
 things there through `ghx.Writer` (set a variable, set a secret) and `hcp`.
 `--pr` pushes a new branch, opens a pull request and sets it to merge
-(`internal/pulls`, `ghx.Writer`), after one question. No token is printed, written
+(`internal/pulls`, `ghx.Writer`), after one question (`discover`: one for each repository). No token is printed, written
 to a file, or put in an argument or an error: the HCP Terraform one goes to `gh` on
 standard input, and `gh` itself asks for the GitHub one.
 
 frip commits in two places only. The store (`internal/store`) runs
 `init`, `add`, `reset` and `commit`, inside the store only, after
 checking it is clean, with hooks off and a fixed `frip` author. In users'
-repositories, only `setup`, `update` and `adopt --pr` commit, and only through `gitx.Writer`, whose
+repositories, only `setup`, `update`, `adopt --pr` and `discover --pr` commit, and only through `gitx.Writer`, whose
 fixed methods make objects, a commit built in a temporary index, a new
 branch (refusing an existing one) and a new worktree: never a checkout, an
 index change or a working-file change, with hooks off and a fixed `frip`
@@ -132,12 +134,12 @@ from the default branch on GitHub, refuses when the folder's copy differs, and r
 the entry in a pull request instead.
 
 `--pr` plans from the default branch on GitHub (`Options.Pulls` of `update`,
-`setup` and `adopt`), so the local copy's state does not matter and does not change. The setup
+`setup` and `adopt`; `register_pulls.go` in `cli` for `discover`), so the local copy's state does not matter and does not change. The setup
 planner reads files through one function, from the folder or from that commit
 (`scan.LocateAt`). It never gets around a
 repository's rules: a pull request is set to merge only when the default branch
 requires checks, and one that changes a unit with a workflow (`strand.Needs`) only
-when the Terraform plan is empty. A setup's merges only when it just adds shared files (`setup.description.leaveOpen`).
+when the Terraform plan is empty. A setup's merges only when it just adds shared files (`setup.description.leaveOpen`), and one of `discover` never does.
 In doubt it stays open, with the reason.
 Over every repository, `cli` has the user choose from a list first (`choose.go`), without
 a terminal library. A repository unticked there gets `Plan.DoWithout`: the only place where frip

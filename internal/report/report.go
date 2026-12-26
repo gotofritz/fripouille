@@ -34,7 +34,7 @@ type Project struct {
 	GitHub string `yaml:"github" json:"github"`
 	Branch string `yaml:"branch" json:"branch"`
 	Head   string `yaml:"head" json:"head"`
-	// Status is known, new or created.
+	// Status is known, new, created or waiting.
 	Status string `yaml:"status" json:"status"`
 	// Components are keyed by folder relative to the project, "." for the
 	// root.

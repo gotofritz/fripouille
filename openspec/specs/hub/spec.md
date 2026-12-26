@@ -30,6 +30,13 @@ The hub SHALL hold a `root`, an `instances` map from project name to `path` and 
 - **WHEN** `ignored` has `~/work/scratch` and the user runs `frip discover --root ~/work` and later `frip discover --root ~`
 - **THEN** neither run reports `scratch`
 
+### Requirement: Instances that wait
+While an instance waits for the pull request that adds its `.fripouille.yml`, its entry in the hub SHALL also hold the address of that pull request, as `pull`.
+
+#### Scenario: Waiting instance
+- **WHEN** `frip discover --pr` opens `https://github.com/me/b/pull/1` for `b`
+- **THEN** the hub's instance `b` has its `path`, its `github` and that address as `pull`
+
 ### Requirement: Hub writes and hand edits
 frip SHALL write the hub atomically (a complete file or the previous one, never a partial file), and only when its content changes. The user MAY edit the hub by hand, for example to remove an `ignored` entry and undo an "ignore" answer: frip SHALL keep every entry it loads, and comments MAY be lost when frip next writes the file. frip SHALL fail with a non-zero exit status, naming the file, when the hub is not valid YAML or has an unknown key, before changing anything.
 
