@@ -5,6 +5,8 @@ import "path"
 // Place is a component as far as the units it should have go.
 type Place struct {
 	Languages []string
+	// Functions are those of its components, for a whole repository.
+	Functions []string
 	// Files are slash separated and relative to the component.
 	Files []string
 	// MacOSJob is whether one of its workflows has a job on macOS.

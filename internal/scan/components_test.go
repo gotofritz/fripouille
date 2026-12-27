@@ -201,7 +201,7 @@ func TestRun_syncedKeyThatIsNoUnit(t *testing.T) {
 	}
 }
 
-func TestRun_githubFolder(t *testing.T) {
+func TestRun_hiddenFolders(t *testing.T) {
 	for _, name := range []string{"with git", "without git"} {
 		t.Run(name, func(t *testing.T) {
 			root := t.TempDir()
@@ -211,13 +211,16 @@ func TestRun_githubFolder(t *testing.T) {
 			write(t, filepath.Join(dir, ".github", "x", "package.json"), "{}")
 			write(t, filepath.Join(dir, ".github", ".cache", "y.yml"), "")
 			write(t, filepath.Join(dir, "lib", ".github", "workflows", "ci.yml"), "")
+			write(t, filepath.Join(dir, ".agents", "skills", "x", "package.json"), "{}")
+			write(t, filepath.Join(dir, ".claude", ".x", "y.md"), "")
+			write(t, filepath.Join(dir, "lib", ".claude", "settings.json"), "{}")
 			if name == "with git" {
 				git(t, dir, "init", "-q")
 				git(t, dir, "add", ".")
 				git(t, dir, "commit", "-q", "-m", "init")
 			}
 			res := run(t, scan.Options{Root: root, Config: config.Config{MaxDepth: 2, RootSubpath: "main"}})
-			if want := []string{".github/workflows/ci.yml", ".github/x/package.json", "go.mod"}; !reflect.DeepEqual(res.Files["a"], want) {
+			if want := []string{".agents/skills/x/package.json", ".claude/.x/y.md", ".github/workflows/ci.yml", ".github/x/package.json", "go.mod"}; !reflect.DeepEqual(res.Files["a"], want) {
 				t.Errorf("files = %v, want %v", res.Files["a"], want)
 			}
 			if comps := components(t, res, "a"); len(comps) != 1 {

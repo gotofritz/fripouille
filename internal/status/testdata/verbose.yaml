@@ -1,6 +1,7 @@
 root: /home/me/work
 status_at: "2026-12-24T09:00:00Z"
 strands:
+  - agents
   - github
   - make
 by_instance:
@@ -12,6 +13,7 @@ by_instance:
         languages: [go]
         function: cli
     strands:
+      agents: null
       github: null
       make:
         last_commit: "2026-11-28"
@@ -57,6 +59,7 @@ by_instance:
         languages: [go]
         function: cli
     strands:
+      agents: null
       github: null
       make:
         last_commit: "2026-11-28"
@@ -94,6 +97,11 @@ by_instance:
 new: {}
 missing: {}
 by_strand:
+  agents:
+    without:
+      - api
+      - worker
+    groups: {}
   github:
     without:
       - api

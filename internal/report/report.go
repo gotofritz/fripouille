@@ -64,6 +64,16 @@ func Languages(comps map[string]Component) []string {
 	return slices.Compact(out)
 }
 
+// Functions are those of all comps, sorted.
+func Functions(comps map[string]Component) []string {
+	var out []string
+	for _, c := range comps {
+		out = append(out, c.Function)
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
 // Strand is one strand's data for a project. Strand changes fill it in.
 type Strand struct{}
 

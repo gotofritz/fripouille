@@ -9,14 +9,14 @@ Test first (see the `tdd` skill).
 
 ## 2. The strand (`internal/strand`)
 
-- [ ] 2.1 Files of the strand, and the personal ones left out; a test that no path belongs to two strands
-- [ ] 2.2 The table of units, with the languages and functions each is for; `Place` gets the component's function
-- [ ] 2.3 `--agents` in `status`, `setup`, `adopt` and `update`
+- [x] 2.1 Files of the strand, and the personal ones left out; a test that no path belongs to two strands
+- [x] 2.2 The table of units, with the languages and functions each is for; `Place` gets the component's function
+- [x] 2.3 `--agents` in `status`, `setup`, `adopt` and `update`
 
 ## 3. Wiring
 
-- [ ] 3.1 Find the imports missing from `AGENTS.md` and the hooks missing from `.claude/settings.json`, and report them in `status`
-- [ ] 3.2 Starters for `AGENTS.md`, `CLAUDE.md` and `.claude/settings.json`; lines to add in the output and the pull request's text
+- [x] 3.1 Find the imports missing from `AGENTS.md` and the hooks missing from `.claude/settings.json`, and report them in `status`
+- [x] 3.2 Starters for `AGENTS.md`, `CLAUDE.md` and `.claude/settings.json`; lines to add in the output and the pull request's text
 
 ## 4. The first versions, in fripouille
 

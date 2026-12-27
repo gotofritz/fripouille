@@ -124,7 +124,7 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 			res.Warnings = append(res.Warnings, p.Name+": "+w)
 		}
 		res.Warnings = append(res.Warnings, notUnits(p.Name, inst)...)
-		comps, warnings := components(stack.Find(outsideGithub(files), stack.Options{MaxDepth: opts.Config.MaxDepth}), inst, p.Name)
+		comps, warnings := components(stack.Find(ownFiles(files), stack.Options{MaxDepth: opts.Config.MaxDepth}), inst, p.Name)
 		res.Warnings = append(res.Warnings, warnings...)
 		entry.Components = comps
 		if inst.Exists {

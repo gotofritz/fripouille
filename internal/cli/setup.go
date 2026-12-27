@@ -98,12 +98,12 @@ func newSetupCmd(deps setupDeps) *cobra.Command {
 			"a workspace in HCP Terraform, and Actions variables and secrets on GitHub.\n\n" +
 			"With --pr it starts from the default branch on GitHub instead, makes no local\n" +
 			"branch, and opens a pull request. GitHub merges it once its required checks pass\n" +
-			"if it only adds shared files; else it stays open for you. frip setup github --pr\n" +
-			"covers every repository when you run it outside one, or with --all. Outside one,\n" +
+			"if it only adds shared files; else it stays open for you. For github and agents,\n" +
+			"it covers every repository when you run it outside one, or with --all. Outside one,\n" +
 			"it first lists them for you to choose from; --all skips the list.\n\n" +
 			"It shows everything first and asks once. What is there already is left alone, so\n" +
 			"it can be run again.",
-		Example: "  frip setup make\n  frip setup make --component ui\n  frip setup github\n  frip setup github --renew\n  frip setup github --pr\n  frip setup github pr-title --pr",
+		Example: "  frip setup make\n  frip setup make --component ui\n  frip setup github\n  frip setup github --renew\n  frip setup github --pr\n  frip setup github pr-title --pr\n  frip setup agents --pr",
 		Args:    cobra.RangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := findStrand(args[0])

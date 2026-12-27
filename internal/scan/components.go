@@ -34,9 +34,17 @@ type fileLister struct {
 	ignore   *ignore.Matcher
 }
 
-// githubFolder is the one hidden folder whose files are listed, at the top
-// of a project. Component search does not look in it.
+// githubFolder is a hidden folder whose files are listed, at the top of a
+// project. Component search does not look in it.
 const githubFolder = ".github"
+
+// inAgentFolder reports whether file is in one of the folders that configure
+// coding agents, at the top of a project. All their files are listed, hidden
+// or not, and component search does not look in them.
+func inAgentFolder(file string) bool {
+	top, _, inside := strings.Cut(file, "/")
+	return inside && slices.Contains([]string{".agents", ".claude", ".gemini"}, top)
+}
 
 // files lists the files frip considers in project p: git's
 // view when the project has git, a bounded walk otherwise.
@@ -62,12 +70,13 @@ func (l fileLister) files(ctx context.Context, p discover.Project) ([]string, []
 	return keep(files, p.Path, l.ignore), warnings
 }
 
-// keep drops files in hidden folders, other than .github at the top, and files the ignored list matches.
+// keep drops files in hidden folders, other than .github and the agents' at the
+// top, and files the ignored list matches.
 // dir is the project's absolute path.
 func keep(files []string, dir string, m *ignore.Matcher) []string {
 	out := []string{}
 	for _, f := range files {
-		if inHiddenFolder(strings.TrimPrefix(f, githubFolder+"/")) || m.MatchAbs(filepath.Join(dir, filepath.FromSlash(f)), false) {
+		if !inAgentFolder(f) && inHiddenFolder(strings.TrimPrefix(f, githubFolder+"/")) || m.MatchAbs(filepath.Join(dir, filepath.FromSlash(f)), false) {
 			continue
 		}
 		out = append(out, f)
@@ -75,9 +84,9 @@ func keep(files []string, dir string, m *ignore.Matcher) []string {
 	return out
 }
 
-// outsideGithub drops the files of the top .github folder.
-func outsideGithub(files []string) []string {
-	return slices.DeleteFunc(slices.Clone(files), func(f string) bool { return strings.HasPrefix(f, githubFolder+"/") })
+// ownFiles drops the files of the top hidden folders that are listed.
+func ownFiles(files []string) []string {
+	return slices.DeleteFunc(slices.Clone(files), func(f string) bool { return strings.HasPrefix(f, githubFolder+"/") || inAgentFolder(f) })
 }
 
 func inHiddenFolder(file string) bool {
@@ -91,7 +100,8 @@ func inHiddenFolder(file string) bool {
 }
 
 // walkFiles lists regular files under dir down to maxDepth levels, without
-// following symbolic links and skipping hidden folders (other than .github at the top),
+// following symbolic links and skipping hidden folders (other than .github and
+// the agents' at the top, where links are listed too, at any depth),
 // dependency and build folders, and nested repositories.
 func walkFiles(dir string, maxDepth int) ([]string, error) {
 	skip := skippedFolders()
@@ -109,7 +119,7 @@ func walkFiles(dir string, maxDepth int) ([]string, error) {
 			if rel == "." {
 				return nil
 			}
-			if rel == githubFolder {
+			if (rel == githubFolder || inAgentFolder(rel+"/")) && !hasGitDir(p) {
 				return nil
 			}
 			if strings.HasPrefix(d.Name(), ".") || skip[d.Name()] || strings.Count(rel, "/")+1 >= maxDepth || hasGitDir(p) {
@@ -117,7 +127,7 @@ func walkFiles(dir string, maxDepth int) ([]string, error) {
 			}
 			return nil
 		}
-		if d.Type().IsRegular() {
+		if d.Type().IsRegular() || inAgentFolder(rel) && d.Type() == fs.ModeSymlink {
 			files = append(files, rel)
 		}
 		return nil
