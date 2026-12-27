@@ -60,7 +60,7 @@ A sentence goes in the widest layer where it is true without an exception. A rep
 
 - `common.md`: decision order, commits, branches, pull requests, failure policy, agent constraints. Branch names are `[<issue>-]<type>-<slug>`, as in fripouille, miyagi, griot and nutrisho. The `feature/<name>` form goes.
 - `tdd.md`, `openspec.md`: when to use the skill, and that it is not optional. The change cycle moves to `openspec.md`.
-- `go.md`, `python.md`: tools, code rules, how tests are organised.
+- `go.md`, `python.md`, `rust.md`, `typescript.md`: tools, code rules, how tests are organised.
 - `cli.md`: short at first. A command parses its input, calls a service and prints; it never waits for an answer without a terminal; results go to standard output and messages to standard error.
 
 ### One unit for a skill and what comes with it
@@ -68,7 +68,7 @@ A sentence goes in the widest layer where it is true without an exception. A rep
 | Unit | Rule | Skill | Hooks |
 |---|---|---|---|
 | `common` | `common.md` | | `check-branch-name.sh` |
-| `go`, `python`, `cli` | the file of that name | | |
+| `go`, `python`, `rust`, `typescript`, `cli` | the file of that name | | |
 | `tdd` | `tdd.md` | `tdd` | `check-tdd.sh` |
 | `openspec` | `openspec.md` | `openspec`, `openspec-*` | |
 | `caveman` | | `caveman`, `caveman-*` | activate, config, mode tracker |
@@ -79,7 +79,7 @@ The branch name hook belongs to no skill. It enforces a rule of `common.md`, so 
 
 ### `tdd` has no variants
 
-`SKILL.md` holds the method and no code. Beside it are `go.md`, `python.md`, `rust.md`, `swift.md` and `typescript.md`, with the examples and commands, and `SKILL.md` says to read the one for the language at hand. An agent opens such a file only when it needs it, so the others cost nothing. Every repository has the same unit, and nutrisho, which is in Python and TypeScript, needs no special case.
+`SKILL.md` holds the method and no code. In `references/` are `go.md`, `python.md`, `rust.md`, `swift.md` and `typescript.md`, with the examples and commands, and what is needed only sometimes, such as fixing a bug. `SKILL.md` says when to read which ("When writing Go, read `references/go.md`"). An agent opens such a file only when it needs it, so the others cost nothing. Every repository has the same unit, and nutrisho, which is in Python and TypeScript, needs no special case.
 
 `check-tdd.sh` works the same way: it picks the rule from the file's extension, and lets a language it does not know through. Today's exemptions become part of each language's rule. crm-jobs, music-tools and podcast-creator get the check for the first time.
 

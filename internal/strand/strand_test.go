@@ -284,7 +284,8 @@ func TestUnitKey(t *testing.T) {
 		"make/release":     false,
 		"make/go/cli/test": false,
 		"make":             false,
-		"agents/rust":      false,
+		"agents/rust":      true,
+		"agents/swift":     false,
 	}
 	for key, want := range tests {
 		if got := strand.IsUnitKey(key, known); got != want {

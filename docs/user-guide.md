@@ -1460,7 +1460,7 @@ CLAUDE.md                      one line, @AGENTS.md
 | `agents/openspec` | a rule: the change cycle. The `openspec` skills | every repository |
 | `agents/caveman`, `agents/ponytail` | the skills, and hooks that switch them on in each session | every repository |
 | `agents/deai` | the skill | every repository |
-| `agents/go`, `agents/python` | a rule: tools, code, how tests are organised | one with a component in the language |
+| `agents/go`, `agents/python`, `agents/rust`, `agents/typescript` | a rule: tools, code, how tests are organised | one with a component in the language |
 | `agents/cli` | a rule for command-line tools | one with a component whose function is `cli` |
 
 `AGENTS.md` starts with an import for each rule:

@@ -15,7 +15,7 @@ This replaces the first version of this change, written for `frip survey` before
   |---|---|---|
   | everywhere | `common.md` | all |
   | a way of working | `tdd.md`, `openspec.md` | all, with the skill of that name |
-  | language | `go.md`, `python.md` | those with a component in it |
+  | language | `go.md`, `python.md`, `rust.md`, `typescript.md` | those with a component in it |
   | function | `cli.md` | those with a `cli` component |
   | the app | `AGENTS.md` itself | never shared |
 

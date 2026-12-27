@@ -30,10 +30,10 @@ The agents strand SHALL NOT list, read or fingerprint a file whose name contains
 - **THEN** its `agents` strand lists `.claude/settings.json` only
 
 ### Requirement: Agents units
-The agents units SHALL be `common`, `go`, `python`, `cli`, `tdd`, `openspec`, `caveman`, `ponytail` and `deai`, held by component `.` for the whole instance. A unit SHALL be made of its rule `.agents/rules/<name>.md`, its skills under `.agents/skills/` with their links in `.claude/skills/`, and its hooks in `.claude/hooks/`, as far as it has them. An instance SHALL have a unit when it has the unit's rule or, for `caveman`, `ponytail` and `deai`, the `SKILL.md` of the skill of that name.
+The agents units SHALL be `common`, `go`, `python`, `rust`, `typescript`, `cli`, `tdd`, `openspec`, `caveman`, `ponytail` and `deai`, held by component `.` for the whole instance. A unit SHALL be made of its rule `.agents/rules/<name>.md`, its skills under `.agents/skills/` with their links in `.claude/skills/`, and its hooks in `.claude/hooks/`, as far as it has them. An instance SHALL have a unit when it has the unit's rule or, for `caveman`, `ponytail` and `deai`, the `SKILL.md` of the skill of that name.
 
 #### Scenario: Skill with its rule and hook
-- **WHEN** an instance has `.agents/rules/tdd.md`, `.agents/skills/tdd/SKILL.md`, `.agents/skills/tdd/go.md`, the link `.claude/skills/tdd` and `.claude/hooks/check-tdd.sh`
+- **WHEN** an instance has `.agents/rules/tdd.md`, `.agents/skills/tdd/SKILL.md`, `.agents/skills/tdd/references/go.md`, the link `.claude/skills/tdd` and `.claude/hooks/check-tdd.sh`
 - **THEN** all five belong to the unit `agents/tdd`
 
 #### Scenario: Hook without a skill
@@ -49,11 +49,15 @@ The agents units SHALL be `common`, `go`, `python`, `cli`, `tdd`, `openspec`, `c
 - **THEN** the file belongs to no unit
 
 ### Requirement: Missing agents units
-`frip status` SHALL list an agents unit as missing, under component `.`, from every instance that should have it, does not, and does not declare it under `not_needed`, when the hub has a version of it. Every instance should have `common`, `tdd`, `openspec`, `caveman`, `ponytail` and `deai`. An instance should have `go` or `python` when one of its components is in that language, and `cli` when the function of one is `cli`.
+`frip status` SHALL list an agents unit as missing, under component `.`, from every instance that should have it, does not, and does not declare it under `not_needed`, when the hub has a version of it. An instance should have a unit named after a language when one of its components is in that language, `cli` when the function of one is `cli`, and every other unit always.
 
 #### Scenario: Language and function
 - **WHEN** the hub has versions of every agents unit, and `timbuktu` has one component, in Go with the function `cli`, and none of the units
 - **THEN** `go` and `cli` are among the units it is missing, and `python` is not
+
+#### Scenario: Two languages
+- **WHEN** the hub has versions of every agents unit, and `nutrisho` has a component in Python, one in TypeScript, and none of the units
+- **THEN** `python` and `typescript` are among the units it is missing, and `rust` is not
 
 #### Scenario: Declared function
 - **WHEN** `miyagi`'s component `.` is declared `unknown`, and nothing in its files tells its function
