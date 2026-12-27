@@ -2,27 +2,16 @@
 
 Shared, and managed by frip: don't edit this file here.
 
-## Tools
+- `make lint` installs the pinned `golangci-lint`; format with `gofmt` and `goimports`.
+- Group imports: stdlib, external, internal.
+- Short doc comments only for non-obvious exported identifiers.
+- No `init()` or mutable globals.
+- Prefer meaningful type parameters over `any`.
+- Justify every `//nolint`; use sparingly.
 
-- The version of Go is in `go.mod`
-- `gofmt` and `goimports`; `golangci-lint`, set up in `.golangci.yml`. `make lint`
-  installs the version to use
+### Tests
 
-## Code
-
-- Group imports: standard library, external, internal
-- Doc comments only for exported identifiers that are not obvious, and short
-- Wrap errors: `fmt.Errorf("context: %w", err)`
-- No `init()` functions and no global mutable state
-- Type parameters rather than `interface{}`, where they mean something
-- Named return values only when they make it clearer
-- Few `//nolint`, each with its reason
-
-## Tests
-
-- `testing` from the standard library, in `<file>_test.go` beside the file.
-  Table-driven where there is more than one case
-- Helpers in `_test.go` files, marked `t.Helper()`. No package for them until three
-  packages use it
-- Fake HTTP with `net/http/httptest`, and use an in-memory database for SQLite
-- At least 85% coverage, in total and in each package. `make qa` checks it
+- Stdlib `testing`; table-driven for multiple cases.
+- Keep helpers in `_test.go`, local until needed by three packages.
+- Use `httptest` for HTTP and in-memory SQLite.
+- ≥85% coverage overall and per package; `make qa` checks it.
