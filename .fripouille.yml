@@ -21,6 +21,6 @@ synced:
     agents/go: {version: 1, path: .agents/rules/go.md}
     agents/python: {version: 1, path: .agents/rules/python.md}
     agents/rust: {version: 1, path: .agents/rules/rust.md}
-    agents/swift: {version: 1, path: .agents/rules/swift.md}
+    agents/swift: {version: 2, path: .agents/rules/swift.md}
     agents/typescript: {version: 1, path: .agents/rules/typescript.md}
     agents/cli: {version: 1, path: .agents/rules/cli.md}
