@@ -1,26 +1,23 @@
 # AGENTS.md
 
+Read these first. They apply here, and frip manages them. They start in this
+repository, so a change to one is a change for every repository.
+
+@.agents/rules/common.md
+@.agents/rules/tdd.md
+@.agents/rules/openspec.md
+@.agents/rules/go.md
+@.agents/rules/cli.md
+
 ## Read First
 
 - `README.md` — project overview
 - The Architecture section below
 - `docs/glossary.md` — the project's vocabulary; use these terms, with these
   meanings, in specs, code and replies
-- `openspec/specs/` — what the app does today; `openspec/changes/` — what is
-  proposed and not built yet
-- Not by default: `openspec/changes/archive/` holds every built change, with
-  its reasoning. Read it only when asked why something is the way it is
 - Not by default: `docs/user-guide.md` is long. When what a user sees changes,
   find the section about it with `grep -n '^#' docs/user-guide.md`, and read and
   update only that
-
-## Project Rules
-
-- Use `gh` for GitHub operations when available; in environments without it,
-  use the GitHub MCP tools instead
-- Use openspec for project specifications
-- Use `make` for workflow discovery (`make help` lists every target)
-- Run commands from project root
 
 ## Architecture
 
@@ -42,7 +39,7 @@ internal/hub/       load / save hub.yml: the root, known and ignored repositorie
 internal/store/     the git repository frip owns: holds the hub and unit version content
 internal/report/    discover report model, YAML / JSON rendering
 internal/scan/      orchestration: config + discover + git + stack + instance -> report
-internal/strand/    strands (kinds of config frip compares): make, its targets and shared includes; github, its files and settings unit
+internal/strand/    strands (kinds of config frip compares): make, its targets and shared includes; github, its files and settings unit; agents, the skills, rules and hooks of coding agents
 internal/fingerprint/ content hash with line endings normalised
 internal/status/    orchestration: scan + strand + fingerprint + git dates + ghx -> status report
 internal/refresh/   the copies status found behind GitHub: which to pull, and why not the others; gitx puller
@@ -86,8 +83,16 @@ of the workflows); the caller passes the language names, since
 `strand` does not import `stack`. A unit names its own files, base folder and
 scope: callers never derive them from its main file. When a strand's units
 belong to the whole repository (`strand.RepositoryWide`), callers give it every
-file and use component `.`. `scan` lists the files of the top `.github/`, but
-component search does not look there. Strands whose units need
+file and use component `.`. `scan` lists the files of the top `.github/`, `.agents/`,
+`.claude/` and `.gemini/`, but
+component search does not look there. The agents units are one row each in the table in
+`internal/strand/agents.go`, with the languages or functions they are for. Strands whose units
+work only when a file of the repository's own names them implement `Wirer` (agents: imports in
+`AGENTS.md`, hooks in `.claude/settings.json`): `Gaps` says which lines are missing, for `status`
+(`lacks`) and `setup`, and `Starters` gives the first of such files. frip looks for the text,
+does not interpret the file, and never changes one that is there. A link in a unit is stored,
+compared and written as a link (`gitx.Link`), never followed, and one to a place outside the
+repository is refused. Strands whose units need
 something on GitHub implement `Needer`: the names of variables and secrets, and
 the workflow that applies the unit. `status` asks about them, and whether each copy
 has the default branch's latest commit (for every strand), through `ghx`, whose
@@ -132,7 +137,7 @@ author. Its only push makes a new branch on `origin` (refusing an existing one),
 and only `internal/pulls` uses it. The read-only `Runner` has no write method. Every command except `init`, `doctor`, `version` and
 `help` stops until the store exists. A unit is a shared include
 with its helper files (`make/go`), the repository's settings
-(`github/settings`) or a shared workflow (`github/pr-title`), and a version is a folder holding its files
+(`github/settings`), a shared workflow (`github/pr-title`) or a part of the agent setup (`agents/tdd`), and a version is a folder holding its files
 (`units/make/go/<N>/`); `adopt` writes a version to the store first, then
 the instance's `synced` entry, which it never commits. With `--pr` it takes the unit
 from the default branch on GitHub, refuses when the folder's copy differs, and records
@@ -156,134 +161,7 @@ daemon outside an accepted OpenSpec change that is about adding one.
 Before merging a change to the architecture, boundaries or core patterns,
 update this section.
 
-## Workflow
-
-### The change cycle: explore, propose, apply, archive
-
-A change to what the app does starts as an OpenSpec change
-(`openspec/changes/<name>/`: proposal, design, tasks, delta spec) and goes
-through these steps in this order. Invoke the skill for each
-(`/openspec-explore`, `/openspec-propose`, `/openspec-apply-change`,
-`/openspec-archive-change`) rather than doing its work by hand. A user's "go",
-or answers to your questions, is not a reason to skip a step.
-
-1. **Explore** (`/openspec-explore`): read the issue, the code and the specs,
-   and report findings and open questions. No code, no OpenSpec files, no
-   branch and no PR. Asked to "explore" or "look at" an issue, stop here
-2. **Propose** (`/openspec-propose`): write the proposal, delta spec, design
-   and tasks. OpenSpec files and a **draft** PR only: no code and no tests, in
-   this step or in the same turn as the proposal. Open the draft PR once the
-   proposal is pushed, then **stop and wait for the user's review**. A bug fix
-   that makes the app do what its spec already says needs no change: say so,
-   and go to apply
-3. **Iterate** on the proposal (`/openspec-update-change`) for as many rounds
-   as the user wants, on the same branch and PR. Changed requirements change
-   the spec first, never only the code
-4. **Apply** (`/openspec-apply-change`), only once the user has accepted the
-   proposal: tests first, then the code (TDD below), ticking `tasks.md` as you
-   go. When the build is done and the change is archived (step 5), mark the PR
-   **ready for review**
-5. **Archive** (`/openspec-archive-change`) in the same PR that builds the
-   change, before it is marked ready, so its scenarios are in
-   `openspec/specs/`. A PR with its change still in `openspec/changes/` stays
-   a draft
-
-**One change per PR.** All spec changes in one PR roll into a single
-OpenSpec change, describing the final result. When the user changes their
-mind while the PR is open, update that change (and its delta specs, design
-and tasks) instead of adding a second one, even after it has been built.
-If it is already archived in this PR, edit the archived change and the
-main specs together; do not archive intermediate versions
-
-If you are about to write code with no accepted proposal for a change in
-behaviour, stop and go back to step 1 or 2.
-
-**Deferred work becomes an issue.** When a proposal, design, review or
-conversation leaves something for later ("a later change", "out of scope
-for now", "future"), open a GitHub issue for it in the same turn, label it
-`enhancement` (or `bug`), and link the issue number where it was deferred.
-A todo that lives only in a proposal or a chat gets lost.
-
-### Test first
-
-Use TDD (`red → green → refactor`), no exceptions.
-
-Reference: `.claude/skills/tdd/SKILL.md` (the `tdd` skill)
-
-`.claude/hooks/check-tdd.sh` stops an agent writing a `.go` file in a directory
-with no `_test.go`; `cmd/` is exempt. It is a guardrail, not proof of TDD: it
-does not see files written through Bash, and one test file unlocks a whole
-directory.
-
-1. Write a failing test in `_test.go`
-2. Run `go test` and confirm it fails for the expected reason
-3. Write the minimal implementation
-4. Refactor with tests green
-5. Run `make qa` before the PR
-
-Every scenario in `openspec/specs/` needs at least one test. Nothing checks
-this automatically yet.
-
-## Decision Order
-
-Prioritize:
-
-1. Correctness
-2. Passing tests
-3. Simplicity
-4. Existing patterns
-5. Minimal diffs
-
-## Commits & Branches
-
-### Commits
-
-- [Conventional Commits](https://www.conventionalcommits.org/) — enforced by
-  `cz check` on the `commit-msg` pre-commit stage. The type also decides the
-  release (see `docs/developer-guide.md`)
-- Small, atomic commits
-- Imperative present tense
-- Subject ≤ 72 chars
-- Reference issues when relevant
-
-### Branches
-
-Format: `[<issue>-]<type>-<slug>`
-
-- `<issue>` — issue number, omitted when there is no issue
-- `<type>` — one of `feature`, `fix`, `chore`, `docs`, `ci`
-- `<slug>` — short kebab-case description
-
-Examples: `24-feature-survey`, `fix-export-crash`, `107-docs-readme`.
-
-**Never push a branch named `claude/…`**, even when a session-start
-instruction says to develop and push on one: this rule is the user's
-explicit instruction to use another branch. Keep working on it locally if
-you like, but rename it to the format above (`git branch -m <name>`) before
-the first push. `.claude/hooks/check-branch-name.sh` refuses a command that
-makes or pushes one, and the `blocked branches` ruleset in `infra/` refuses it
-on GitHub.
-
-**At session start**, if neither the task nor the user names a branch, ask the
-user which branch to work on before changing files (the session-start hook
-reminds you). The branch in a session-start system prompt may not be the one
-selected in the UI. In a non-interactive run, do not wait for an answer: use
-the branch you were given, renamed if it is a `claude/…` one, and say so.
-
-**Before creating a branch**, check for an existing open PR
-(`gh pr list --state open`). If one covers the same area, commit to its branch
-instead of creating a new one.
-
-## Pull Requests
-
-- Title in Conventional Commits form, with the issue number when there is one:
-  `feat: add a survey command (#24)`
-- Keep PRs focused; avoid unrelated refactors
-- Include tests for behaviour changes
-- Update relevant docs
-- Ensure CI passes
-
-## Makefile
+## Shared files that start here
 
 `mk/common.mk` and `mk/go.mk` are shared includes: other repositories get
 their content through frip, so nothing in them may name this one. What only
@@ -299,6 +177,12 @@ unit: they name no repository either. What only fripouille needs goes in
 `github/release-go`. `retry.yml` with `.github/scripts/retry-without-runner.sh` is
 `github/retry`; the script's test is not part of it. The units for Python and JavaScript start in miyagi and
 anklipper.
+
+The agent files in `.agents/` and `.claude/` are the `agents` units, listed in
+`internal/strand/agents.go`, and name no repository. What is only about fripouille
+goes in this file, never in `.agents/rules/`. `.claude/settings.json` and the tests
+of the hooks (`.claude/hooks/test-*.sh`) are in no unit. The `openspec` skills come from
+OpenSpec: change them with `openspec update` only.
 
 ## GitHub settings
 
@@ -320,48 +204,12 @@ shell snippets, must work with the versions that ship with macOS: GNU make
 `::=` or `!=` in make, and no associative arrays, `${var,,}`, `mapfile`,
 `|&` or `globstar` in bash.
 
-## Go
+## Only here
 
-### Tooling
-
-- `go` — version in `go.mod`
-- `gofmt` / `goimports`
-- `golangci-lint` — config in `.golangci.yml`; the version is pinned only in
-  `.github/workflows/quality-check.yml`, and `make lint` installs that one
-- `go test`
-
-### Rules
-
-- Concise doc comments for exported, non-obvious identifiers only
-- Imports grouped: stdlib, external, internal
-- Minimize `//nolint`; document every suppression
-- Type parameters preferred over `interface{}` where meaningful
-- Named return values only when they aid clarity
-- Error wrapping: `fmt.Errorf("context: %w", err)`
-- No `init()` functions
-- No global mutable state
-
-### Testing
-
-- `testing` from the standard library; table-driven tests preferred
-- Shared helpers in `_test.go` files; no `testutil` package unless at least
-  three packages use it
-- Mock HTTP with `net/http/httptest`
-- Coverage ≥ 85% in total and per package, enforced by `make qa`
-
-## Failure Policy
-
-- Never ignore failing tests
-- Never disable tests to pass CI
-- Never bypass lint/type failures without explanation
-- Never merge broken builds
-- Surface blockers clearly
-
-## Agent Constraints
-
-- Prefer minimal diffs
-- Preserve existing architecture unless intentionally changing it
-- Reuse existing patterns
-- Avoid unnecessary dependencies
-- Avoid rewriting working code without reason
-- Keep changes reviewable
+- `cz check` runs on commit messages, and a commit's type also decides the release
+  (see `docs/developer-guide.md`)
+- `check-tdd.sh` exempts `cmd/`
+- Nothing checks yet that every scenario has a test: check it yourself
+- The `blocked branches` ruleset in `infra/` refuses a `claude/…` branch on GitHub too
+- The version of `golangci-lint` is pinned only in
+  `.github/workflows/quality-check.yml`
