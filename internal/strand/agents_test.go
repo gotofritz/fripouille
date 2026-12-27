@@ -70,6 +70,7 @@ func TestAgents_units(t *testing.T) {
 		},
 		"common":     {".agents/rules/common.md", ".claude/hooks/check-branch-name.sh"},
 		"cli":        {".agents/rules/cli.md"},
+		"django":     {".agents/rules/django.md"},
 		"openspec":   {".agents/rules/openspec.md", ".agents/skills/openspec-explore/SKILL.md", ".agents/skills/openspec/SKILL.md", ".claude/skills/openspec", ".claude/skills/openspec-explore"},
 		"troglodyte": {".agents/skills/troglodyte-ultra/SKILL.md", ".agents/skills/troglodyte/SKILL.md", ".claude/hooks/troglodyte-activate.sh", ".claude/hooks/troglodyte-config.sh", ".claude/skills/troglodyte", ".claude/skills/troglodyte-ultra"},
 	}
@@ -114,6 +115,8 @@ func TestAgents_expected(t *testing.T) {
 		{strand.Place{}, nil},
 		{strand.Place{Languages: []string{"go"}, Functions: []string{"cli"}}, []string{"cli", "go"}},
 		{strand.Place{Languages: []string{"python", "typescript"}, Functions: []string{"unknown", "web"}}, []string{"python", "typescript"}},
+		{strand.Place{Languages: []string{"python"}, Functions: []string{"django-app"}}, []string{"django", "python"}},
+		{strand.Place{Languages: []string{"python"}, Functions: []string{"rest-server"}}, []string{"python"}},
 		{strand.Place{Languages: []string{"rust"}}, []string{"rust"}},
 		{strand.Place{Languages: []string{"swift"}, Functions: []string{"app"}}, []string{"swift"}},
 	} {
@@ -123,7 +126,7 @@ func TestAgents_expected(t *testing.T) {
 			t.Errorf("Expected(%+v) = %v, want %v", tt.place, got, want)
 		}
 	}
-	want := []string{"cli", "common", "deai", "go", "openspec", "ponytail", "python", "rust", "swift", "tdd", "troglodyte", "typescript"}
+	want := []string{"cli", "common", "deai", "django", "go", "openspec", "ponytail", "python", "rust", "swift", "tdd", "troglodyte", "typescript"}
 	if got := uz.UnitNames(known); !reflect.DeepEqual(got, want) {
 		t.Errorf("UnitNames() = %v, want %v", got, want)
 	}

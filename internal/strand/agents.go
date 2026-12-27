@@ -88,6 +88,7 @@ func agentsUnits() []agentsUnit {
 		{name: "swift", rule: true, languages: []string{"swift"}},
 		{name: "typescript", rule: true, languages: []string{"typescript"}},
 		{name: "cli", rule: true, functions: []string{"cli"}},
+		{name: "django", rule: true, functions: []string{"django-app"}},
 	}
 }
 

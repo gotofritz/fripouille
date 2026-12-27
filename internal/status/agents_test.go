@@ -25,9 +25,10 @@ func TestRun_agents(t *testing.T) {
 	})
 	repoWith(t, filepath.Join(root, "timbuktu"), "components:\n  .: { function: cli }\n", map[string][]byte{"go.mod": []byte("module x\n"), "main.go": []byte("package main\n")})
 	repoWith(t, filepath.Join(root, "miyagi"), "components:\n  .: { function: unknown }\n", map[string][]byte{"pyproject.toml": []byte("[project]\n")})
+	repoWith(t, filepath.Join(root, "crm-jobs"), "components: {}\n", map[string][]byte{"pyproject.toml": []byte("[project]\n"), "manage.py": []byte("x\n")})
 
 	units := map[string]hub.Unit{}
-	for _, name := range []string{"common", "go", "python", "cli", "tdd"} {
+	for _, name := range []string{"common", "go", "python", "cli", "django", "tdd"} {
 		units["agents/"+name] = hub.Unit{Versions: map[int]hub.Version{1: {Fingerprint: "x"}}}
 	}
 	res := run(t, status.Options{Root: root, Units: units, Strands: strandsNamed("agents")})
@@ -48,6 +49,7 @@ func TestRun_agents(t *testing.T) {
 		"unwired":  nil,
 		"timbuktu": {"cli", "common", "go", "tdd"},
 		"miyagi":   {"common", "python", "tdd"},
+		"crm-jobs": {"common", "django", "python", "tdd"},
 	} {
 		if got := res.Report.ByInstance[name].Strands["agents"].MissingUnits["."]; !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: missing = %v, want %v", name, got, want)
