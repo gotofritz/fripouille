@@ -30,7 +30,7 @@ The agents strand SHALL NOT list, read or fingerprint a file whose name contains
 - **THEN** its `agents` strand lists `.claude/settings.json` only
 
 ### Requirement: Agents units
-The agents units SHALL be `common`, `go`, `python`, `rust`, `typescript`, `cli`, `tdd`, `openspec`, `caveman`, `ponytail` and `deai`, held by component `.` for the whole instance. A unit SHALL be made of its rule `.agents/rules/<name>.md`, its skills under `.agents/skills/` with their links in `.claude/skills/`, and its hooks in `.claude/hooks/`, as far as it has them. An instance SHALL have a unit when it has the unit's rule or, for `caveman`, `ponytail` and `deai`, the `SKILL.md` of the skill of that name.
+The agents units SHALL be `common`, `go`, `python`, `rust`, `typescript`, `cli`, `tdd`, `openspec`, `caveman`, `ponytail` and `deai`, held by component `.` for the whole instance. A unit SHALL be its rule `.agents/rules/<name>.md`, its skills in `.agents/skills/` with their links in `.claude/skills/`, and its hooks in `.claude/hooks/`, where it has them. An instance SHALL have a unit when it has its rule or, for one without a rule, the `SKILL.md` of its name.
 
 #### Scenario: Skill with its rule and hook
 - **WHEN** an instance has `.agents/rules/tdd.md`, `.agents/skills/tdd/SKILL.md`, `.agents/skills/tdd/references/go.md`, the link `.claude/skills/tdd` and `.claude/hooks/check-tdd.sh`
