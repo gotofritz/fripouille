@@ -132,5 +132,6 @@ func describe(p Plan) (title, body string) {
 		names = append(names, name)
 		b.WriteString(line + "\n")
 	}
-	return "chore: frip adopt " + strings.Join(names, ", "), b.String()
+	const start = "chore: frip adopt "
+	return pulls.Subject(start+strings.Join(names, ", "), start+pulls.Count(len(names), "unit")), b.String()
 }

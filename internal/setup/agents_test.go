@@ -97,3 +97,43 @@ func TestMake_agentsOldSkill(t *testing.T) {
 		t.Errorf("again: %s", describe(p))
 	}
 }
+
+// sevenUnits are those of the agents strand that a command in Go lacks.
+func (e *env) sevenUnits(t *testing.T) []string {
+	t.Helper()
+	e.agentsUnits(t)
+	for _, name := range []string{"deai", "ponytail"} {
+		e.version(t, "agents/"+name, 1, map[string]string{".agents/skills/" + name + "/SKILL.md": name + "\n"})
+	}
+	return []string{"agents/common", "agents/openspec", "agents/tdd", "agents/go", "agents/cli", "agents/deai", "agents/ponytail"}
+}
+
+func TestPull_tooManyToName(t *testing.T) {
+	o := newOnline(t)
+	units := o.sevenUnits(t)
+	p := plan(t, o.options(t, "agents", o.repo(t, "timbuktu", goRepo(nil))))
+	open(t, p)
+	pr := o.gh.pulls["me/timbuktu"]
+	if pr.Title != "chore: frip setup agents: add 7 units" {
+		t.Errorf("title = %q", pr.Title)
+	}
+	for _, u := range units {
+		wants(t, pr.Body, "- adds "+u+" version 1")
+	}
+}
+
+func TestDoWithout_tooManyToName(t *testing.T) {
+	o := newOnline(t)
+	units := o.sevenUnits(t)
+	o.repo(t, "timbuktu", goRepo(nil))
+	w, ok := all(t, o.options(t, "agents", o.root))["me/timbuktu"].DoWithout()
+	if !ok {
+		t.Fatal("nothing to do without")
+	}
+	open(t, w)
+	pr := o.gh.pulls["me/timbuktu"]
+	if pr.Title != "chore: frip setup agents: do without 7 units" {
+		t.Errorf("title = %q", pr.Title)
+	}
+	wants(t, pr.Body, units...)
+}

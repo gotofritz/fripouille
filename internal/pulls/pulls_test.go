@@ -236,3 +236,31 @@ func TestMerge_stops(t *testing.T) {
 		t.Errorf("error = %v", err)
 	}
 }
+
+func TestSubject(t *testing.T) {
+	const short = "chore: frip update 3 units"
+	for name, tt := range map[string]struct {
+		long  string
+		names bool
+	}{
+		"72 characters":             {strings.Repeat("x", 72), true},
+		"73 characters":             {strings.Repeat("x", 73), false},
+		"72 characters, more bytes": {strings.Repeat("é", 72), true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			want := short
+			if tt.names {
+				want = tt.long
+			}
+			if got := pulls.Subject(tt.long, short); got != want {
+				t.Errorf("Subject = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+func TestCount(t *testing.T) {
+	if got := pulls.Count(1, "unit") + ", " + pulls.Count(7, "unit"); got != "1 unit, 7 units" {
+		t.Errorf("Count = %q", got)
+	}
+}

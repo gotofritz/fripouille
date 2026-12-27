@@ -340,3 +340,36 @@ func TestPulls_conflictLeftOut(t *testing.T) {
 		t.Errorf("description = %q", g.pulls["me/a"].Body)
 	}
 }
+
+func TestPulls_tooManyToName(t *testing.T) {
+	e, g := goEnv(t), newGitHub(t)
+	files := map[string]string{"mk/go.mk": strings.Replace(v3MK, "run the tests", "run my tests", 1)}
+	yml := "components: {}\nsynced:\n  .:\n    make/go: { version: 3, path: mk/go.mk }\n"
+	names := []string{"cli", "common", "go", "openspec", "python", "rust", "swift", "tdd", "typescript"}
+	for _, name := range names {
+		main := ".agents/rules/" + name + ".md"
+		e.versionOf(t, "agents/"+name, main, 1, map[string]string{main: "one\n"})
+		e.versionOf(t, "agents/"+name, main, 2, map[string]string{main: "two\n"})
+		files[main] = "one\n"
+		yml += "    agents/" + name + ": { version: 1, path: " + main + " }\n"
+	}
+	files[".fripouille.yml"] = yml
+	g.publish(t, e.instance(t, "a", files, ""), "a")
+
+	if _, _, failed := open(t, e.prOpts(g)); len(failed) != 0 {
+		t.Fatal(failed)
+	}
+	pr := g.pulls["me/a"]
+	if pr.Title != "chore: frip update 9 units" {
+		t.Errorf("title = %q", pr.Title)
+	}
+	updated, left, _ := strings.Cut(pr.Body, "Left out")
+	for _, name := range names {
+		if !strings.Contains(updated, "`agents/"+name+"` 1 to 2") {
+			t.Errorf("description lacks %s:\n%s", name, pr.Body)
+		}
+	}
+	if !strings.Contains(left, "`make/go` 3 to 4") {
+		t.Errorf("description does not say what was left out:\n%s", pr.Body)
+	}
+}

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gotofritz/fripouille/internal/ghx"
 	"github.com/gotofritz/fripouille/internal/gitx"
@@ -63,6 +64,26 @@ type Start struct {
 
 // ErrNoOrigin is why Find has nothing to start from.
 var ErrNoOrigin = errors.New("its origin is not on GitHub")
+
+// maxSubject is the limit of the shared title check, pr-title.yml.
+const maxSubject = 72
+
+// Subject is long, or short when long has more characters than a commit's
+// subject and a pull request's title may have.
+func Subject(long, short string) string {
+	if utf8.RuneCountInString(long) > maxSubject {
+		return short
+	}
+	return long
+}
+
+// Count is n and the noun, such as "7 units".
+func Count(n int, noun string) string {
+	if n != 1 {
+		noun += "s"
+	}
+	return fmt.Sprintf("%d %s", n, noun)
+}
 
 // Change is what Open puts in a pull request.
 type Change struct {

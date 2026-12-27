@@ -378,3 +378,28 @@ func TestPull_severalOnlyNewVersionsAreCreated(t *testing.T) {
 		t.Errorf("store commit = %q", msg)
 	}
 }
+
+func TestPull_tooManyToName(t *testing.T) {
+	e, g := newEnv(t), newGitHub(t)
+	dir := filepath.Join(e.root, "api")
+	var keys []string
+	for _, name := range []string{"cli", "common", "go", "openspec", "python", "rust", "swift", "tdd", "typescript"} {
+		write(t, filepath.Join(dir, ".agents", "rules", name+".md"), name+"\n")
+		keys = append(keys, "agents/"+name)
+	}
+	for _, name := range []string{"deai", "ponytail", "troglodyte"} {
+		write(t, filepath.Join(dir, ".agents", "skills", name, "SKILL.md"), name+"\n")
+		keys = append(keys, "agents/"+name)
+	}
+	goCLI(t, dir)
+	g.publish(t, dir)
+	openPull(t, e.prOptions(g, dir, keys...))
+	if g.pulls[0].Title != "chore: frip adopt 12 units" {
+		t.Errorf("title = %q", g.pulls[0].Title)
+	}
+	for _, k := range keys {
+		if !strings.Contains(g.pulls[0].Body, "`"+k+"` version 1") {
+			t.Errorf("description lacks %s:\n%s", k, g.pulls[0].Body)
+		}
+	}
+}
