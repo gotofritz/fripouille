@@ -1356,7 +1356,7 @@ component `.` like the settings:
 
 | Unit | File | What it does |
 |---|---|---|
-| `github/pr-title` | `.github/workflows/pr-title.yml` | checks that a pull request's title is a [Conventional Commit](https://www.conventionalcommits.org), since a squash merge makes it the commit |
+| `github/pr-title` | `.github/workflows/pr-title.yml` | checks that a pull request's title is a [Conventional Commit](https://www.conventionalcommits.org) of at most 72 characters (any length from Dependabot), since a squash merge makes it the commit |
 | `github/audit-python` | `.github/workflows/audit-python.yml` | runs `make audit` in every folder with a `uv.lock` |
 | `github/audit-go` | `.github/workflows/audit-go.yml` | runs `make audit` in every folder with a `go.mod` |
 | `github/audit-javascript` | `.github/workflows/audit-javascript.yml` | runs `make audit` in every folder with a `pnpm-lock.yaml` |
