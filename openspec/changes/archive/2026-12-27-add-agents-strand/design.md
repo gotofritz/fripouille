@@ -71,7 +71,7 @@ A sentence goes in the widest layer where it is true without an exception. A rep
 | `go`, `python`, `rust`, `typescript`, `cli` | the file of that name | | |
 | `tdd` | `tdd.md` | `tdd` | `check-tdd.sh` |
 | `openspec` | `openspec.md` | `openspec`, `openspec-*` | |
-| `caveman` | | `caveman`, `caveman-*`, `ultracave` | activate, config, mode tracker |
+| `troglodyte` | | `troglodyte`, `troglodyte-*` | activate, config, mode tracker |
 | `ponytail` | | `ponytail`, `ponytail-*` | activate, config, mode tracker |
 | `deai` | | `deai` | |
 
@@ -98,7 +98,7 @@ This is how the OpenSpec skills are kept today: files in `.agents/skills/`, whic
 ### Copies from elsewhere
 
 - **OpenSpec** writes its own skills. To move to a new version: `openspec update` here, then `frip adopt`, then `frip update`.
-- **caveman**: upstream's 5.1.0, not the older copy that most repositories have. Its levels are now skills: `caveman` and `ultracave` (left out: `megacave`, in Classical Chinese, and `caveman-compress`, whose scripts call a model). Its hooks need Node, so ours stay in bash and follow the new names. `SOURCE.md` beside the skill says what is copied.
+- **troglodyte** replaces caveman. Upstream's caveman has become a product with a proxy, subagents and skills that call a model, and we want only its way of writing. So the texts are ours now, adapted from 5.1.0 under another name, and do not follow new versions. `SOURCE.md` beside the skill has the credit and what changed.
 - **ponytail**: griot's, with its hooks.
 
 The hooks' tests stay in fripouille, as for `github/retry`.

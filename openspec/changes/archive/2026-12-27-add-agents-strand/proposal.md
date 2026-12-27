@@ -19,7 +19,7 @@ This replaces the first version of this change, written for `frip survey` before
   | function | `cli.md` | those with a `cli` component |
   | the app | `AGENTS.md` itself | never shared |
 
-- **Skills**, each with its rule and hooks in one unit: `tdd`, `openspec`, `caveman`, `ponytail`, `deai`.
+- **Skills**, each with its rule and hooks in one unit: `tdd`, `openspec`, `troglodyte` (in place of caveman), `ponytail`, `deai`.
 - **One `tdd` for every stack**: a skill with no language in it, and an example file for each language beside it. The hook that asks for a test first becomes one script that knows every language.
 - The status line leaves the repositories. It belongs in the developer's home folder.
 - frip checks that what it shares is wired in: that `AGENTS.md` imports the rules and `.claude/settings.json` runs the hooks. It writes both files only when there is none.

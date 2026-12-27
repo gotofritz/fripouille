@@ -1,6 +1,6 @@
 # ponytail — shared config + flag-file helpers (bash port, for bash 3.2+).
 # Sourced by ponytail-activate.sh, ponytail-mode-tracker.sh and the tests.
-# Not executable. Mirrors caveman-config.sh; the behaviour follows upstream's
+# Not executable. Mirrors troglodyte-config.sh; the behaviour follows upstream's
 # hooks/ponytail-config.js (https://github.com/DietrichGebert/ponytail).
 #
 # Default level, first match wins: $PONYTAIL_DEFAULT_MODE, then `defaultMode`

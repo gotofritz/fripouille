@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ponytail — Claude Code UserPromptSubmit hook (bash port of upstream's
-# ponytail-mode-tracker.js, shaped like caveman-mode-tracker.sh).
+# ponytail-mode-tracker.js, shaped like troglodyte-mode-tracker.sh).
 #
 # Reads {prompt, ...} JSON from stdin and:
 #   /ponytail [lite|full|ultra|off]   switch level (also @ponytail, $ponytail);

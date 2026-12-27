@@ -68,13 +68,13 @@ func TestAgents_units(t *testing.T) {
 			".agents/rules/tdd.md", ".agents/skills/tdd/SKILL.md", ".agents/skills/tdd/references/go.md",
 			".claude/hooks/check-tdd.sh", ".claude/skills/tdd",
 		},
-		"common":   {".agents/rules/common.md", ".claude/hooks/check-branch-name.sh"},
-		"cli":      {".agents/rules/cli.md"},
-		"openspec": {".agents/rules/openspec.md", ".agents/skills/openspec-explore/SKILL.md", ".agents/skills/openspec/SKILL.md", ".claude/skills/openspec", ".claude/skills/openspec-explore"},
-		"caveman":  {".agents/skills/caveman-commit/SKILL.md", ".agents/skills/caveman/SKILL.md", ".agents/skills/ultracave/SKILL.md", ".claude/hooks/caveman-activate.sh", ".claude/hooks/caveman-config.sh", ".claude/skills/caveman", ".claude/skills/ultracave"},
+		"common":     {".agents/rules/common.md", ".claude/hooks/check-branch-name.sh"},
+		"cli":        {".agents/rules/cli.md"},
+		"openspec":   {".agents/rules/openspec.md", ".agents/skills/openspec-explore/SKILL.md", ".agents/skills/openspec/SKILL.md", ".claude/skills/openspec", ".claude/skills/openspec-explore"},
+		"troglodyte": {".agents/skills/troglodyte-ultra/SKILL.md", ".agents/skills/troglodyte/SKILL.md", ".claude/hooks/troglodyte-activate.sh", ".claude/hooks/troglodyte-config.sh", ".claude/skills/troglodyte", ".claude/skills/troglodyte-ultra"},
 	}
 	all := []string{ // in no unit
-		"AGENTS.md", ".claude/hooks/caveman-statusline.sh", ".claude/hooks/test-check-tdd.sh", ".claude/settings.json",
+		"AGENTS.md", ".claude/hooks/troglodyte-statusline.sh", ".claude/hooks/test-check-tdd.sh", ".claude/settings.json",
 		".claude/skills/next-priority-issue/SKILL.md", ".agents/skills/tddish/SKILL.md", ".agents/rules/ours.md",
 		// These have no main file.
 		".claude/skills/deai", ".claude/hooks/ponytail-config.sh",
@@ -106,7 +106,7 @@ func TestAgents_units(t *testing.T) {
 
 func TestAgents_expected(t *testing.T) {
 	uz := agentsUnits(t)
-	everywhere := []string{"caveman", "common", "deai", "openspec", "ponytail", "tdd"}
+	everywhere := []string{"common", "deai", "openspec", "ponytail", "tdd", "troglodyte"}
 	for _, tt := range []struct {
 		place strand.Place
 		more  []string
@@ -122,11 +122,11 @@ func TestAgents_expected(t *testing.T) {
 			t.Errorf("Expected(%+v) = %v, want %v", tt.place, got, want)
 		}
 	}
-	want := []string{"caveman", "cli", "common", "deai", "go", "openspec", "ponytail", "python", "rust", "tdd", "typescript"}
+	want := []string{"cli", "common", "deai", "go", "openspec", "ponytail", "python", "rust", "tdd", "troglodyte", "typescript"}
 	if got := uz.UnitNames(known); !reflect.DeepEqual(got, want) {
 		t.Errorf("UnitNames() = %v, want %v", got, want)
 	}
-	if got := uz.NotUnit("swift", known); !strings.Contains(got, "swift is not a unit of the agents strand") || !strings.Contains(got, "tdd and typescript") {
+	if got := uz.NotUnit("swift", known); !strings.Contains(got, "swift is not a unit of the agents strand") || !strings.Contains(got, "troglodyte and typescript") {
 		t.Errorf("NotUnit() = %q", got)
 	}
 	if uz.Main("swift") != "" || !strand.RepositoryWide(byName(t, "agents")) || !strand.IsUnitKey("agents/tdd", known) {
@@ -168,7 +168,7 @@ func TestAgents_gaps(t *testing.T) {
 			map[string][]string{settings: {".claude/hooks/check-tdd.sh"}},
 		},
 		"helper of a hook": {
-			[]string{"caveman"}, map[string]string{settings: ".claude/hooks/caveman-activate.sh .claude/hooks/caveman-mode-tracker.sh"},
+			[]string{"troglodyte"}, map[string]string{settings: ".claude/hooks/troglodyte-activate.sh .claude/hooks/troglodyte-mode-tracker.sh"},
 			map[string][]string{},
 		},
 		"skill only": {[]string{"deai"}, nil, map[string][]string{}},
@@ -192,7 +192,7 @@ func TestAgents_gaps(t *testing.T) {
 
 func TestAgents_starters(t *testing.T) {
 	w := wirer(t)
-	units := []string{"caveman", "common", "deai", "openspec", "python", "tdd"}
+	units := []string{"common", "deai", "openspec", "python", "tdd", "troglodyte"}
 	got := w.Starters(units)
 	if len(got) != 3 || got["CLAUDE.md"] != "@AGENTS.md\n" {
 		t.Errorf("starters = %v", got)
@@ -214,10 +214,10 @@ func TestAgents_starters(t *testing.T) {
 		t.Fatal(err)
 	}
 	if h := settings.Hooks; len(h["PreToolUse"]) != 2 || len(h["SessionStart"]) != 1 || len(h["UserPromptSubmit"]) != 1 ||
-		h["SessionStart"][0].Hooks[0].Command != `bash "$CLAUDE_PROJECT_DIR"/.claude/hooks/caveman-activate.sh` {
+		h["SessionStart"][0].Hooks[0].Command != `bash "$CLAUDE_PROJECT_DIR"/.claude/hooks/troglodyte-activate.sh` {
 		t.Errorf("hooks = %+v", h)
 	}
-	if strings.Contains(got[".claude/settings.json"], "caveman-config.sh") {
+	if strings.Contains(got[".claude/settings.json"], "troglodyte-config.sh") {
 		t.Error("the settings run a helper")
 	}
 	if got := w.Starters([]string{"deai"}); len(got) != 0 {

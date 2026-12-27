@@ -34,7 +34,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/caveman-activate.sh"
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/troglodyte-activate.sh"
           },
           {
             "type": "command",
@@ -57,7 +57,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/caveman-mode-tracker.sh"
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/troglodyte-mode-tracker.sh"
           },
           {
             "type": "command",

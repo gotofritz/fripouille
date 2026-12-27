@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ponytail — Claude Code SessionStart hook (bash port of upstream's
-# ponytail-activate.js, shaped like caveman-activate.sh).
+# ponytail-activate.js, shaped like troglodyte-activate.sh).
 #
 # Writes the flag file, then emits the active level's ruleset to stdout so it
 # is injected as hidden SessionStart context.

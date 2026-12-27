@@ -49,9 +49,7 @@ type agentsUnit struct {
 	// skill is true when it has the skill of its name, and family when it also
 	// has those whose names start with it: "openspec-explore".
 	skill, family bool
-	// also are its skills with a name of their own.
-	also  []string
-	hooks []agentHook
+	hooks         []agentHook
 	// languages and functions are those it is for; nil when it is for every
 	// repository.
 	languages, functions []string
@@ -70,8 +68,8 @@ type agentHook struct {
 func agentsUnits() []agentsUnit {
 	const beforeTool = "PreToolUse"
 	// mode is a skill that hooks keep switched on.
-	mode := func(name string, also ...string) agentsUnit {
-		return agentsUnit{name: name, skill: true, family: true, also: also, hooks: []agentHook{
+	mode := func(name string) agentsUnit {
+		return agentsUnit{name: name, skill: true, family: true, hooks: []agentHook{
 			{file: name + "-activate.sh", event: "SessionStart", matcher: "*"},
 			{file: name + "-config.sh"},
 			{file: name + "-mode-tracker.sh", event: "UserPromptSubmit"},
@@ -81,7 +79,7 @@ func agentsUnits() []agentsUnit {
 		{name: "common", rule: true, hooks: []agentHook{{file: "check-branch-name.sh", event: beforeTool, matcher: "Bash"}}},
 		{name: "tdd", rule: true, skill: true, hooks: []agentHook{{file: "check-tdd.sh", event: beforeTool, matcher: "Write|Edit"}}},
 		{name: "openspec", rule: true, skill: true, family: true},
-		mode("caveman", "ultracave"),
+		mode("troglodyte"),
 		mode("ponytail"),
 		{name: "deai", skill: true},
 		{name: "go", rule: true, languages: []string{"go"}},
@@ -115,9 +113,6 @@ func (u agentsUnit) scope() []string {
 		}
 		if u.family {
 			out = append(out, dir+u.name+"-*")
-		}
-		for _, name := range u.also {
-			out = append(out, dir+name)
 		}
 	}
 	for _, h := range u.hooks {

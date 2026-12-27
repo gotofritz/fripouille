@@ -379,7 +379,8 @@ agent can do that.
    to [your own settings](#a-status-line).
 
 5. **Remove old copies**: a skill kept as one file, such as `.claude/skills/tdd.md`,
-   and the tests of hooks that are now shared.
+   the tests of hooks that are now shared, and what `troglodyte` replaces: the
+   `caveman` skills and hooks, with their lines in `.claude/settings.json`.
 
 6. **Check it.** `frip status --agents` has no issue left for the repository. Then merge.
 
@@ -1458,7 +1459,7 @@ CLAUDE.md                      one line, @AGENTS.md
 | `agents/common` | a rule: decisions, commits, branches, pull requests. A hook that refuses a `claude/…` branch | every repository |
 | `agents/tdd` | a rule, the `tdd` skill with a file for each language, a hook that refuses code no test covers | every repository |
 | `agents/openspec` | a rule: the change cycle. The `openspec` skills | every repository |
-| `agents/caveman`, `agents/ponytail` | the skills, and hooks that switch them on in each session | every repository |
+| `agents/troglodyte`, `agents/ponytail` | the skills, and hooks that switch them on in each session | every repository |
 | `agents/deai` | the skill | every repository |
 | `agents/go`, `agents/python`, `agents/rust`, `agents/typescript` | a rule: tools, code, how tests are organised | one with a component in the language |
 | `agents/cli` | a rule for command-line tools | one with a component whose function is `cli` |
@@ -1484,8 +1485,9 @@ CLAUDE.md                      one line, @AGENTS.md
   `.claude/skills/`, is in no unit.
 - **Claude Code reads the imports.** Another agent may only see their names, so say above
   them that these files are to be read first, as the `AGENTS.md` that frip writes does.
-- **caveman has two modes**, each a skill: `/caveman`, and the shorter `/ultracave`.
-  `/caveman off` stops it, and `/caveman status` says which is on.
+- **`troglodyte` keeps an agent's answers short.** It is on in each session.
+  `/troglodyte ultra` makes them shorter still, `/troglodyte off` stops it, and
+  `/troglodyte status` says which is on. It is adapted from caveman, and replaces it.
 - **The `openspec` skills come from OpenSpec.** For a new version, run `openspec update`
   in one repository, adopt it there, and update the others.
 - **On Windows**, git writes links as plain files unless `core.symlinks` is on, which
@@ -1506,17 +1508,16 @@ A status line is a matter of taste, so it is in no unit. Keep it in your home fo
 { "statusLine": { "type": "command", "command": "bash ~/.claude/statusline.sh" } }
 ```
 
-The hooks of `caveman` and `ponytail` write the mode or level that is on to
-`~/.claude/.caveman-active` and `~/.claude/.ponytail-active`. This
-`~/.claude/statusline.sh` shows both, as in `[CAVEMAN] [PONYTAIL:FULL]`:
+The hooks of `troglodyte` and `ponytail` write the level that is on to
+`~/.claude/.troglodyte-active` and `~/.claude/.ponytail-active`. This
+`~/.claude/statusline.sh` shows both, as in `[TROGLODYTE:FULL] [PONYTAIL:FULL]`:
 
 ```bash
-for mode in caveman ponytail; do
+for mode in troglodyte ponytail; do
   flag="$HOME/.claude/.$mode-active"
   [ -f "$flag" ] && [ ! -L "$flag" ] || continue
   level=$(head -c 64 "$flag" | tr -cd 'a-z-')
-  [ "$level" = "$mode" ] || mode="$mode:$level"
-  printf '[%s] ' "$(printf '%s' "$mode" | tr '[:lower:]' '[:upper:]')"
+  printf '[%s] ' "$(printf '%s:%s' "$mode" "$level" | tr '[:lower:]' '[:upper:]')"
 done
 ```
 

@@ -15,7 +15,7 @@ copied `SKILL.md` in place.
 ## Ported, not copied
 
 The activation is upstream's `hooks/ponytail-{config,activate,mode-tracker}`
-rewritten in bash, in the shape of the caveman hooks, so it needs no Node and
+rewritten in bash, in the shape of the troglodyte hooks, so it needs no Node and
 runs on bash 3.2: `.claude/hooks/ponytail-*.sh`. Behaviour that follows upstream:
 levels `lite`, `full` and `ultra`; `/ponytail [level]`; deactivation only as the
 whole message; the default from the environment, then the config file, then

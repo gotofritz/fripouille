@@ -30,15 +30,11 @@ The agents strand SHALL NOT list, read or fingerprint a file whose name contains
 - **THEN** its `agents` strand lists `.claude/settings.json` only
 
 ### Requirement: Agents units
-The agents units SHALL be `common`, `go`, `python`, `rust`, `typescript`, `cli`, `tdd`, `openspec`, `caveman`, `ponytail` and `deai`, held by component `.` for the whole instance. A unit SHALL be its rule `.agents/rules/<name>.md`, its skills in `.agents/skills/` with their links in `.claude/skills/`, and its hooks in `.claude/hooks/`, where it has them. An instance SHALL have a unit when it has its rule or, for one without a rule, the `SKILL.md` of its name.
+The agents units SHALL be `common`, `go`, `python`, `rust`, `typescript`, `cli`, `tdd`, `openspec`, `troglodyte`, `ponytail` and `deai`, held by component `.` for the whole instance. A unit SHALL be its rule `.agents/rules/<name>.md`, its skills in `.agents/skills/` with their links in `.claude/skills/`, and its hooks in `.claude/hooks/`, where it has them. An instance SHALL have a unit when it has its rule or, for one without a rule, the `SKILL.md` of its name.
 
 #### Scenario: Skill with its rule and hook
 - **WHEN** an instance has `.agents/rules/tdd.md`, `.agents/skills/tdd/SKILL.md`, `.agents/skills/tdd/references/go.md`, the link `.claude/skills/tdd` and `.claude/hooks/check-tdd.sh`
 - **THEN** all five belong to the unit `agents/tdd`
-
-#### Scenario: Skills with another name
-- **WHEN** an instance has the skills `caveman`, `caveman-commit` and `ultracave`
-- **THEN** all three belong to the unit `agents/caveman`
 
 #### Scenario: Hook without a skill
 - **WHEN** an instance has `.agents/rules/common.md` and `.claude/hooks/check-branch-name.sh`
@@ -49,7 +45,7 @@ The agents units SHALL be `common`, `go`, `python`, `rust`, `typescript`, `cli`,
 - **THEN** the file belongs to no unit
 
 #### Scenario: Status line
-- **WHEN** an instance has `.claude/hooks/caveman-statusline.sh`
+- **WHEN** an instance has `.claude/hooks/troglodyte-statusline.sh`
 - **THEN** the file belongs to no unit
 
 ### Requirement: Missing agents units
@@ -87,7 +83,7 @@ For each agents unit an instance has and should have, `frip status` SHALL report
 - **THEN** its `issues` name that script
 
 #### Scenario: Helper of a hook
-- **WHEN** `.claude/settings.json` names `caveman-activate.sh` and `caveman-mode-tracker.sh`, and not `caveman-config.sh`, which they read
+- **WHEN** `.claude/settings.json` names `troglodyte-activate.sh` and `troglodyte-mode-tracker.sh`, and not `troglodyte-config.sh`, which they read
 - **THEN** no issue is reported
 
 #### Scenario: No AGENTS.md
