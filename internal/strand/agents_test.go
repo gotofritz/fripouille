@@ -71,7 +71,7 @@ func TestAgents_units(t *testing.T) {
 		"common":   {".agents/rules/common.md", ".claude/hooks/check-branch-name.sh"},
 		"cli":      {".agents/rules/cli.md"},
 		"openspec": {".agents/rules/openspec.md", ".agents/skills/openspec-explore/SKILL.md", ".agents/skills/openspec/SKILL.md", ".claude/skills/openspec", ".claude/skills/openspec-explore"},
-		"caveman":  {".agents/skills/caveman-commit/SKILL.md", ".agents/skills/caveman/SKILL.md", ".claude/hooks/caveman-activate.sh", ".claude/hooks/caveman-config.sh", ".claude/skills/caveman"},
+		"caveman":  {".agents/skills/caveman-commit/SKILL.md", ".agents/skills/caveman/SKILL.md", ".agents/skills/megacave/SKILL.md", ".agents/skills/ultracave/SKILL.md", ".claude/hooks/caveman-activate.sh", ".claude/hooks/caveman-config.sh", ".claude/skills/caveman", ".claude/skills/ultracave"},
 	}
 	all := []string{ // in no unit
 		"AGENTS.md", ".claude/hooks/caveman-statusline.sh", ".claude/hooks/test-check-tdd.sh", ".claude/settings.json",
