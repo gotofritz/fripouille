@@ -20,16 +20,16 @@ Test first (see the `tdd` skill).
 
 ## 4. The first versions, in fripouille
 
-- [ ] 4.1 `common.md`, `tdd.md`, `openspec.md`, `go.md`, `python.md` and `cli.md`, naming no repository
-- [ ] 4.2 `tdd` with no language in it, and a file for each of Go, Python, Rust, Swift and TypeScript, from the eight versions
-- [ ] 4.3 One `check-tdd.sh` for those languages, with the tests of the six versions; bash 3.2
-- [ ] 4.4 Skills moved to `.agents/skills/` with links; `ponytail` from griot, `deai` from gotofritz.github.io
-- [ ] 4.5 The status line and its reminder removed
-- [ ] 4.6 `AGENTS.md` reduced to what is about fripouille, with the imports
+- [x] 4.1 `common.md`, `tdd.md`, `openspec.md`, `go.md`, `python.md` and `cli.md`, naming no repository
+- [x] 4.2 `tdd` with no language in it, and a file for each of Go, Python, Rust, Swift and TypeScript, from the eight versions
+- [x] 4.3 One `check-tdd.sh` for those languages, with the tests of the six versions; bash 3.2
+- [x] 4.4 Skills moved to `.agents/skills/` with links; `ponytail` from griot, `deai` from gotofritz.github.io
+- [x] 4.5 The status line and its reminder removed
+- [x] 4.6 `AGENTS.md` reduced to what is about fripouille, with the imports
 
 ## 5. Docs and checks
 
-- [ ] 5.1 User guide (the strand, moving a repository over, a status line in the home folder), glossary, Architecture in `AGENTS.md`
+- [x] 5.1 User guide (the strand, moving a repository over, a status line in the home folder), glossary, Architecture in `AGENTS.md`
 - [ ] 5.2 `make qa`
 - [ ] 5.3 Archive the change, then mark the pull request ready
 

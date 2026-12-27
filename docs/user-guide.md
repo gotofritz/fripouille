@@ -18,6 +18,7 @@ it works, how to do the usual tasks, and what each command does.
 - [How to](#how-to)
   - [Onboard a folder of repositories](#onboard-a-folder-of-repositories)
   - [Bring a repository onto the shared includes](#bring-a-repository-onto-the-shared-includes)
+  - [Bring a repository onto the shared agent setup](#bring-a-repository-onto-the-shared-agent-setup)
   - [Improve something once and copy it everywhere](#improve-something-once-and-copy-it-everywhere)
   - [Resolve an update conflict](#resolve-an-update-conflict)
   - [Seed a new repository](#seed-a-new-repository)
@@ -41,6 +42,7 @@ it works, how to do the usual tasks, and what each command does.
   - [Shared includes](#shared-includes)
   - [GitHub settings](#github-settings)
   - [Shared workflows](#shared-workflows)
+  - [Agent setup](#agent-setup)
 - [Glossary](#glossary)
 
 ## Introduction
@@ -56,9 +58,10 @@ that part in one repository, you **adopt** it as the next version, and frip
 **updates** the other repositories, merging it with any edits they have of
 their own.
 
-What frip can compare and copy is called a **strand**. There are two today:
-**make**, your Makefiles, and **github**, your workflows and the repository
-settings kept as Terraform. Agent instructions are planned [TBD].
+What frip can compare and copy is called a **strand**. There are three:
+**make**, your Makefiles, **github**, your workflows and the repository
+settings kept as Terraform, and **agents**, the rules, skills and hooks of your
+coding agents.
 
 Three things to know before you start:
 
@@ -101,6 +104,8 @@ frip makes a few assumptions about how you work:
   its `Makefile`. See [Shared includes](#shared-includes).
 - **GitHub settings are Terraform in `infra/`**, if you want them in sync, and
   the repository is public. See [GitHub settings](#github-settings).
+- **Skills live in `.agents/skills/`**, and shared rules in `.agents/rules/`, if you
+  want your agents to work the same way everywhere. See [Agent setup](#agent-setup).
 - **You have `gh`**, signed in with `gh auth login`, if you want `frip status` to
   check those settings and say which copies are old, or `--pr` to open pull requests.
 
@@ -144,7 +149,8 @@ flowchart LR
   has two.
 - What gets a version is a **unit**. For make, that is a shared include such as
   `mk/go.mk`, together with its helper files in `mk/go/`. For github, it is the
-  repository's settings with the workflow that applies them.
+  repository's settings with the workflow that applies them. For agents, it is a
+  skill with its rule and its hooks.
 
 The [glossary](glossary.md) has every term.
 
@@ -348,6 +354,37 @@ it is the same as the store's latest version, `frip adopt make go` records it.
 When it differs, `adopt` refuses: delete your copy and commit that, run
 `frip setup make`, and redo your changes on top.
 
+### Bring a repository onto the shared agent setup
+
+`frip setup agents` gives a repository the [rules, skills and hooks](#agent-setup)
+it is missing. What is left is to take out what the repository said for itself, and an
+agent can do that.
+
+1. **Open the pull request**, in the repository:
+
+   ```bash
+   cd ~/work/worker && frip setup agents --pr
+   ```
+
+   It stays open, and its description lists the lines to add to `AGENTS.md` and the
+   hooks to run from `.claude/settings.json`.
+
+2. **Add the imports** at the top of `AGENTS.md`.
+
+3. **Take out of `AGENTS.md` what the shared rules now say.** Keep what is only about
+   this repository: what it is for, its architecture, and where it differs from a
+   shared rule.
+
+4. **Run the hooks** from `.claude/settings.json`. If it has a `statusLine`, move that
+   to [your own settings](#a-status-line).
+
+5. **Remove old copies**: a skill kept as one file, such as `.claude/skills/tdd.md`,
+   and the tests of hooks that are now shared.
+
+6. **Check it.** `frip status --agents` has no issue left for the repository. Then merge.
+
+Do one repository first, and look at how your agent works in it before the others.
+
 ### Improve something once and copy it everywhere
 
 Say you improve the `lint` target in `api`, and want it in every Go repository.
@@ -456,6 +493,8 @@ If the new version removed helper files, delete them by hand: `cp` does not.
    the settings the new `Makefile` asks for, such as `BIN`.
 4. If the repository is on GitHub and public, run `frip setup github` too, for its
    [GitHub settings](#github-settings) and [shared workflows](#shared-workflows).
+5. If you work with coding agents, run `frip setup agents` for the
+   [shared rules, skills and hooks](#agent-setup).
 
 From then on `frip update` keeps it current, like the others.
 
@@ -753,7 +792,8 @@ By default it prints a summary: each instance's path, GitHub repository and
 components (languages, function and the strands they have files in), with
 an `issues` list of what needs attention: a copy that is behind GitHub, missing required targets,
 missing units, units that are behind, modified or unsynced, GitHub settings
-that do not work, and workflows `main` does not wait for. `new` lists repositories under the root with no
+that do not work, workflows `main` does not wait for, and shared agent files that
+nothing uses. `new` lists repositories under the root with no
 `.fripouille.yml` yet, and `missing` the known ones whose folder is gone.
 `by_strand` lists each file and target with the components it is in.
 
@@ -825,6 +865,20 @@ waits for the others. If `main` is right not to wait, list the file under
 when a filter on paths can skip it, when each of its jobs has a condition, or when it is one of
 [the audits](#the-audits). `--verbose` has the list in the unit's `setup`.
 
+The agents strand reads the files that tell coding agents how to work: everything in
+the top `.agents/`, `.claude/` and `.gemini/`, `.mcp.json`, and every `AGENTS.md`,
+`CLAUDE.md` and `GEMINI.md`. It never reads a file with `.local.` in its name, such as
+`settings.local.json`: those are yours alone. Its units are in the table under
+[Agent setup](#agent-setup), and belong to the whole repository.
+
+Having a shared file is not enough: `AGENTS.md` must import a rule, and
+`.claude/settings.json` must run a hook. For what is missing there is an issue, and an
+entry under `lacks` with `--verbose`:
+
+```text
+agents .: AGENTS.md lacks @.agents/rules/tdd.md
+```
+
 The summary is made to be piped to `yq`: see
 [Ask questions with yq](#ask-questions-with-yq).
 
@@ -874,21 +928,23 @@ cd ~/work/worker && frip setup make    # the component you are in
 frip setup make --component ui         # another component
 frip setup github                      # shared workflows, and the settings with what they need
 frip setup github pr-title             # only that unit
+frip setup agents                      # rules, skills and hooks for coding agents
 frip setup make --pr                   # open a pull request instead
 frip setup github --pr                 # in the root: every repository that lacks something
 ```
 
 It adds the units the repository is missing, in the store's latest version, and a
 first version of the files that are its own when there are none: the `Makefile`,
-or `infra/main.tf` and `infra/imports.tf`. All of it is one commit on a new branch,
-`frip/setup-make` or `frip/setup-github`, made as [`frip update`](#frip-update)
+`infra/main.tf` and `infra/imports.tf`, or `AGENTS.md`, `CLAUDE.md` and
+`.claude/settings.json`. All of it is one commit on a new branch, such as
+`frip/setup-make`, made as [`frip update`](#frip-update)
 makes its own: nothing you have checked out changes, and nothing is pushed.
 
 On a terminal frip lists everything it will do, including the files it replaces, and
 asks once. Without a terminal it only prints the list, unless you pass `--yes`.
 What is there already is left alone, so you can run it again at any time, and so are
 units under `not_needed`. A shared include that is there but not recorded is left alone
-too. A github unit that is not recorded is replaced by the shared one.
+too. A github or agents unit that is not recorded is replaced by the shared one.
 
 If the branch already exists, frip adds no files. Merge the branch, or delete it to
 start again.
@@ -903,13 +959,13 @@ with [`frip update --pr`](#pull-requests), it starts from GitHub's default branc
 leaves your copy as it is, asks once, and needs `gh`, signed in.
 
 - **It merges by itself only when it just adds shared files.** It stays open, with the
-  reason, when there is something to look at or finish: a first `Makefile` or
-  `infra/main.tf`, lines for you to add, files it replaces or removes, or the
+  reason, when there is something to look at or finish: a first `Makefile`,
+  `infra/main.tf` or `AGENTS.md`, lines for you to add, files it replaces or removes, or the
   [GitHub settings](#github-settings), whose Terraform plan you read first. It also
   stays open when the default branch requires no checks.
 - **What is left for you is in its description**, such as the lines for your
-  `Makefile`. Add them on its branch before you merge.
-- **`frip setup github --pr` covers every repository** when you run it outside one, or
+  `Makefile` or `AGENTS.md`. Add them on its branch before you merge.
+- **`frip setup github --pr` and `frip setup agents --pr` cover every repository** when you run it outside one, or
   with `--all`. It asks one question for all of them. `frip setup make` works on one
   repository at a time.
 - **You choose the repositories from a list first**, unless you pass `--all` or `--yes`;
@@ -963,6 +1019,7 @@ cd ~/work/api && frip adopt make go            # mk/go.mk of the component you a
 frip adopt make typescript --component ui      # another component
 frip adopt github settings                     # the whole repository's settings
 frip adopt github pr-title                     # a shared workflow
+frip adopt agents tdd                          # a skill with its rule and hook
 frip adopt make/go github/audit-go             # several at once
 frip adopt make go --pr                        # open a pull request that records it
 ```
@@ -975,8 +1032,11 @@ the latest version, so you update first. A unit that already matches the
 latest version is recorded, not added again. A single target cannot be
 adopted: move it into an include.
 
-`frip adopt github <name>` works from any folder of the repository, and takes
-no `--component`.
+`frip adopt github <name>` and `frip adopt agents <name>` work from any folder of the
+repository, and take no `--component`.
+
+A symbolic link in a unit stays a link. One that points outside the repository, or to
+an absolute path, is refused: it would lead nowhere in the other repositories.
 
 To adopt several units, write each as `<strand>/<name>`, as in `.fripouille.yml`. When
 one is refused, none is adopted.
@@ -1085,7 +1145,7 @@ It writes nothing and runs before `frip init`:
 config:  none (defaults)
 store:   ~/.local/share/fripouille
 root:    ~/work
-strands: github, make
+strands: agents, github, make
 ```
 
 It exits with a non-zero status when something is wrong, such as no store
@@ -1375,6 +1435,87 @@ you stopped yourself, and one that a newer run of the branch replaced.
   `runs-on`, or the matrix it comes from, has a name that starts with `macos-` or
   `xcode-`. It does not see a name that comes from a variable.
 - **It works from the default branch**, so it starts to help once it is merged.
+
+### Agent setup
+
+What you want your coding agents to do in every repository is shared in layers, and
+`AGENTS.md` keeps what is about the repository itself:
+
+```text
+AGENTS.md                      imports, then the repository's purpose and architecture
+CLAUDE.md                      one line, @AGENTS.md
+.agents/rules/common.md        rules for every repository
+.agents/rules/go.md            rules for every Go repository
+.agents/rules/cli.md           rules for every command-line tool
+.agents/skills/tdd/            a skill
+.claude/skills/tdd             a link to it, where Claude Code looks
+.claude/hooks/check-tdd.sh     a hook
+.claude/settings.json          the repository's own: which hooks run, and permissions
+```
+
+| Unit | What it has | For |
+|---|---|---|
+| `agents/common` | a rule: decisions, commits, branches, pull requests. A hook that refuses a `claude/…` branch | every repository |
+| `agents/tdd` | a rule, the `tdd` skill with a file for each language, a hook that refuses code no test covers | every repository |
+| `agents/openspec` | a rule: the change cycle. The `openspec` skills | every repository |
+| `agents/caveman`, `agents/ponytail` | the skills, and hooks that switch them on in each session | every repository |
+| `agents/deai` | the skill | every repository |
+| `agents/go`, `agents/python` | a rule: tools, code, how tests are organised | one with a component in the language |
+| `agents/cli` | a rule for command-line tools | one with a component whose function is `cli` |
+
+`AGENTS.md` starts with an import for each rule:
+
+```markdown
+@.agents/rules/common.md
+@.agents/rules/tdd.md
+@.agents/rules/go.md
+```
+
+- **The repository's own text wins** where it differs from a shared rule.
+- **frip never edits an `AGENTS.md`, a `CLAUDE.md` or a `.claude/settings.json` that is
+  there.** `frip setup agents` writes the first ones, and otherwise gives you the lines
+  to add. `frip status` looks only for those lines: it does not read what else the files
+  say.
+- **To do without a unit**, write it under `not_needed` in
+  [the instance file](#the-instance-file).
+- **Say what a component is for** when frip does not detect it: without
+  `function: cli`, a repository is not offered `agents/cli`.
+- **Your own skills are left alone.** A skill with another name, in `.agents/skills/` or
+  `.claude/skills/`, is in no unit.
+- **Claude Code reads the imports.** Another agent may only see their names, so say above
+  them that these files are to be read first, as the `AGENTS.md` that frip writes does.
+- **The `openspec` skills come from OpenSpec.** For a new version, run `openspec update`
+  in one repository, adopt it there, and update the others.
+- **On Windows**, git writes links as plain files unless `core.symlinks` is on, which
+  needs the developer mode of Windows.
+
+When you write a shared rule or hook, name no repository in it, and keep hooks to bash
+3.2, the version on macOS.
+
+#### A status line
+
+A status line is a matter of taste, so it is in no unit. Keep it in your home folder, in
+`~/.claude/settings.json`:
+
+```json
+{ "statusLine": { "type": "command", "command": "bash ~/.claude/statusline.sh" } }
+```
+
+The hooks of `caveman` and `ponytail` write the level that is on to
+`~/.claude/.caveman-active` and `~/.claude/.ponytail-active`. This
+`~/.claude/statusline.sh` shows both, as in `[CAVEMAN:FULL] [PONYTAIL:FULL]`:
+
+```bash
+for mode in caveman ponytail; do
+  flag="$HOME/.claude/.$mode-active"
+  [ -f "$flag" ] && [ ! -L "$flag" ] || continue
+  level=$(head -c 64 "$flag" | tr -cd 'a-z-')
+  printf '[%s] ' "$(printf '%s:%s' "$mode" "$level" | tr '[:lower:]' '[:upper:]')"
+done
+```
+
+A `statusLine` in a repository's `.claude/settings.json` replaces yours, so take it out
+there.
 
 ## Glossary
 
