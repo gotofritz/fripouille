@@ -1,5 +1,7 @@
 # Swift
 
+Shared, and managed by frip: don't edit this file here.
+
 ### Tests
 
 - Swift Testing, not XCTest; `Tests/<Module>Tests`.

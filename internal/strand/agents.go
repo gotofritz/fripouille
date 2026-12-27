@@ -85,6 +85,7 @@ func agentsUnits() []agentsUnit {
 		{name: "go", rule: true, languages: []string{"go"}},
 		{name: "python", rule: true, languages: []string{"python"}},
 		{name: "rust", rule: true, languages: []string{"rust"}},
+		{name: "swift", rule: true, languages: []string{"swift"}},
 		{name: "typescript", rule: true, languages: []string{"typescript"}},
 		{name: "cli", rule: true, functions: []string{"cli"}},
 	}

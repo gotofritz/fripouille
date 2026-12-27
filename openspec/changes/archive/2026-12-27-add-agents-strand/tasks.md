@@ -20,9 +20,9 @@ Test first (see the `tdd` skill).
 
 ## 4. The first versions, in fripouille
 
-- [x] 4.1 `common.md`, `tdd.md`, `openspec.md`, `go.md`, `python.md`, `rust.md`, `typescript.md` and `cli.md`, naming no repository
-- [x] 4.2 `tdd` with no language in it, and a file for each of Go, Python, Rust, Swift and TypeScript, from the eight versions
-- [x] 4.3 One `check-tdd.sh` for those languages, with the tests of the six versions; bash 3.2
+- [x] 4.1 `common.md`, `tdd.md`, `openspec.md`, `go.md`, `python.md`, `rust.md`, `swift.md`, `typescript.md` and `cli.md`, naming no repository
+- [x] 4.2 `tdd` with no language in it, from the eight versions
+- [x] 4.3 One `check-tdd.sh` for Go, Python, Rust, Swift and TypeScript, with the tests of the six versions; bash 3.2
 - [x] 4.4 Skills moved to `.agents/skills/` with links; `ponytail` from griot, `deai` from gotofritz.github.io
 - [x] 4.5 The status line and its reminder removed
 - [x] 4.6 `AGENTS.md` reduced to what is about fripouille, with the imports

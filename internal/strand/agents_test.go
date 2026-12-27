@@ -65,7 +65,7 @@ func TestStrands_noSharedPath(t *testing.T) {
 func TestAgents_units(t *testing.T) {
 	files := map[string][]string{
 		"tdd": {
-			".agents/rules/tdd.md", ".agents/skills/tdd/SKILL.md", ".agents/skills/tdd/references/go.md",
+			".agents/rules/tdd.md", ".agents/skills/tdd/SKILL.md", ".agents/skills/tdd/references/more.md",
 			".claude/hooks/check-tdd.sh", ".claude/skills/tdd",
 		},
 		"common":     {".agents/rules/common.md", ".claude/hooks/check-branch-name.sh"},
@@ -115,6 +115,7 @@ func TestAgents_expected(t *testing.T) {
 		{strand.Place{Languages: []string{"go"}, Functions: []string{"cli"}}, []string{"cli", "go"}},
 		{strand.Place{Languages: []string{"python", "typescript"}, Functions: []string{"unknown", "web"}}, []string{"python", "typescript"}},
 		{strand.Place{Languages: []string{"rust"}}, []string{"rust"}},
+		{strand.Place{Languages: []string{"swift"}, Functions: []string{"app"}}, []string{"swift"}},
 	} {
 		want := append(slices.Clone(everywhere), tt.more...)
 		slices.Sort(want)
@@ -122,14 +123,14 @@ func TestAgents_expected(t *testing.T) {
 			t.Errorf("Expected(%+v) = %v, want %v", tt.place, got, want)
 		}
 	}
-	want := []string{"cli", "common", "deai", "go", "openspec", "ponytail", "python", "rust", "tdd", "troglodyte", "typescript"}
+	want := []string{"cli", "common", "deai", "go", "openspec", "ponytail", "python", "rust", "swift", "tdd", "troglodyte", "typescript"}
 	if got := uz.UnitNames(known); !reflect.DeepEqual(got, want) {
 		t.Errorf("UnitNames() = %v, want %v", got, want)
 	}
-	if got := uz.NotUnit("swift", known); !strings.Contains(got, "swift is not a unit of the agents strand") || !strings.Contains(got, "troglodyte and typescript") {
+	if got := uz.NotUnit("lean", known); !strings.Contains(got, "lean is not a unit of the agents strand") || !strings.Contains(got, "troglodyte and typescript") {
 		t.Errorf("NotUnit() = %q", got)
 	}
-	if uz.Main("swift") != "" || !strand.RepositoryWide(byName(t, "agents")) || !strand.IsUnitKey("agents/tdd", known) {
+	if uz.Main("lean") != "" || !strand.RepositoryWide(byName(t, "agents")) || !strand.IsUnitKey("agents/tdd", known) {
 		t.Error("want no main file for another name, and units of the whole repository")
 	}
 }

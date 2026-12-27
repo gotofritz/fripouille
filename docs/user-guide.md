@@ -1457,11 +1457,11 @@ CLAUDE.md                      one line, @AGENTS.md
 | Unit | What it has | For |
 |---|---|---|
 | `agents/common` | a rule: decisions, commits, branches, pull requests. A hook that refuses a `claude/…` branch | every repository |
-| `agents/tdd` | a rule, the `tdd` skill with a file for each language, a hook that refuses code no test covers | every repository |
+| `agents/tdd` | a rule, the `tdd` skill, a hook that refuses code no test covers | every repository |
 | `agents/openspec` | a rule: the change cycle. The `openspec` skills | every repository |
 | `agents/troglodyte`, `agents/ponytail` | the skills, and hooks that switch them on in each session | every repository |
 | `agents/deai` | the skill | every repository |
-| `agents/go`, `agents/python`, `agents/rust`, `agents/typescript` | a rule: tools, code, how tests are organised | one with a component in the language |
+| `agents/go`, `agents/python`, `agents/rust`, `agents/swift`, `agents/typescript` | a rule: tools, code, how tests are organised | one with a component in the language |
 | `agents/cli` | a rule for command-line tools | one with a component whose function is `cli` |
 
 `AGENTS.md` starts with an import for each rule:

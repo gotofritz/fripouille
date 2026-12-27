@@ -5,8 +5,8 @@ Shared, and managed by frip: don't edit this file here.
 Every change in behaviour starts with a failing test: red, green, refactor. A bug
 fix starts with a test that shows the bug. No exceptions without asking.
 
-Use the `tdd` skill (`.agents/skills/tdd/SKILL.md`) before you write the code,
-and the reference it names for your language.
+Use the `tdd` skill (`.agents/skills/tdd/SKILL.md`) before you write the code.
+How to name, place and run a test is in the rule for your language.
 
 1. Write a failing test
 2. Run it, and see it fail for the reason you expect

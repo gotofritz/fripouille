@@ -15,7 +15,7 @@ This replaces the first version of this change, written for `frip survey` before
   |---|---|---|
   | everywhere | `common.md` | all |
   | a way of working | `tdd.md`, `openspec.md` | all, with the skill of that name |
-  | language | `go.md`, `python.md`, `rust.md`, `typescript.md` | those with a component in it |
+  | language | `go.md`, `python.md`, `rust.md`, `swift.md`, `typescript.md` | those with a component in it |
   | function | `cli.md` | those with a `cli` component |
   | the app | `AGENTS.md` itself | never shared |
 
@@ -28,7 +28,7 @@ This replaces the first version of this change, written for `frip survey` before
 Not part of this:
 
 - MCP servers and subagents: no repository has any. Each will be one more row in the table.
-- Rules for TypeScript, Rust, Swift, and for Django or other tools: only one or two repositories each, so there is little to share yet.
+- Rules for Django or other tools: only one or two repositories each, so there is little to share yet.
 - Replacing `docs/initial-context.md` and `docs/plans/` with OpenSpec in the repositories that still use them (#82).
 
 ## Capabilities
