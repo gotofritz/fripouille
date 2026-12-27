@@ -9,16 +9,6 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=./caveman-config.sh
 . "$SCRIPT_DIR/caveman-config.sh"
 
-claude_dir=$(caveman_dir)
-flag_path=$(caveman_flag_path)
-# Prefer repo-local config (where this hook is installed); fall back to global.
-repo_settings="$SCRIPT_DIR/../settings.json"
-if [ -f "$repo_settings" ]; then
-    settings_path="$repo_settings"
-else
-    settings_path="$claude_dir/settings.json"
-fi
-
 # Rehydrate from persisted flag; fall back to default on fresh session.
 # Independent modes are one-shot and must not survive across sessions.
 mode=$(caveman_read_flag 2>/dev/null || true)
@@ -109,16 +99,4 @@ if [ -f "$skill_path" ]; then
     printf 'CAVEMAN MODE ACTIVE — level: %s\n\n%s' "$label" "$output"
 else
     emit_fallback
-fi
-
-# Statusline setup nudge — best-effort. Silent on parse failure.
-if command -v jq >/dev/null 2>&1 && [ -f "$settings_path" ]; then
-    has_statusline=$(jq -r 'if .statusLine then "yes" else "no" end' "$settings_path" 2>/dev/null || printf 'yes')
-else
-    has_statusline=$(grep -q '"statusLine"' "$settings_path" 2>/dev/null && printf 'yes' || printf 'no')
-fi
-
-if [ "$has_statusline" != "yes" ]; then
-    statusline_cmd="bash \"$SCRIPT_DIR/caveman-statusline.sh\""
-    printf '\n\nSTATUSLINE SETUP NEEDED: caveman ships a badge showing the active mode (e.g. [CAVEMAN], [CAVEMAN:ULTRA]). It is not configured yet. To enable, add this to %s: "statusLine": { "type": "command", "command": "%s" }. Proactively offer to set this up for the user on first interaction.' "$settings_path" "$statusline_cmd"
 fi

@@ -13,6 +13,24 @@ Write the test first. Watch it fail. Write minimal code to pass.
 
 **Violating the letter of the rules is violating the spirit of the rules.**
 
+## Your Language
+
+This file is the method, and it has no code. The examples, the commands and
+where a test goes are in a file beside it. Read the one for the language you are
+about to write:
+
+- Go: [go.md](go.md)
+- Python: [python.md](python.md)
+- Rust: [rust.md](rust.md)
+- Swift: [swift.md](swift.md)
+- TypeScript and Svelte: [typescript.md](typescript.md)
+
+Another language? The method is the same. Follow the tests that are there.
+
+`.claude/hooks/check-tdd.sh` stops an agent writing a source file that has no
+test at all. It is a guard rail: it cannot see the order you wrote things in, so
+the discipline is yours.
+
 ## When to Use
 
 **Always:**
@@ -72,74 +90,31 @@ digraph tdd_cycle {
 
 Write one minimal test showing what should happen.
 
-<Good>
-```go
-func TestSlugFromTitle_basic(t *testing.T) {
-	got := SlugFromTitle("Hello, World!")
-	if want := "hello-world"; got != want {
-		t.Errorf("SlugFromTitle() = %q, want %q", got, want)
-	}
-}
-```
-Clear name, tests real behavior, one thing.
-</Good>
-
-<Bad>
-```go
-func TestSlug(t *testing.T) {
-	m := &mockSlugger{result: "hello-world"}
-	m.Slug("Hello, World!")
-	if m.calls != 1 {
-		t.Errorf("calls = %d, want 1", m.calls)
-	}
-}
-```
-Vague name, tests mock not code.
-</Bad>
-
 **Requirements:**
 - One behavior per test
-- Clear name describing expected behavior: `Test<Unit>_<scenario>`, or a `name` per case in a table-driven test
-- Real code (no mocks unless unavoidable — e.g., external HTTP calls)
+- Clear name describing expected behavior, not `test1`
+- Real code. No mocks unless unavoidable (the network, the clock): a test of a mock tests the mock
 
 ### Verify RED - Watch It Fail
 
 **MANDATORY. Never skip.**
 
-```bash
-make test ARGS="./internal/recipes -run TestSlugFromTitle_basic -v"
-```
+Run that one test, by its name.
 
 Confirm:
-- Test fails (not a build error)
+- Test fails on its assertion, not on a compile or import error
 - Failure message is what you expect
 - Fails because the feature is missing, not due to typos
 
 **Test passes?** You're testing existing behavior. Fix the test.
 
-**Test doesn't compile?** Add the smallest stub that builds (a function returning the zero value), re-run until it fails on the assertion.
+**Test doesn't compile, or can't import?** Add the smallest stub that builds, re-run until it fails on the assertion.
 
 ### GREEN - Minimal Code
 
 Write the simplest code that makes the test pass.
 
-<Good>
-```go
-func SlugFromTitle(title string) string {
-	return strings.NewReplacer(", ", "-", "!", "").Replace(strings.ToLower(title))
-}
-```
-Just enough to pass.
-</Good>
-
-<Bad>
-```go
-func SlugFromTitle(title string, opts ...SlugOption) string {
-	// normalize unicode, handle RTL, truncate, strip special chars...
-}
-```
-Over-engineered before there are tests for those cases.
-</Bad>
+Just enough to pass: no options, no parameters and no edge cases that no test asks for.
 
 Don't add features, refactor other code, or "improve" beyond what the failing test needs.
 
@@ -147,9 +122,7 @@ Don't add features, refactor other code, or "improve" beyond what the failing te
 
 **MANDATORY.**
 
-```bash
-make test
-```
+Run the whole suite, not only the new test.
 
 Confirm:
 - The target test passes
@@ -177,8 +150,8 @@ Next failing test for the next behavior.
 
 | Quality | Good | Bad |
 |---------|------|-----|
-| **Minimal** | One behavior. "and" in name? Split it. | `TestParseArticleAndStripMarkdownAndCapitalize` |
-| **Clear** | Name describes expected behavior | `TestFoo`, `Test1` |
+| **Minimal** | One behavior. "and" in name? Split it. | Parses the article and strips Markdown and capitalizes |
+| **Clear** | Name describes expected behavior | Names the function, or a number |
 | **Real** | Tests production code paths | Tests mock return values |
 
 ## Why Order Matters
@@ -212,6 +185,7 @@ The "waste" is keeping code you can't trust.
 | "Need to explore first" | Fine. Throw away the exploration, start with TDD. |
 | "Test is hard to write" | Listen to it. Hard to test = hard to use. Simplify the design. |
 | "TDD will slow me down" | TDD is faster than debugging. Pragmatic = test-first. |
+| "It compiles, so it works" | The type system checks shapes, not behavior. |
 | "Existing code has no tests" | You're improving it. Add tests for what you touch. |
 
 ## Red Flags — STOP and Start Over
@@ -227,43 +201,17 @@ The "waste" is keeping code you can't trust.
 
 ## Example: Bug Fix
 
-**Bug:** Blank title produces non-empty slug.
+**Bug:** a title of only spaces gives a slug that is not empty.
 
-**RED**
-```go
-func TestSlugFromTitle_blankInput(t *testing.T) {
-	if got := SlugFromTitle("  "); got != "" {
-		t.Errorf("SlugFromTitle() = %q, want empty", got)
-	}
-}
-```
+1. **RED**: write a test that gives the function `"  "` and expects an empty slug
+2. **Verify RED**: run it. It fails because the slug is not empty, which is the bug
+3. **GREEN**: trim the title, and return early when nothing is left
+4. **Verify GREEN**: run the whole suite
+5. **REFACTOR**: extract the trimming if something else does it too
 
-**Verify RED**
-```bash
-$ make test ARGS="./internal/recipes -run TestSlugFromTitle_blankInput"
---- FAIL: TestSlugFromTitle_blankInput (0.00s)
-    slug_test.go:17: SlugFromTitle() = "  ", want empty
-FAIL
-```
+The file for your language has this in code.
 
-**GREEN**
-```go
-func SlugFromTitle(title string) string {
-	title = strings.TrimSpace(title)
-	if title == "" {
-		return ""
-	}
-	// existing logic...
-}
-```
-
-**Verify GREEN**
-```bash
-$ make test
-ok  	github.com/gotofritz/fripouille/internal/recipes	0.004s
-```
-
-**REFACTOR** — extract strip to a shared helper if needed.
+Never fix a bug without a test that shows it.
 
 ## Verification Checklist
 
@@ -271,10 +219,10 @@ Before marking work complete:
 
 - [ ] Every new function/method has a test
 - [ ] Watched each test fail before implementing
-- [ ] Each test failed for the expected reason (feature missing, not a build error)
+- [ ] Each test failed for the expected reason (feature missing, not a compile or import error)
 - [ ] Wrote minimal code to pass each test
-- [ ] All tests pass: `make test`
-- [ ] Full QA passes: `make qa`
+- [ ] All tests pass, and the output has no warnings
+- [ ] The repository's full check passes (`make qa`)
 
 Can't check all boxes? You skipped TDD. Start over.
 
@@ -285,7 +233,7 @@ Can't check all boxes? You skipped TDD. Start over.
 | Don't know how to test | Write the wished-for function call first. Write the assertion. Ask your human partner. |
 | Test too complicated | Design too complicated. Simplify the interface. |
 | Must mock everything | Code too coupled. Use dependency injection or extract an interface. |
-| Test setup is huge | Extract helpers into the `_test.go` file, marked `t.Helper()`. Still complex? Simplify the design. |
+| Test setup is huge | Extract helpers. Still complex? Simplify the design. |
 
 ## Final Rule
 
