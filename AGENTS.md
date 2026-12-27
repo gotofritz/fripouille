@@ -74,7 +74,9 @@ listed in `All()`; the CLI makes one flag per strand, so a new strand
 needs no CLI edit. Strands made of parts implement `Itemizer` (make:
 targets), and those with parts every component needs implement
 `Requirer`: a new required make target is one row in `requiredTargets`
-plus a test. Strands with pieces versioned as a whole implement
+plus a test. A component's targets include those of a shared include in a folder
+above that its Makefile names (`Includer`). `not_needed` in the instance file takes unit keys
+and required targets (`make/test`), so no required target may be named like a unit. Strands with pieces versioned as a whole implement
 `Unitizer` (make: shared includes, `mk/common.mk` and `mk/<language>.mk`
 with helper files in `mk/<name>/`; github: `github/settings` and
 shared workflows such as `github/pr-title`, one row each in the table in

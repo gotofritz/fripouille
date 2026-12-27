@@ -778,9 +778,12 @@ not there is a newer one),
 `unsynced` (the unit has versions but this component has none recorded) or
 `untracked` (no versions yet). A shared include's targets have the kind
 `shared`. A target the repository also defines itself is listed under
-`overrides`. Units a component should have and does not are under
+`overrides`. A component also has the targets of a shared include in a folder
+above it, when its Makefile includes that file by its path
+(`include ../mk/common.mk`, without variables). Units a component should have and does not are under
 `missing_units`, once the store has a version of them, or under `not_needed` if
-[the instance file](#the-instance-file) says it does without them.
+[the instance file](#the-instance-file) says it does without them. Required targets
+it says so about are there too, and not under `missing`.
 
 The github strand reads the files GitHub does, from the repository's top folder:
 workflows, `action.yml` files, `dependabot.yml`, `CODEOWNERS`, and the pull
@@ -1150,6 +1153,7 @@ synced:
     make/python: {version: 1, path: mk/python.mk}
 not_needed:
   .: [github/settings]    # private: no rulesets on the free plan
+  tools: [make/test]      # nothing to test
 not_required: [site.yaml] # the weekly update's pull request starts no checks
 ```
 
@@ -1162,11 +1166,12 @@ not_required: [site.yaml] # the weekly update's pull request starts no checks
   Adding `mode: local` or `mode: seeded` to an entry makes `frip update` skip
   that unit. What else the two modes will do is [TBD]
   ([#17](https://github.com/gotofritz/fripouille/issues/17)).
-- `not_needed` lists, by component, the units it does without on purpose. You
-  write it, or untick the repository in the list of
+- `not_needed` lists, by component, the units and the required targets
+  (`make/help`, `make/lint`, `make/qa`, `make/test`, `make/install`) it does
+  without on purpose. You write it, or, for units, untick the repository in the list of
   [`frip setup github --pr`](#choosing-the-repositories). `frip status` then stops reporting them as missing,
   and `--verbose` lists them under `not_needed`. Delete the entry when you
-  change your mind. If the component has the unit after all, `frip status` warns
+  change your mind. If the component has one after all, `frip status` warns
   and reports it as usual.
 - `not_required` lists the file names of workflows that `main` does not wait for on
   purpose, so that `frip status` does not name them. Only you write it.

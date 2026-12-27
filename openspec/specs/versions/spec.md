@@ -72,7 +72,7 @@ A unit SHALL have one fingerprint, over the path, as in the store, and content o
 - **THEN** their `make/go` fingerprints are equal
 
 ### Requirement: Units a repository does not need
-A repository's `.fripouille.yml` SHALL accept a `not_needed` map from component path to a list of unit keys. It declares that the component does without those units on purpose. A key that is not a unit of any strand SHALL be a warning, and SHALL otherwise be ignored. When the component holds a unit it declares as not needed, `frip status` SHALL warn, naming both, and report the unit as if it were not declared.
+A repository's `.fripouille.yml` SHALL accept a `not_needed` map from component path to a list of unit keys and required targets. It declares that the component does without those units on purpose. A key that is neither a unit nor a required target of any strand SHALL be a warning, and SHALL otherwise be ignored. When the component holds a unit it declares as not needed, `frip status` SHALL warn, naming both, and report the unit as if it were not declared.
 
 #### Scenario: Declared
 - **WHEN** `.fripouille.yml` has `not_needed: { .: [github/settings] }`
@@ -84,7 +84,7 @@ A repository's `.fripouille.yml` SHALL accept a `not_needed` map from component 
 
 #### Scenario: Misspelt unit
 - **WHEN** `not_needed` lists `github/setings`
-- **THEN** a warning names it as not a unit, and the rest of the file is used
+- **THEN** a warning names it as neither a unit nor a required target, and the rest of the file is used
 
 #### Scenario: Changed mind
 - **WHEN** the user deletes the entry
@@ -96,3 +96,18 @@ The user SHALL write the `not_needed` entries. frip SHALL add one only when the 
 #### Scenario: Unit set up elsewhere
 - **WHEN** the user runs `frip setup`, `frip update`, `frip adopt` or `frip status` without unticking a repository
 - **THEN** no `not_needed` entry changes
+
+### Requirement: Required targets a component does not need
+Under `not_needed`, a required target SHALL be written `<strand>/<target>`, such as `make/test`. It declares that the component does without the target on purpose. When the component has a target it declares as not needed, `frip status` SHALL warn, naming both, and report the target as if it were not declared.
+
+#### Scenario: Required target declared
+- **WHEN** `.fripouille.yml` has `not_needed: { .: [make/test] }`
+- **THEN** no warning says that `make/test` is not a unit
+
+#### Scenario: Target that is not required
+- **WHEN** `not_needed` lists `make/deploy`
+- **THEN** a warning names it as neither a unit nor a required target
+
+#### Scenario: Declared target that is there
+- **WHEN** component `.` declares `make/test` as not needed and its `Makefile` defines `test`
+- **THEN** `frip status` warns that `make/test` is declared as not needed but is there, and lists the target as usual

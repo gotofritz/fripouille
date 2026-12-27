@@ -361,3 +361,41 @@ func TestMake_targetInSeveralRules(t *testing.T) {
 		})
 	}
 }
+
+func TestIsRequiredKey(t *testing.T) {
+	for key, want := range map[string]bool{
+		"make/test":    true,
+		"make/install": true,
+		"make/deploy":  false,
+		"make/go":      false,
+		"make":         false,
+		"github/test":  false,
+	} {
+		if got := strand.IsRequiredKey(key); got != want {
+			t.Errorf("IsRequiredKey(%q) = %v, want %v", key, got, want)
+		}
+		if strand.IsRequiredKey(key) && strand.IsUnitKey(key, known) {
+			t.Errorf("%s is both a unit and a required target", key)
+		}
+	}
+}
+
+func TestMake_included(t *testing.T) {
+	inc, ok := makeStrand(t).(strand.Includer)
+	if !ok {
+		t.Fatal("make strand is not an Includer")
+	}
+	for content, want := range map[string]bool{
+		"include ../mk/common.mk\n":               true,
+		"-include x.mk ./../mk/common.mk # y\n":   true,
+		"include $(wildcard ../mk/*.mk)\n":        true,
+		"# include ../mk/common.mk\n":             false,
+		"include mk/common.mk\n":                  false,
+		"include $(ROOT)/mk/common.mk\n":          false,
+		"help:\n\techo include ../mk/common.mk\n": false,
+	} {
+		if got := inc.Included(content, "../mk/common.mk"); got != want {
+			t.Errorf("Included(%q) = %v, want %v", content, got, want)
+		}
+	}
+}

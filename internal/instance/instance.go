@@ -31,8 +31,8 @@ type File struct {
 	// Synced maps a component path, then a unit key, to what the
 	// repository last received or adopted.
 	Synced map[string]map[string]Synced
-	// NotNeeded maps a component path to the keys of the units it does
-	// without on purpose. frip adds to it only when the user says so.
+	// NotNeeded maps a component path to the keys of the units and
+	// required targets it does without on purpose. frip adds to it only when the user says so.
 	NotNeeded map[string][]string
 	// NotRequired are the file names of the workflows that the default branch
 	// does not wait for on purpose. frip never writes it.

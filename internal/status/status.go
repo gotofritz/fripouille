@@ -11,6 +11,7 @@ import (
 	"io"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -97,8 +98,8 @@ type InstanceStrand struct {
 	// versions of and the component should have. It is not part of
 	// Component because a component without strand files has no entry.
 	MissingUnits map[string][]string `yaml:"missing_units,omitempty" json:"missing_units,omitempty"`
-	// NotNeeded lists, by component, the units the instance declares it
-	// does without, and does not have.
+	// NotNeeded lists, by component, the units and required targets the
+	// instance declares it does without, and does not have.
 	NotNeeded  map[string][]string  `yaml:"not_needed,omitempty" json:"not_needed,omitempty"`
 	Components map[string]Component `yaml:"components" json:"components"`
 }
@@ -427,7 +428,7 @@ func (b *builder) instanceStrand(name string, p report.Project, files []string, 
 		if !ok {
 			info = noComponent
 		}
-		c := b.component(name, p.Path, comp, info, paths, dates, s, owned[comp])
+		c := b.component(name, p.Path, comp, info, paths, dates, s, owned)
 		for _, f := range c.Files {
 			out.LastCommit = max(out.LastCommit, f.LastCommit)
 		}
@@ -451,21 +452,21 @@ func (b *builder) instanceStrand(name string, p report.Project, files []string, 
 	return out
 }
 
-// notNeeded lists, by component, the strand's units the instance declares
-// as not needed. One the component has is a warning instead.
+// notNeeded lists, by component, the strand's units and required targets the
+// instance declares as not needed. One the component has is a warning instead.
 func (b *builder) notNeeded(inst string, s strand.Strand, have map[string]Component) map[string][]string {
-	uz, ok := s.(strand.Unitizer)
-	if !ok {
-		return nil
-	}
 	out := map[string][]string{}
 	for _, comp := range sortedKeys(b.inst.NotNeeded) {
-		for _, name := range uz.UnitNames(stack.Languages()) {
-			key := strand.UnitKey(s, name)
-			if !slices.Contains(b.inst.NotNeeded[comp], key) {
+		keys := slices.Clone(b.inst.NotNeeded[comp])
+		slices.Sort(keys)
+		for _, key := range slices.Compact(keys) {
+			name, ok := strings.CutPrefix(key, s.Name()+"/")
+			if !ok || !strand.IsUnitKey(key, stack.Languages()) && !strand.IsRequiredKey(key) {
 				continue
 			}
-			if _, ok := have[comp].Units[name]; ok {
+			_, unit := have[comp].Units[name]
+			_, target := have[comp].Targets[name]
+			if unit || target && strand.IsRequiredKey(key) {
 				b.warnings = append(b.warnings, fmt.Sprintf("%s/%s: %s is declared as not needed but is there", inst, comp, key))
 				continue
 			}
@@ -545,14 +546,14 @@ func relTo(comp, f string) string {
 	return strings.TrimPrefix(f, comp+"/")
 }
 
-func (b *builder) component(inst, dir, comp string, info report.Component, paths []string, dates map[string]string, s strand.Strand, owned []string) Component {
+func (b *builder) component(inst, dir, comp string, info report.Component, paths []string, dates map[string]string, s strand.Strand, owned map[string][]string) Component {
 	acc := b.group(s.Name(), groupKey(info))
 	member := inst + "/" + comp
 	c := Component{Files: map[string]File{}}
 	includeOf := map[string]string{} // main file -> include name
 	if uz, ok := s.(strand.Unitizer); ok {
-		c.Units = b.unitsOf(dir, comp, s, uz, owned)
-		for _, u := range uz.Units(owned, stack.Languages()) {
+		c.Units = b.unitsOf(dir, comp, s, uz, owned[comp])
+		for _, u := range uz.Units(owned[comp], stack.Languages()) {
 			includeOf[u.Main] = u.Name
 		}
 	}
@@ -574,20 +575,26 @@ func (b *builder) component(inst, dir, comp string, info report.Component, paths
 	if !items {
 		return c
 	}
-	for _, shared := range []bool{true, false} {
-		for _, f := range paths {
-			rel := relTo(comp, f)
-			include := includeOf[rel]
-			if (include != "") != shared {
-				continue
-			}
-			for _, it := range itemizer.Items(content[rel]) {
-				if w := found.add(it, rel, include); w != "" {
-					b.warnings = append(b.warnings, member+": "+w)
-				}
+	addItems := func(content, file, include string) {
+		for _, it := range itemizer.Items(content) {
+			if w := found.add(it, file, include); w != "" {
+				b.warnings = append(b.warnings, member+": "+w)
 			}
 		}
 	}
+	addOwn := func(shared bool) {
+		for _, f := range paths {
+			rel := relTo(comp, f)
+			if (includeOf[rel] != "") == shared {
+				addItems(content[rel], rel, includeOf[rel])
+			}
+		}
+	}
+	addOwn(true)
+	for _, inc := range includesAbove(dir, comp, s, content, owned) {
+		addItems(inc.content, inc.file, inc.name)
+	}
+	addOwn(false)
 	c.Targets, c.Overrides = found.byName, found.overrides
 	req, ok := s.(strand.Requirer)
 	if !ok {
@@ -596,6 +603,9 @@ func (b *builder) component(inst, dir, comp string, info report.Component, paths
 	c.Missing = []string{}
 	for _, name := range req.Required(info.Languages, info.Function) {
 		t, ok := c.Targets[name]
+		if !ok && slices.Contains(b.inst.NotNeeded[comp], strand.UnitKey(s, name)) {
+			continue
+		}
 		if !ok {
 			c.Missing = append(c.Missing, name)
 			acc.missing[name] = append(acc.missing[name], member)
@@ -605,9 +615,41 @@ func (b *builder) component(inst, dir, comp string, info report.Component, paths
 			t.Kind = KindRequired
 			c.Targets[name] = t
 		}
-		add(acc.targets, name, t.Fingerprint, c.Files[t.File].LastCommit, member)
+		add(acc.targets, name, t.Fingerprint, dates[path.Join(comp, t.File)], member)
 	}
 	return c
+}
+
+// include is a shared include of a folder above a component; file is its path
+// from the component.
+type include struct{ name, file, content string }
+
+// includesAbove reads the shared includes of the folders above comp that
+// content, the component's files, includes. The nearest folder comes first.
+func includesAbove(dir, comp string, s strand.Strand, content map[string]string, owned map[string][]string) []include {
+	uz, isUnitizer := s.(strand.Unitizer)
+	includer, ok := s.(strand.Includer)
+	if !ok || !isUnitizer {
+		return nil
+	}
+	files := slices.Collect(maps.Values(content))
+	var out []include
+	up := ""
+	for d := comp; d != "."; {
+		d, up = path.Dir(d), up+"../"
+		for _, u := range uz.Units(owned[d], stack.Languages()) {
+			file := up + u.Main
+			if !slices.ContainsFunc(files, func(c string) bool { return includer.Included(c, file) }) {
+				continue
+			}
+			data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(path.Join(comp, file))))
+			if err != nil {
+				continue // the component that holds it has the warning
+			}
+			out = append(out, include{name: u.Name, file: file, content: string(data)})
+		}
+	}
+	return out
 }
 
 func groupKey(c report.Component) string {

@@ -47,7 +47,7 @@ vocabulary.
 | **group** | the components that share languages and function, keyed `<languages>/<function>` (`go/cli`, `typescript/browser-extension`); only components in the same group are compared |
 | **target** | a named rule in a Makefile or `.mk` file, with its recipe, the comments above it and its `##` help |
 | **shared include** | a file `mk/<name>.mk` in a component, named `common` or after a language, with its helper files in `mk/<name>/`. Kept the same in every repository; the repository's settings and own targets stay in its `Makefile` |
-| **shared target** | a target that comes from a shared include |
+| **shared target** | a target that comes from a shared include, in the component's folder or in one above it that its Makefile includes |
 | **override** | a repository's own definition of a target its shared include also has. A line with only prerequisites (`qa: scenarios`) adds to the shared target and is not an override |
 | **required target** | a target every component of some languages and functions should have: `help`, `qa`, `lint`, `test` everywhere; `install` for go, rust, swift |
 | **local target** | a target that is neither shared nor required: listed, never compared |
@@ -56,7 +56,7 @@ vocabulary.
 | **setup** | what a unit needs on GitHub to work, besides its files: for the settings unit, two Actions variables, two secrets and a workflow run that applied it. `frip status` reports it as `working`, `incomplete`, `failing`, `never_applied` or `unchecked` |
 | **version** | a unit's canonical content, numbered 1, 2, 3, ... per unit, kept in the store. Linear: no branches |
 | **synced** | in the instance file, the version of each unit the repository last received or adopted |
-| **not needed** | in the instance file (`not_needed`), a unit a component does without on purpose, so it is not reported as missing |
+| **not needed** | in the instance file (`not_needed`), a unit or a required target (`make/test`) that a component does without on purpose, so it is not reported as missing |
 | **not required** | in the instance file (`not_required`), a workflow that runs on every pull request and that the default branch does not wait for on purpose, so `frip status` does not name it |
 | **missing unit** | a unit a component should have, that the hub has a version of, and that is neither there nor declared as not needed |
 | **mode** | how a unit is kept in a repository: `managed` (updated), `seeded` (written once) or `local` (never touched) |
