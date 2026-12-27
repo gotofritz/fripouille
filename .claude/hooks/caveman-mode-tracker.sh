@@ -10,7 +10,7 @@
 #                                     that it does not drift in a long session
 #
 # A switch gives the rules of the new mode: the context still has the old ones.
-# /caveman-commit, -review and -compress are skills, not modes.
+# /caveman-commit and /caveman-review are skills, not modes.
 
 set -u
 

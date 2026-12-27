@@ -1486,10 +1486,6 @@ CLAUDE.md                      one line, @AGENTS.md
   them that these files are to be read first, as the `AGENTS.md` that frip writes does.
 - **caveman has two modes**, each a skill: `/caveman`, and the shorter `/ultracave`.
   `/caveman off` stops it, and `/caveman status` says which is on.
-  `/caveman-compress` sends the text of the file you give it to a model.
-- **Keep linters out of `.agents/`.** Shared skills can hold scripts, such as those of
-  `caveman-compress`, which are not written to your repository's rules. Exclude the
-  folder when a linter or a pre-commit hook looks at every file.
 - **The `openspec` skills come from OpenSpec.** For a new version, run `openspec update`
   in one repository, adopt it there, and update the others.
 - **On Windows**, git writes links as plain files unless `core.symlinks` is on, which

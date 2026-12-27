@@ -9,10 +9,8 @@ every skill listed here.
 
 - `skills/caveman` and `skills/ultracave`: the two modes
 - `skills/caveman-commit` and `skills/caveman-review`
-- `skills/caveman-compress`, with its `scripts/`. They send the text of the file
-  to a model, through the `claude` command or an API
 
-Only each `SKILL.md` and `scripts/` are copied, not the READMEs. To update them,
+Only each `SKILL.md` is copied, not the READMEs. To update them,
 copy all of them again and change the version and the commit here; do not edit a
 copy.
 
@@ -29,6 +27,9 @@ Where they differ:
 - They never ask for a status line: it belongs in your own settings.
 
 ## Not copied
+
+`skills/caveman-compress`: its scripts send the text of a file to a model. The
+copied skills still name it.
 
 `skills/megacave`, which answers in Classical Chinese: `caveman/SKILL.md` still
 names it, and the hook says that `/caveman wenyan` is not a mode.
