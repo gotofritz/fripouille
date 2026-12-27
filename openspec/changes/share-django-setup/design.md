@@ -6,14 +6,14 @@ A shared rule is for every repository, a language, or a function (`internal/stra
 
 ## The rule
 
-This is the text of `.agents/rules/django.md`. Both apps work this way today, apart from two older templates in nutrisho (`navbar.html`, `nav_recipe.html`) without the `_`.
+This is the text of `.agents/rules/django.md`. Both apps work this way today, with two exceptions: two older templates in nutrisho (`navbar.html`, `nav_recipe.html`) lack the `_`, and crm-jobs is written for SQLite only: its settings name the engine, and it takes no row locks. The rule holds for what is written from now on.
 
 ```markdown
 # Django
 
 Shared, and managed by frip: don't edit this file here.
 
-HTML rendered by the server, with HTMX, over SQLite. No SPA, no Node, no JavaScript build.
+HTML rendered by the server, with HTMX. No SPA, no Node, no JavaScript build.
 
 - Use what Django has before adding a package: the ORM, forms, constraints, management commands.
 - Views stay thin: parse, call, choose a template. Rules go in modules that know nothing about HTTP or templates.
@@ -28,10 +28,13 @@ HTML rendered by the server, with HTMX, over SQLite. No SPA, no Node, no JavaScr
 - Templates carry identity in `data-` attributes; CSS decides the look.
 - Handwritten JavaScript is one file, and only enhances what the server sends.
 
-### SQLite
+### Data
 
-- WAL, `synchronous=NORMAL` and `transaction_mode=IMMEDIATE`.
-- Read and write inside one `atomic()` when a write depends on what was read.
+- Start on SQLite, and write for a move to PostgreSQL: the database comes from the environment, and queries go through the ORM.
+- Keep what works on one database only, such as raw SQL, a pragma or a backup command, in one place that says so.
+- When a write depends on what was read, do both in one `atomic()`, with `select_for_update()` on the rows. SQLite ignores the lock; PostgreSQL needs it.
+- On SQLite: WAL, `synchronous=NORMAL` and `transaction_mode=IMMEDIATE`.
+- Any other store, such as MongoDB or Neo4j, sits behind a module of its own. Views, forms and templates don't know which store answers.
 
 ### Tests
 
@@ -44,6 +47,8 @@ HTML rendered by the server, with HTMX, over SQLite. No SPA, no Node, no JavaScr
 - **`django-app`, not `web-app`.** The rule is about Django. A FastAPI app must not get it.
 - **`rest-server` loses its detection and stays in the list.** Its only marker was `manage.py`. Removing the name would turn existing declarations into warnings.
 - **No change to what a declaration does.** crm-jobs and nutrisho declare `rest-server`, which wins over what is detected, so their files change in the pull requests that bring the rule.
+
+- **SQLite is a start, not a rule.** The apps begin on it and move to PostgreSQL when they need to, so the rule says what keeps that move small. Other stores get one line, since no app has one yet: which of them, and how, belongs in the app's own `AGENTS.md`.
 
 ## Risks
 

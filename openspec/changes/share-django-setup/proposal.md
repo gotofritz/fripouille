@@ -2,7 +2,7 @@
 
 ## Why
 
-The user builds every Django app the same way: templates and HTMX rendered by the server, plain views over SQLite, no JavaScript build. crm-jobs and nutrisho each say so in their own `AGENTS.md`, in different words and each with parts the other lacks. When the agents strand was made, Django was left out because only one or two repositories used it. It is the user's standard for the next apps as well, so a new one should start with it.
+The user builds every Django app the same way: templates and HTMX rendered by the server, plain views, a database that starts as SQLite and later moves to PostgreSQL, no JavaScript build. crm-jobs and nutrisho each say so in their own `AGENTS.md`, in different words and each with parts the other lacks. When the agents strand was made, Django was left out because only one or two repositories used it. It is the user's standard for the next apps as well, so a new one should start with it.
 
 frip also has the wrong name for these projects. It calls anything with a `manage.py` a `rest-server`, and neither app is one: they answer with HTML.
 
