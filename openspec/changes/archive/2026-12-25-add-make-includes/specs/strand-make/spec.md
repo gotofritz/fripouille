@@ -1,0 +1,64 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: Shared includes
+A shared include SHALL be a file `mk/<name>.mk` directly under a component's folder, where `<name>` is `common` or the name of a language frip detects (`go`, `python`, ...), together with its helper files: every file of the instance under `mk/<name>/`. Any other `.mk` file SHALL be an ordinary Makefile of the repository.
+
+#### Scenario: Include with helper files
+- **WHEN** component `.` has `mk/go.mk`, `mk/go/check-coverage.sh` and `mk/release.mk`
+- **THEN** it has one shared include, `go`, made of `mk/go.mk` and `mk/go/check-coverage.sh`, and `mk/release.mk` is an ordinary Makefile
+
+#### Scenario: Folder without an include
+- **WHEN** a component has `mk/go/notes.sh` and no `mk/go.mk`
+- **THEN** it has no shared include `go`
+
+### Requirement: Targets from a shared include
+A target reported from a shared include SHALL have the kind `shared`, whether or not a required-targets row names it, and SHALL count as present when frip looks for missing required targets.
+
+#### Scenario: Required target from a shared include
+- **WHEN** go cli component `api` defines no `qa` in its `Makefile` and has `mk/go.mk`, which defines `qa`
+- **THEN** `qa` is listed with kind `shared` and is not missing
+
+### Requirement: Additions to a shared target
+A target line that has prerequisites and no recipe, for a target that a shared include of the same component defines, SHALL be read as an addition to that target. The target SHALL be reported from the shared include with the kind `shared`, with no override and no warning.
+
+#### Scenario: Repository adds a check to a shared target
+- **WHEN** a component's `mk/go.mk` defines `qa` and its `Makefile` has the line `qa: scenarios` with no recipe
+- **THEN** `qa` is reported from `mk/go.mk` with kind `shared`, and is not listed as an override
+
+#### Scenario: Line with a recipe
+- **WHEN** a component's `mk/go.mk` defines `qa` and its `Makefile` has `qa: scenarios` followed by a recipe
+- **THEN** `qa` is reported from `Makefile` and listed as an override
+
+## MODIFIED Requirements
+
+### Requirement: Targets of a component
+The targets of a component SHALL be gathered from all its Makefiles, including `.mk` files, keyed by target name, so single-file and include layouts are read the same way. A target defined both in a shared include and in another of the component's Makefiles SHALL be reported from the other file, and listed as an override naming the shared include. Any other target defined in more than one file of a component SHALL be reported with a warning naming both files, keeping the first in path order.
+
+#### Scenario: Targets across includes
+- **WHEN** a component's `Makefile` defines `seed-db` and its `mk/go.mk` defines `test`
+- **THEN** the component's targets are `seed-db` from `Makefile` and `test` from `mk/go.mk`
+
+#### Scenario: Repository's own copy of a shared target
+- **WHEN** a component's `Makefile` and its shared include `mk/go.mk` both define `lint`
+- **THEN** `lint` is reported from `Makefile`, the component's overrides list `lint` with the include `go`, and there is no warning
+
+#### Scenario: Target defined twice
+- **WHEN** a component's `Makefile` and `mk/release.mk` both define `release`
+- **THEN** a warning names both files, and `release` is reported from `Makefile`
+
+### Requirement: Required targets
+frip SHALL hold, in its code, a table of required targets, each row naming a target and the languages and functions it applies to, or `any`. A component SHALL require every target whose row matches one of its languages and its function. The table SHALL require `help`, `qa`, `lint` and `test` for every component, and `install` for go, rust and swift ones. Targets with no matching row SHALL be `local`, unless they come from a shared include.
+
+#### Scenario: Missing required target
+- **WHEN** go cli component `api` has `help`, `lint` and `test` but no `qa` and no `install`
+- **THEN** `frip status` reports `qa` and `install` as missing for `api/.`
+
+#### Scenario: Language-specific target
+- **WHEN** typescript spa component `yarkie/ui` has no `install` target
+- **THEN** `install` is not reported missing for `yarkie/ui`
+
+#### Scenario: Local target
+- **WHEN** component `api` has a `seed-db` target in its `Makefile` that no row names
+- **THEN** `seed-db` is listed for `api` as `local`

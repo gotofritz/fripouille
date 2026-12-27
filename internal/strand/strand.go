@@ -1,0 +1,216 @@
+// Package strand defines the kinds of engineering config frip understands.
+// A strand says which of a project's files belong to it and, optionally,
+// how to split a file into items and which items a component must have.
+// Strands never open files: callers hand them paths and content.
+package strand
+
+import (
+	"sort"
+	"strings"
+)
+
+// Strand classifies a project's files.
+type Strand interface {
+	// Name is the strand's name, also its CLI flag.
+	Name() string
+	// Includes reports whether a slash-separated path, relative to the
+	// project root, belongs to the strand.
+	Includes(rel string) bool
+}
+
+// Item is one independent part of a strand file, such as a Makefile target.
+type Item struct {
+	Name string
+	// Text is the item's normalised text, the input to its fingerprint.
+	Text []byte
+	// Addition is true when the item only adds to a definition elsewhere,
+	// such as a make rule line with prerequisites and no recipe.
+	Addition bool
+}
+
+// Itemizer is a strand whose files are made of independent items.
+type Itemizer interface {
+	Items(content string) []Item
+}
+
+// Requirer is a strand with items every matching component must have.
+type Requirer interface {
+	// Required lists, sorted, the items a component with these languages
+	// and function must have.
+	Required(languages []string, function string) []string
+	// CanRequire reports whether some component must have the item.
+	CanRequire(item string) bool
+}
+
+// Includer is a strand whose files can include others.
+type Includer interface {
+	// Included reports whether content includes file. Both this path and
+	// those in content start from the component's folder.
+	Included(content, file string) bool
+}
+
+// Required is one row of a strand's table of required items. A nil list
+// means any.
+type Required struct {
+	Target    string
+	Languages []string
+	Functions []string
+}
+
+// Matches reports whether the row applies to a component.
+func (r Required) Matches(languages []string, function string) bool {
+	return (r.Languages == nil || overlaps(r.Languages, languages)) &&
+		(r.Functions == nil || contains(r.Functions, function))
+}
+
+// All returns every strand, sorted by name, as a new slice on each call.
+func All() []Strand {
+	all := []Strand{githubStrand{}, makeStrand{}}
+	sort.Slice(all, func(i, j int) bool { return all[i].Name() < all[j].Name() })
+	return all
+}
+
+func required(rows []Required, languages []string, function string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, r := range rows {
+		if r.Matches(languages, function) && !seen[r.Target] {
+			seen[r.Target] = true
+			out = append(out, r.Target)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+func overlaps(a, b []string) bool {
+	for _, x := range a {
+		if contains(b, x) {
+			return true
+		}
+	}
+	return false
+}
+
+func contains(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+// normalise turns CRLF into LF and drops trailing whitespace on each line.
+func normalise(content string) []string {
+	lines := strings.Split(strings.ReplaceAll(content, "\r\n", "\n"), "\n")
+	for i, l := range lines {
+		lines[i] = strings.TrimRight(l, " \t\r")
+	}
+	return lines
+}
+
+// Group names the components that are compared with each other: their
+// sorted languages joined by "+" ("none" when there are none), then
+// "/", then their function ("unknown" when empty).
+func Group(languages []string, function string) string {
+	langs := append([]string(nil), languages...)
+	sort.Strings(langs)
+	l := strings.Join(langs, "+")
+	if l == "" {
+		l = "none"
+	}
+	if function == "" {
+		function = "unknown" // stack.Unknown; strand does not import stack
+	}
+	return l + "/" + function
+}
+
+// Unit is one piece of a strand that is versioned as a whole. Its paths
+// are slash separated and relative to the component.
+type Unit struct {
+	Name string
+	// Main is the file that makes the unit exist: "mk/go.mk".
+	Main string
+	// Base is the folder the paths in the unit's versions start from:
+	// "mk" for make, "" for the component's own folder.
+	Base string
+	// Files are Main and the unit's other files, sorted.
+	Files []string
+	// Scope lists the files and folders that hold every file the unit can
+	// have, including deleted and new ones.
+	Scope []string
+}
+
+// Rel is file's path in the unit's versions: relative to Base.
+func (u Unit) Rel(file string) string {
+	return strings.TrimPrefix(file, u.Base+"/")
+}
+
+// Unitizer is a strand that has units. languages are all the languages
+// frip detects; strand does not import stack.
+type Unitizer interface {
+	// UnitNames lists, sorted, the names a unit can have.
+	UnitNames(languages []string) []string
+	// Units finds, sorted by name, the units among a component's files.
+	Units(files, languages []string) []Unit
+	// Expected lists, sorted, the units that the component p should have,
+	// also those it does without on purpose.
+	Expected(p Place) []string
+	// Main is the path of the file that makes the unit called name exist.
+	Main(name string) string
+	// NotUnit says that name is not a unit, and which names are.
+	NotUnit(name string, languages []string) string
+}
+
+// RepositoryWide reports whether s's units belong to a whole repository:
+// their files are looked for in all of it, whatever its components, and
+// they are recorded under component ".".
+func RepositoryWide(s Strand) bool {
+	r, ok := s.(interface{ RepositoryWide() bool })
+	return ok && r.RepositoryWide()
+}
+
+// UnitKey returns the key of a strand's unit: "<strand>/<name>".
+func UnitKey(s Strand, name string) string {
+	return s.Name() + "/" + name
+}
+
+// IsUnitKey reports whether key names a unit some strand can have.
+func IsUnitKey(key string, languages []string) bool {
+	name, unit, _ := strings.Cut(key, "/")
+	for _, s := range All() {
+		if u, ok := s.(Unitizer); ok && s.Name() == name {
+			return contains(u.UnitNames(languages), unit)
+		}
+	}
+	return false
+}
+
+// IsRequiredKey reports whether key, "<strand>/<item>", names an item that
+// some component must have.
+func IsRequiredKey(key string) bool {
+	name, item, _ := strings.Cut(key, "/")
+	for _, s := range All() {
+		if r, ok := s.(Requirer); ok && s.Name() == name {
+			return r.CanRequire(item)
+		}
+	}
+	return false
+}
+
+// Needs is what a unit needs on GitHub to work, besides its files.
+type Needs struct {
+	// Variables and Secrets are names of Actions variables and secrets of
+	// the repository.
+	Variables, Secrets []string
+	// Workflow is the file name of the workflow that a push starts to put
+	// the unit into effect.
+	Workflow string
+}
+
+// Needer is a strand with units that need something on GitHub.
+type Needer interface {
+	// Needs is what the unit called name needs; false when nothing.
+	Needs(name string) (Needs, bool)
+}

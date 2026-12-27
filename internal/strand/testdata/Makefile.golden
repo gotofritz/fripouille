@@ -1,0 +1,5 @@
+# BIN is not set: give the binary's name in the Makefile, above "include mk/go.mk"
+# BIN :=
+
+include mk/common.mk
+include mk/go.mk

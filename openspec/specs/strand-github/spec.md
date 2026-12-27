@@ -1,0 +1,215 @@
+# strand-github Specification
+
+## Purpose
+
+The github strand tells frip which files in an instance configure GitHub:
+its workflows and other `.github/` files, and the repository settings kept as
+Terraform. It finds the pieces that are versioned as a whole: the settings with the
+workflow that applies them, and each shared workflow.
+
+## Requirements
+
+### Requirement: GitHub strand flag
+`frip status --github` SHALL report the github strand. Combined with other strand flags, it SHALL report the strands named.
+
+#### Scenario: GitHub only
+- **WHEN** the user runs `frip status --github`
+- **THEN** the report's `strands` is `[github]`
+
+### Requirement: GitHub files
+The github strand SHALL include, from the instance's top folder only: `.yml` and `.yaml` files directly in `.github/workflows/`, `action.yml` and `action.yaml` under `.github/actions/`, `.github/dependabot.yml` or `.yaml`, `.github/CODEOWNERS`, and pull request and issue templates in `.github/`, in any letter case.
+
+#### Scenario: Workflows and Dependabot
+- **WHEN** an instance has `.github/workflows/ci.yml` and `.github/dependabot.yml`
+- **THEN** its `github` strand lists both files
+
+#### Scenario: Templates and code owners
+- **WHEN** an instance has `.github/PULL_REQUEST_TEMPLATE.md`, `.github/ISSUE_TEMPLATE/bug.yml` and `.github/CODEOWNERS`
+- **THEN** its `github` strand lists all three files
+
+#### Scenario: Other files under .github
+- **WHEN** an instance has `.github/workflows/README.md` and `.github/scripts/touches.sh`
+- **THEN** its `github` strand lists neither
+
+#### Scenario: Vendored repository files
+- **WHEN** an instance has `third_party/lib/.github/workflows/ci.yml`
+- **THEN** that file is not listed
+
+### Requirement: Terraform files
+The github strand SHALL include every file ending in `.tf` or `.tfvars` and every `.terraform.lock.hcl`, anywhere in the instance outside the folders `frip status` skips, and every file at a path of the `settings` unit.
+
+#### Scenario: Configuration in infra
+- **WHEN** an instance has `infra/main.tf` and `infra/.terraform.lock.hcl`
+- **THEN** its `github` strand lists both files
+
+#### Scenario: Configuration in another folder
+- **WHEN** an instance has `terraform/github/main.tf`
+- **THEN** its `github` strand lists that file
+
+### Requirement: Files are only read
+The github strand SHALL read files as plain text. No frip command SHALL run `terraform` or contact a Terraform registry, and only `frip setup github` SHALL contact HCP Terraform, never to read or change state.
+
+#### Scenario: Remote state
+- **WHEN** an instance's `infra/versions.tf` has a `cloud` block
+- **THEN** `frip status` lists the file without contacting HCP Terraform
+
+### Requirement: settings unit
+The unit `github/settings` SHALL be made of these files of an instance, by path from its top folder: every file under `infra/modules/repository/`, and `infra/versions.tf`, `infra/.terraform.lock.hcl`, `infra/.gitignore`, `infra/README.md` and `.github/workflows/terraform.yml`. An instance SHALL have the unit when it has `infra/modules/repository/main.tf`. Every other Terraform file SHALL be the repository's own.
+
+#### Scenario: Files of the unit
+- **WHEN** an instance has the module, `infra/versions.tf`, `infra/main.tf`, `infra/imports.tf` and `.github/workflows/terraform.yml`
+- **THEN** the unit holds the module, `infra/versions.tf` and the workflow, and neither `infra/main.tf` nor `infra/imports.tf`
+
+#### Scenario: Module in another folder
+- **WHEN** an instance has `terraform/github/modules/repository/main.tf` and nothing in `infra/`
+- **THEN** it does not have the unit
+
+### Requirement: Missing github units
+`frip status` SHALL list a github unit as missing, under component `.`, from every instance that should have it and does not, when the hub has a version of it. Every instance should have `settings` and `pr-title`. An instance should have `audit-python` when one of its components is in Python, `audit-go` and `release-go` when one is in Go, and `audit-javascript` when one is in JavaScript or TypeScript. An instance that declares a unit under `not_needed` SHALL NOT be reported as missing it.
+
+#### Scenario: Older single-file setup
+- **WHEN** the hub has a version of `github/settings` and `luthor` has `infra/repository.tf` and no `infra/modules/repository/main.tf`
+- **THEN** `luthor` is reported as missing `settings`
+
+#### Scenario: No Terraform
+- **WHEN** the hub has a version of `github/settings` and `yarkie` has no file of the github strand and no `not_needed` entry
+- **THEN** `yarkie` is reported as missing `settings`
+
+#### Scenario: Private repository
+- **WHEN** the hub has a version of `github/settings` and `events-calendar`'s `.fripouille.yml` has `not_needed: { .: [github/settings] }`
+- **THEN** `settings` is not listed as missing from `events-calendar`
+
+#### Scenario: One unit there, one missing
+- **WHEN** the hub has versions of `settings` and `pr-title`, and `yarkie` has the settings and no `.github/workflows/pr-title.yml`
+- **THEN** `yarkie` is reported as missing `pr-title` only
+
+#### Scenario: Languages in subfolders
+- **WHEN** the hub has versions of the three audit units, and `nutrisho` has a Python component `server`, a TypeScript component `extension` and none of them
+- **THEN** `nutrisho` is reported as missing `audit-javascript` and `audit-python`, under component `.`, and not `audit-go`
+
+#### Scenario: No component in the language
+- **WHEN** the hub has a version of `audit-python`, and `luthor` is in Swift only
+- **THEN** `audit-python` is not listed as missing from `luthor`
+
+### Requirement: What the settings unit needs on GitHub
+The github strand SHALL state what `github/settings` needs on GitHub to work: the Actions variables `TF_CLOUD_ORGANIZATION` and `TF_WORKSPACE`, the Actions secrets `TF_API_TOKEN` and `TF_GITHUB_TOKEN`, all on the repository, and a successful run of `terraform.yml` started by a push.
+
+#### Scenario: Names used by the workflow
+- **WHEN** the unit's `.github/workflows/terraform.yml` is read
+- **THEN** the variables and secrets it uses are the four the strand states
+
+### Requirement: pr-title unit
+The unit `github/pr-title` SHALL be one file, `.github/workflows/pr-title.yml` from the instance's top folder. An instance SHALL have the unit when it has that file. The unit SHALL need no variable, secret or run on GitHub, so `frip status` SHALL NOT report a GitHub setup for it.
+
+#### Scenario: Next to other workflows
+- **WHEN** an instance has `.github/workflows/pr-title.yml` and `.github/workflows/ci.yml`
+- **THEN** the unit holds the first file only
+
+#### Scenario: Repository without the settings
+- **WHEN** an instance has `pr-title` and not `settings`
+- **THEN** `frip status` reports the version of `pr-title` and asks GitHub nothing about that instance
+
+#### Scenario: Update
+- **WHEN** `a` is on version 1 of `github/pr-title`, the latest is 2, and the user runs `frip update --pr`
+- **THEN** the pull request of `a` waits for no Terraform plan, and merges when its required checks pass
+
+### Requirement: Audit units
+The units `github/audit-python`, `github/audit-go` and `github/audit-javascript` SHALL each be one file, `.github/workflows/<name>.yml` from the instance's top folder. None SHALL need a variable, secret or run on GitHub. Each workflow SHALL run `make audit` in every folder of the repository that holds a tracked `uv.lock`, `go.mod` or `pnpm-lock.yaml`, by language. It SHALL fail when one of them fails, and when there is no such folder.
+
+#### Scenario: Project in a subfolder
+- **WHEN** the Python workflow runs in a repository whose only `uv.lock` is in `server/`
+- **THEN** it runs `make audit` in `server/`
+
+#### Scenario: Two projects
+- **WHEN** a repository has two folders with a `uv.lock`, and the audit of the first fails
+- **THEN** the second is audited too, and the check fails
+
+#### Scenario: Nothing to audit
+- **WHEN** the Go workflow runs in a repository with no tracked `go.mod`
+- **THEN** the check fails, and says that nothing was audited
+
+### Requirement: release-go unit
+The unit `github/release-go` SHALL be the files `.github/workflows/auto-release.yml` and `.github/workflows/release.yml` from the instance's top folder. An instance SHALL have the unit when it has the first. The unit SHALL need no variable, secret or run on GitHub.
+
+#### Scenario: Both files
+- **WHEN** an instance has `auto-release.yml`, `release.yml` and `ci.yml` in `.github/workflows/`
+- **THEN** the unit holds the first two
+
+#### Scenario: Release workflow of its own
+- **WHEN** `podcast-creator` has `release.yml` and no `auto-release.yml`
+- **THEN** it does not have the unit
+
+### Requirement: Title check required by the settings
+The unit `github/settings` SHALL make the default branch require the check `Conventional Commit title` when the repository's `.github/workflows/pr-title.yml` has a job of that name, besides the checks in `infra/main.tf`. Without that job it SHALL NOT require it. A check named in both places SHALL be required once. The unit's workflow SHALL also run when `pr-title.yml` changes.
+
+#### Scenario: Title check there
+- **WHEN** `griot` has the shared `pr-title.yml` and `required_checks = []`
+- **THEN** the Terraform plan makes `main` require `Conventional Commit title`
+
+#### Scenario: Already required
+- **WHEN** `luthor`'s `required_checks` names `Conventional Commit title` and `make check-ci`, and `main` requires both
+- **THEN** the Terraform plan has no changes
+
+#### Scenario: No title check
+- **WHEN** the blog has no `pr-title.yml` and `required_checks = []`
+- **THEN** `main` requires no checks, and the Terraform plan has no changes
+
+#### Scenario: Another check in that file
+- **WHEN** a repository's own `pr-title.yml` has one job, called `lint-title`
+- **THEN** `Conventional Commit title` is not required, since it would never report
+
+#### Scenario: Title check added later
+- **WHEN** a repository with the settings merges a pull request that only adds the shared `pr-title.yml`
+- **THEN** Terraform runs on `main`, which requires the title check from then on
+
+### Requirement: retry unit
+The unit `github/retry` SHALL be the files `.github/workflows/retry.yml` and `.github/scripts/retry-without-runner.sh` from the instance's top folder. An instance SHALL have the unit when it has the first. The unit SHALL need no variable, secret or run on GitHub.
+
+#### Scenario: Next to other scripts
+- **WHEN** an instance has `retry.yml`, `ci.yml`, and in `.github/scripts/` both `retry-without-runner.sh` and `code-changed.sh`
+- **THEN** the unit holds `retry.yml` and `retry-without-runner.sh` only
+
+### Requirement: Repositories with a macOS job
+An instance SHALL have a macOS job when a job in one of its workflows has a `runs-on` label that starts with `macos-` or `xcode-`, or a `runs-on` that takes its label from the job's matrix when a value in it starts so. frip SHALL look at no other text for this. A workflow it cannot read counts as having none.
+
+#### Scenario: Label
+- **WHEN** a job has `runs-on: macos-latest`, `runs-on: xcode-27`, or `runs-on: [self-hosted, macos-26]`
+- **THEN** the instance has a macOS job
+
+#### Scenario: Matrix
+- **WHEN** a job has `runs-on: ${{ matrix.os }}` and the matrix `os: [ubuntu-latest, macos-latest]`
+- **THEN** the instance has a macOS job
+
+#### Scenario: Name in another place
+- **WHEN** `macos-latest` is only in a comment, a job's name or a step, and every job runs on `ubuntu-latest`
+- **THEN** the instance has no macOS job
+
+### Requirement: Missing retry
+`frip status` SHALL list `retry` as missing from every instance that has a macOS job and not the unit, when the hub has a version of it. An instance without a macOS job, or with `github/retry` under `not_needed`, SHALL NOT be reported as missing it.
+
+#### Scenario: Some repositories
+- **WHEN** the hub has a version of `github/retry`, `timbuktu` tests on macOS, `yarkie` does not, and neither has the unit
+- **THEN** `timbuktu` is reported as missing `retry`, and `yarkie` is not
+
+#### Scenario: No macOS job any more
+- **WHEN** an instance has the unit, and its last macOS job is removed
+- **THEN** the unit's version is reported as before, with no issue about the job
+
+### Requirement: What the retry workflow does
+The unit's workflow SHALL start when a run of the workflow `CI` or `Release` fails. When a job of it was cancelled without ever having had a runner, and no job failed, it SHALL run the failed jobs again, three times at most, waiting for each to end. It SHALL leave alone a run that a newer one of the same branch replaced. It SHALL name no repository.
+
+#### Scenario: Runner on the second try
+- **WHEN** the macOS job of `CI` got no runner, and gets one after the first retry
+- **THEN** the run ends as passed, after one retry
+
+#### Scenario: A check that failed
+- **WHEN** one job of the run failed, and another got no runner
+- **THEN** nothing is run again
+
+#### Scenario: Stopped by hand
+- **WHEN** a job was cancelled while it was on its runner
+- **THEN** nothing is run again
+
+#### Scenario: Never a runner
+- **WHEN** the job gets no runner in three retries
+- **THEN** the workflow fails, and says to run the jobs again later

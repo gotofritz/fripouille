@@ -13,15 +13,15 @@ variable "homepage_url" {
   default = null
 }
 
-variable "visibility" {
-  description = "public or private. Rulesets on a private repository need GitHub Pro or above."
-  type        = string
-  default     = "private"
-}
-
 variable "topics" {
   type    = list(string)
   default = []
+}
+
+variable "is_template" {
+  description = "Whether GitHub offers the repository as a template for new ones."
+  type        = bool
+  default     = false
 }
 
 variable "has_issues" {
@@ -50,7 +50,7 @@ variable "default_branch" {
 }
 
 variable "required_checks" {
-  description = "The check runs a pull request into the default branch waits for, by name. They come from GitHub Actions."
+  description = "The check runs a pull request into the default branch waits for, by name, besides the shared check of its title. They come from GitHub Actions."
   type        = list(string)
   default     = []
 }

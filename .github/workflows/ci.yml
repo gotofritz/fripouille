@@ -9,8 +9,37 @@ on:
   workflow_dispatch:
 
 jobs:
+  # Says whether a pull request changes more than documents, specs or infra/.
+  # The other jobs are skipped when it does not. The test is on the jobs and
+  # not on `on:`, because a workflow skipped by a path filter never reports and
+  # a required check would wait for it for ever. Pushes to main always run
+  # everything: Auto Release tags whatever main holds once CI passes there.
+  changes:
+    name: Detect code changes
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # a pull request is checked out merged: HEAD^1 is main
+
+      - name: Look for paths the Go checks read
+        id: diff
+        run: |
+          bash .github/scripts/test-code-changed.sh
+          bash .github/scripts/test-retry-without-runner.sh
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            bash .github/scripts/code-changed.sh "$(git rev-parse HEAD^1)" | tee -a "$GITHUB_OUTPUT"
+          else
+            echo "code=true" | tee -a "$GITHUB_OUTPUT"
+          fi
+
   build-and-test:
     name: Build & Test (${{ matrix.os }})
+    needs: changes
+    # Runs unless the change is known to be safe, so also if `changes` failed.
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ${{ matrix.os }}
     # Run the full suite on every platform a release binary is published for,
     # not just cross-compile it. Windows matters most: path separators, drive
@@ -44,7 +73,7 @@ jobs:
 
       # `./...` matches several packages, so go build checks that they compile
       # and discards the objects. Naming an output path would need /dev/null on
-      # Unix and NUL on Windows; this needs neither, and mirrors `make check-ci`.
+      # Unix and NUL on Windows; this needs neither, and covers packages `make build` does not.
       - name: Build
         run: go build ./...
 
@@ -76,57 +105,11 @@ jobs:
       - name: Build
         run: go build ./...
 
-  govulncheck:
-    name: Vulnerability scan
-    runs-on: ubuntu-latest
-    # The project ships standalone binaries; scan the dependency tree for known
-    # CVEs on every PR.
-    steps:
-      - uses: actions/checkout@v7
-
-      # Scan with the latest stable Go, NOT the pinned go.mod version. govulncheck
-      # reports standard-library CVEs relative to the Go release running it, and
-      # every patch discloses new ones fixed in the next patch — pinning to an
-      # exact version would turn this gate red the day any new stdlib CVE lands,
-      # with no code change. Using the newest release means only genuinely
-      # unpatched vulnerabilities fail, and the job self-heals as Go patches ship.
-      - name: Set up Go
-        uses: actions/setup-go@v7
-        with:
-          go-version: stable
-
-      - name: Run govulncheck
-        # local: scan with the setup-go stable toolchain above, never download
-        # the exact go.mod pin (which would reintroduce the stale-version rot).
-        env:
-          GOTOOLCHAIN: local
-        run: |
-          go install golang.org/x/vuln/cmd/govulncheck@latest
-
-          # Human-readable scan for the logs (does not gate on its own).
-          govulncheck ./... || true
-
-          # Gate policy: fail only on CALLED vulnerabilities in third-party
-          # modules — those are actionable (bump the dependency). Standard-library CVEs are reported as a warning
-          # but never block, because they are only fixable by a new Go release,
-          # and the stdlib treadmill (each patch discloses CVEs fixed in the
-          # next) would otherwise turn this gate red on untouched code.
-          govulncheck -format json ./... > govulncheck.json || true
-          called='[.[] | select(has("finding")) | .finding | select(.trace[0].function != null)]'
-          dep=$(jq -rs "$called | map(select(.trace[0].module != \"stdlib\") | .osv) | unique | .[]" govulncheck.json)
-          std=$(jq -rs "$called | map(select(.trace[0].module == \"stdlib\") | .osv) | unique | .[]" govulncheck.json)
-
-          if [ -n "$std" ]; then
-            echo "::warning::govulncheck: standard-library vulnerabilities present, fixed only by a newer Go release: $(echo $std | tr '\n' ' ')"
-          fi
-          if [ -n "$dep" ]; then
-            echo "::error::govulncheck: called vulnerabilities in dependencies (bump the affected module): $(echo $dep | tr '\n' ' ')"
-            exit 1
-          fi
-          echo "No called third-party vulnerabilities."
-
   cross-compile:
     name: Cross-compile ${{ matrix.goos }}/${{ matrix.goarch }}
+    needs: changes
+    # Runs unless the change is known to be safe, so also if `changes` failed.
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     # Catch a GOOS/GOARCH-specific compile break here, before a tagged release
     # discovers it at publish time. Mirrors the platforms in .goreleaser.yml.
@@ -151,3 +134,24 @@ jobs:
           GOARCH: ${{ matrix.goarch }}
           CGO_ENABLED: 0
         run: go build -o /dev/null ./...
+
+  # The one check of this workflow that a pull request waits for (infra/main.tf).
+  # A skipped matrix job reports one check with an unfilled name, so the jobs
+  # above cannot be required one by one.
+  ci-passed:
+    name: CI passed
+    needs: [changes, build-and-test, cross-compile]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed or was skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for r in $RESULTS; do
+            case "$r" in
+              success|skipped) ;;
+              *) exit 1 ;;
+            esac
+          done

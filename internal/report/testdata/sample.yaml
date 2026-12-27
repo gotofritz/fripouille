@@ -1,0 +1,43 @@
+discovered_at: "2026-12-23T10:00:00Z"
+root: /home/me/work
+skipped:
+  - path: notes
+    reason: no "main" folder within 2 levels
+by_project:
+  clientA/p2:
+    path: /home/me/work/clientA/p2/main
+    github: ""
+    branch: ""
+    head: ""
+    status: new
+    components: {}
+    strands: {}
+  fripouille:
+    path: /home/me/work/fripouille/main
+    github: gotofritz/fripouille
+    branch: main
+    head: a939817
+    status: known
+    components:
+      .:
+        exists: true
+        languages:
+          - go
+        tools:
+          - make
+        function: cli
+        function_detected: cli
+        function_declared: ""
+        evidence:
+          - Makefile
+          - cmd/frip/main.go
+          - go.mod
+      server:
+        exists: false
+        languages: []
+        tools: []
+        function: rest-server
+        function_detected: unknown
+        function_declared: rest-server
+        evidence: []
+    strands: {}

@@ -1,0 +1,25 @@
+# What the repository already had on GitHub, adopted into Terraform's state by
+# the first apply. After that, these blocks do nothing and can go.
+
+import {
+  to = module.me-github-io.github_repository.this
+  id = "me.github.io"
+}
+
+import {
+  to = module.me-github-io.github_branch_default.this
+  id = "me.github.io"
+}
+
+import {
+  to = module.me-github-io.github_repository_ruleset.default_branch
+  id = "me.github.io:2"
+}
+
+import {
+  to = module.me-github-io.github_repository_ruleset.blocked_branches[0]
+  id = "me.github.io:3"
+}
+
+# Not imported, and so left on GitHub beside the shared ruleset for trunk:
+# "protect-main". Delete what you no longer need there.
