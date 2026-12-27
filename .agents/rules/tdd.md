@@ -6,7 +6,7 @@ Every change in behaviour starts with a failing test: red, green, refactor. A bu
 fix starts with a test that shows the bug. No exceptions without asking.
 
 Use the `tdd` skill (`.agents/skills/tdd/SKILL.md`) before you write the code,
-and read the file beside it for your language.
+and the reference it names for your language.
 
 1. Write a failing test
 2. Run it, and see it fail for the reason you expect
