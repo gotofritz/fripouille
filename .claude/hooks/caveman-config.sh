@@ -1,8 +1,6 @@
 # caveman — shared config + flag-file helpers (bash port).
 # Sourced by caveman-activate.sh and caveman-mode-tracker.sh. Not executable.
 
-CAVEMAN_VALID_MODES="off lite full ultra wenyan-lite wenyan wenyan-full wenyan-ultra commit review compress"
-CAVEMAN_INDEPENDENT_MODES="commit review compress"
 CAVEMAN_MAX_FLAG_BYTES=64
 
 # Prompt patterns used by caveman-mode-tracker.sh and checked by
@@ -22,46 +20,43 @@ caveman_flag_path() {
     printf '%s/.caveman-active' "$(caveman_dir)"
 }
 
-caveman_is_valid_mode() {
-    case " $CAVEMAN_VALID_MODES " in
-        *" $1 "*) return 0 ;;
+# The mode a name stands for; nothing, and a failure, for another word. The
+# names before version 5 are still in flag and config files.
+caveman_mode() {
+    case "$1" in
+        caveman | lite | full) printf 'caveman' ;;
+        ultracave | ultra) printf 'ultracave' ;;
+        megacave | wenyan | wenyan-lite | wenyan-full | wenyan-ultra) printf 'megacave' ;;
+        *) return 1 ;;
     esac
-    return 1
 }
 
-caveman_is_independent_mode() {
-    case " $CAVEMAN_INDEPENDENT_MODES " in
-        *" $1 "*) return 0 ;;
-    esac
-    return 1
-}
-
+# The mode of a new session: CAVEMAN_DEFAULT_MODE, else defaultMode in the
+# config file, else caveman. "manual", as upstream calls it, is off until asked.
 caveman_default_mode() {
-    if [ -n "${CAVEMAN_DEFAULT_MODE:-}" ]; then
-        local mode
-        mode=$(printf '%s' "$CAVEMAN_DEFAULT_MODE" | tr '[:upper:]' '[:lower:]')
-        if caveman_is_valid_mode "$mode" && ! caveman_is_independent_mode "$mode"; then
-            printf '%s' "$mode"
-            return 0
-        fi
+    local config="${XDG_CONFIG_HOME:-$HOME/.config}/caveman/config.json" from_file="" name
+    if [ -f "$config" ] && command -v jq >/dev/null 2>&1; then
+        from_file=$(jq -r '.defaultMode // ""' "$config" 2>/dev/null)
     fi
+    for name in "${CAVEMAN_DEFAULT_MODE:-}" "$from_file"; do
+        name=$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')
+        case "$name" in
+            off | manual) printf 'off'; return 0 ;;
+        esac
+        caveman_mode "$name" && return 0
+    done
+    printf 'caveman'
+}
 
-    local config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/caveman"
-    local config_path="$config_dir/config.json"
-    if [ -f "$config_path" ]; then
-        if ! command -v jq >/dev/null 2>&1; then
-            printf 'caveman: jq required to read %s — using default mode\n' "$config_path" >&2
-        else
-            local mode
-            mode=$(jq -r '.defaultMode // ""' "$config_path" 2>/dev/null | tr '[:upper:]' '[:lower:]')
-            if [ -n "$mode" ] && caveman_is_valid_mode "$mode" && ! caveman_is_independent_mode "$mode"; then
-                printf '%s' "$mode"
-                return 0
-            fi
-        fi
+# The rules of a mode: its skill without the frontmatter. $1 is the folder of
+# the hooks.
+caveman_rules() {
+    local skill="$1/../skills/$2/SKILL.md"
+    if [ -f "$skill" ]; then
+        awk 'NR == 1 && $0 == "---" { fm = 1; next } fm && $0 == "---" { fm = 0; next } !fm' "$skill"
+    else
+        printf 'Respond terse like smart caveman. All technical substance stay. Only fluff die. Code, commits and documents: write normal.'
     fi
-
-    printf 'full'
 }
 
 # Best-effort symlink-safe write: refuses if flag is a symlink, writes via
@@ -95,6 +90,5 @@ caveman_read_flag() {
         | tr -d '\n\r' \
         | tr '[:upper:]' '[:lower:]' \
         | tr -cd 'a-z0-9-')
-    caveman_is_valid_mode "$mode" || return 1
-    printf '%s' "$mode"
+    caveman_mode "$mode"
 }

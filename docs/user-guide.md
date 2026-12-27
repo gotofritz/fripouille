@@ -1484,6 +1484,12 @@ CLAUDE.md                      one line, @AGENTS.md
   `.claude/skills/`, is in no unit.
 - **Claude Code reads the imports.** Another agent may only see their names, so say above
   them that these files are to be read first, as the `AGENTS.md` that frip writes does.
+- **caveman has three modes**, each a skill: `/caveman`, `/ultracave` and `/megacave`.
+  `/caveman off` stops it, and `/caveman status` says which is on.
+  `/caveman-compress` sends the text of the file you give it to a model.
+- **Keep linters out of `.agents/`.** Shared skills can hold scripts, such as those of
+  `caveman-compress`, which are not written to your repository's rules. Exclude the
+  folder when a linter or a pre-commit hook looks at every file.
 - **The `openspec` skills come from OpenSpec.** For a new version, run `openspec update`
   in one repository, adopt it there, and update the others.
 - **On Windows**, git writes links as plain files unless `core.symlinks` is on, which
@@ -1504,16 +1510,17 @@ A status line is a matter of taste, so it is in no unit. Keep it in your home fo
 { "statusLine": { "type": "command", "command": "bash ~/.claude/statusline.sh" } }
 ```
 
-The hooks of `caveman` and `ponytail` write the level that is on to
+The hooks of `caveman` and `ponytail` write the mode or level that is on to
 `~/.claude/.caveman-active` and `~/.claude/.ponytail-active`. This
-`~/.claude/statusline.sh` shows both, as in `[CAVEMAN:FULL] [PONYTAIL:FULL]`:
+`~/.claude/statusline.sh` shows both, as in `[CAVEMAN] [PONYTAIL:FULL]`:
 
 ```bash
 for mode in caveman ponytail; do
   flag="$HOME/.claude/.$mode-active"
   [ -f "$flag" ] && [ ! -L "$flag" ] || continue
   level=$(head -c 64 "$flag" | tr -cd 'a-z-')
-  printf '[%s] ' "$(printf '%s:%s' "$mode" "$level" | tr '[:lower:]' '[:upper:]')"
+  [ "$level" = "$mode" ] || mode="$mode:$level"
+  printf '[%s] ' "$(printf '%s' "$mode" | tr '[:lower:]' '[:upper:]')"
 done
 ```
 
