@@ -64,11 +64,15 @@ The agents units SHALL be `common`, `go`, `python`, `cli`, `tdd`, `openspec`, `c
 - **THEN** `tdd` is not listed as missing from it
 
 ### Requirement: Shared files that are not used
-For each agents unit an instance has, `frip status` SHALL report an issue when the instance's top `AGENTS.md` does not import the unit's rule with a line `@.agents/rules/<name>.md`, or when `.claude/settings.json` does not name a hook script that the unit needs to be run. It SHALL name the lines or scripts that are missing, and SHALL NOT change either file.
+For each agents unit an instance has and should have, `frip status` SHALL report an issue when the instance's top `AGENTS.md` does not import the unit's rule with a line `@.agents/rules/<name>.md`, or when `.claude/settings.json` does not name a hook script that the unit needs to be run. It SHALL name the lines or scripts that are missing, and SHALL NOT change either file.
 
 #### Scenario: Rule not imported
 - **WHEN** an instance has `.agents/rules/go.md` and its `AGENTS.md` has no line `@.agents/rules/go.md`
 - **THEN** its `issues` name that line
+
+#### Scenario: Rule kept for other repositories
+- **WHEN** an instance with no component in Python has `.agents/rules/python.md`, and its `AGENTS.md` does not import it
+- **THEN** no issue is reported about it
 
 #### Scenario: Hook not run
 - **WHEN** an instance has `agents/tdd` and `.claude/settings.json` does not name `.claude/hooks/check-tdd.sh`
@@ -83,7 +87,7 @@ For each agents unit an instance has, `frip status` SHALL report an issue when t
 - **THEN** its `issues` name the line `@.agents/rules/common.md`
 
 ### Requirement: Agents starters
-When the instance has no `AGENTS.md`, `frip setup agents` SHALL add one with an import for the rule of each unit the instance then has. When it has no `CLAUDE.md`, it SHALL add one that imports `AGENTS.md`. When it has no `.claude/settings.json`, it SHALL add one that runs the units' hooks. It SHALL NOT change a file that is there: it SHALL print the lines that are missing and, with `--pr`, put them in the pull request's text and leave the pull request open.
+When the instance has no `AGENTS.md`, `frip setup agents` SHALL add one with an import for the rule of each unit the instance then has and should have. When it has no `CLAUDE.md`, it SHALL add one that imports `AGENTS.md`. When it has no `.claude/settings.json`, it SHALL add one that runs the units' hooks. It SHALL NOT change a file that is there: it SHALL print the lines that are missing and, with `--pr`, put them in the pull request's text and leave the pull request open.
 
 #### Scenario: First AGENTS.md
 - **WHEN** `yarkie` has no `AGENTS.md`, has a Python component, and the user runs `frip setup agents --pr`

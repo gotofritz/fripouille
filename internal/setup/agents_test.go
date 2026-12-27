@@ -1,6 +1,7 @@
 package setup_test
 
 import (
+	"maps"
 	"reflect"
 	"strings"
 	"testing"
@@ -51,7 +52,9 @@ func TestPull_agentsFileThere(t *testing.T) {
 	o := newOnline(t)
 	o.agentsUnits(t)
 	own := map[string]string{"AGENTS.md": "# Ours\n@.agents/rules/common.md\n", "CLAUDE.md": "@AGENTS.md\n", ".claude/settings.json": "{}\n"}
-	open(t, plan(t, o.options(t, "agents", o.repo(t, "timbuktu", goRepo(own)))))
+	withPython := maps.Clone(own)
+	withPython[".agents/rules/python.md"] = "python\n" // kept for other repositories
+	open(t, plan(t, o.options(t, "agents", o.repo(t, "timbuktu", goRepo(withPython)))))
 	for p, want := range own {
 		if got := o.show(t, "timbuktu", p); got != want {
 			t.Errorf("%s = %q, want it unchanged", p, got)
@@ -59,8 +62,10 @@ func TestPull_agentsFileThere(t *testing.T) {
 	}
 	body := o.gh.pulls["me/timbuktu"].Body
 	wants(t, body, "AGENTS.md is yours", "@.agents/rules/go.md\n@.agents/rules/cli.md\n", ".claude/settings.json is yours", "check-tdd.sh", "left for you")
-	if strings.Contains(body, "@.agents/rules/common.md") {
-		t.Errorf("the description asks for an import that is there:\n%s", body)
+	for _, name := range []string{"common", "python"} {
+		if strings.Contains(body, "@.agents/rules/"+name+".md") {
+			t.Errorf("the description asks for the import of %s:\n%s", name, body)
+		}
 	}
 }
 

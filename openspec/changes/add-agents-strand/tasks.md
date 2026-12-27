@@ -30,8 +30,8 @@ Test first (see the `tdd` skill).
 ## 5. Docs and checks
 
 - [x] 5.1 User guide (the strand, moving a repository over, a status line in the home folder), glossary, Architecture in `AGENTS.md`
-- [ ] 5.2 `make qa`
-- [ ] 5.3 Archive the change, then mark the pull request ready
+- [x] 5.2 `make qa`
+- [x] 5.3 Archive the change, then mark the pull request ready
 
 ## After the merge
 

@@ -21,6 +21,7 @@ func TestRun_agents(t *testing.T) {
 	})
 	repoWith(t, filepath.Join(root, "unwired"), "components: {}\nnot_needed:\n  .: [agents/common]\n", map[string][]byte{
 		".agents/rules/tdd.md": []byte("x\n"), ".agents/rules/go.md": []byte("x\n"),
+		"go.mod": []byte("module x\n"), ".agents/rules/python.md": []byte("x\n"), // python for other repositories only
 	})
 	repoWith(t, filepath.Join(root, "timbuktu"), "components:\n  .: { function: cli }\n", map[string][]byte{"go.mod": []byte("module x\n"), "main.go": []byte("package main\n")})
 	repoWith(t, filepath.Join(root, "miyagi"), "components:\n  .: { function: unknown }\n", map[string][]byte{"pyproject.toml": []byte("[project]\n")})
@@ -57,7 +58,7 @@ func TestRun_agents(t *testing.T) {
 		t.Errorf("wired: issues = %q", got)
 	}
 	want := []string{
-		"agents .: unit go is unsynced (latest 1)", "agents .: unit tdd is unsynced (latest 1)",
+		"agents .: unit go is unsynced (latest 1)", "agents .: unit python is unsynced (latest 1)", "agents .: unit tdd is unsynced (latest 1)",
 		"agents .: .claude/settings.json lacks .claude/hooks/check-tdd.sh",
 		"agents .: AGENTS.md lacks @.agents/rules/tdd.md, @.agents/rules/go.md",
 	}

@@ -1489,6 +1489,9 @@ CLAUDE.md                      one line, @AGENTS.md
 - **On Windows**, git writes links as plain files unless `core.symlinks` is on, which
   needs the developer mode of Windows.
 
+A repository can hold a rule only to share it, such as `python.md` in one written in
+Go: frip does not ask it to import that.
+
 When you write a shared rule or hook, name no repository in it, and keep hooks to bash
 3.2, the version on macOS.
 

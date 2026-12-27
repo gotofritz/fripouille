@@ -438,9 +438,6 @@ func (b *builder) instanceStrand(name string, p report.Project, files []string, 
 		out.Components[comp] = c
 	}
 	out.NotNeeded = b.notNeeded(name, s, out.Components)
-	if w, ok := s.(strand.Wirer); ok {
-		out.Lacks = lacks(p.Path, w, sortedKeys(out.Components["."].Units))
-	}
 	places := map[string]strand.Place{".": {}}
 	if wide {
 		places["."] = strand.Place{
@@ -451,6 +448,9 @@ func (b *builder) instanceStrand(name string, p report.Project, files []string, 
 		for comp, info := range p.Components {
 			places[comp] = strand.Place{Languages: info.Languages}
 		}
+	}
+	if w, ok := s.(strand.Wirer); ok {
+		out.Lacks = lacks(p.Path, w, strand.Used(s, places["."], sortedKeys(out.Components["."].Units)))
 	}
 	if wide || len(all) > 0 {
 		out.MissingUnits = b.missingUnits(s, places, owned)

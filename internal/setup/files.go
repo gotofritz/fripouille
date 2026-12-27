@@ -102,7 +102,7 @@ func (f *filesPlanner) plan(ctx context.Context, p *Plan, settings *strand.Setti
 	case !wide:
 		leave = f.makefileStarter(ctx, owned, units)
 	case isWirer:
-		leave = f.wiringStarters(ctx, wirer, sortedKeys(units))
+		leave = f.wiringStarters(ctx, wirer, strand.Used(f.opts.Strand, f.places(ctx)["."], sortedKeys(units)))
 	case settings != nil && !slices.ContainsFunc(unrecorded, settingsUnit):
 		leave = f.settingsStarter(ctx, *settings, slices.ContainsFunc(names, settingsUnit))
 	}
