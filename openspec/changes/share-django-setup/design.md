@@ -22,11 +22,20 @@ HTML rendered by the server, with HTMX. No SPA, no Node, no JavaScript build.
 
 ### HTMX
 
-- Vendor it; load nothing from another host.
 - Views return partials to swap; `request.htmx` chooses between partial and page.
 - Partial templates start with `_`.
 - Templates carry identity in `data-` attributes; CSS decides the look.
 - Handwritten JavaScript is one file, and only enhances what the server sends.
+
+### Assets
+
+- Vendor them all, HTMX and fonts included, with their licences. A page loads nothing from another host.
+- If a font's licence forbids that, ask before linking to it.
+
+### APIs
+
+- A few JSON endpoints are plain Django views.
+- Suggest Django REST Framework, and ask before adding it, when another client, such as a mobile app, needs most of the data, or when endpoints start to repeat serialising, validation, permissions or paging.
 
 ### Data
 
@@ -49,6 +58,8 @@ HTML rendered by the server, with HTMX. No SPA, no Node, no JavaScript build.
 - **No change to what a declaration does.** crm-jobs and nutrisho declare `rest-server`, which wins over what is detected, so their files change in the pull requests that bring the rule.
 
 - **SQLite is a start, not a rule.** The apps begin on it and move to PostgreSQL when they need to, so the rule says what keeps that move small. Other stores get one line, since no app has one yet: which of them, and how, belongs in the app's own `AGENTS.md`.
+
+- **Django REST Framework is suggested, never added.** The rule names the signs, so that an agent brings it up at the right time and the user decides. nutrisho's clipper needs two endpoints, so it does not show them.
 
 ## Risks
 
