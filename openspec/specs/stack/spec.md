@@ -79,7 +79,7 @@ Each component SHALL list its tools, in name order, from these markers in the co
 - **THEN** its tools are `[uv]`
 
 ### Requirement: Detected function
-Each component SHALL have a detected function, one of `cli`, `rest-server`, `spa`, `browser-extension`, `app`, `library`, `github-settings` or `unknown`, from these rules in order, first match winning: `wxt.config.*` in the component folder (browser-extension); `manage.py` (rest-server); an `*.xcodeproj` or `*.xcworkspace` folder (app); `vite.config.*` in the component folder (spa); `main.go` in the component folder or `cmd/*/main.go` (cli); otherwise `unknown`.
+Each component SHALL have a detected function, from these rules in order, first match winning: `wxt.config.*` in the component folder (browser-extension); `manage.py` in the component folder (django-app); an `*.xcodeproj` or `*.xcworkspace` folder (app); `vite.config.*` in the component folder (spa); `main.go` in the component folder or `cmd/*/main.go` (cli); otherwise `unknown`.
 
 #### Scenario: Browser extension with a preview app
 - **WHEN** component `.` has `wxt.config.ts` and `preview/vite.config.ts`
@@ -96,6 +96,10 @@ Each component SHALL have a detected function, one of `cli`, `rest-server`, `spa
 #### Scenario: Nothing tells
 - **WHEN** component `tools` has only `pyproject.toml` and `uv.lock`
 - **THEN** its detected function is `unknown`
+
+#### Scenario: Django app
+- **WHEN** component `server` has `pyproject.toml` and `manage.py`
+- **THEN** its detected function is `django-app`
 
 ### Requirement: Evidence
 Each component SHALL list, as paths relative to the project root, the files and folders that gave its languages, tools and detected function.
@@ -129,3 +133,10 @@ An unreadable or invalid `.fripouille.yml`, an unknown key in it, or an unknown 
 #### Scenario: Broken YAML
 - **WHEN** a project's `.fripouille.yml` is not valid YAML
 - **THEN** a warning names the project's `.fripouille.yml`, its components come from detection only, and the other projects are discovered as usual
+
+### Requirement: Known functions
+The functions SHALL be `app`, `browser-extension`, `cli`, `django-app`, `github-settings`, `library`, `rest-server`, `spa` and `unknown`. One that no rule detects MAY be declared.
+
+#### Scenario: Django app declared as something else
+- **WHEN** component `server` has `manage.py` and `.fripouille.yml` declares `server: { function: rest-server }`
+- **THEN** its function is `rest-server`, its detected function is `django-app`, and there is no warning

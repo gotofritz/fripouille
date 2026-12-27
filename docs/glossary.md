@@ -34,7 +34,7 @@ vocabulary.
 | **manifest** | the file that makes a folder a component |
 | **language** | what a component is written in: go, python, typescript, javascript, swift, rust, lean, terraform |
 | **tool** | a package manager or build tool a component uses: uv, pnpm, make, docker, ... |
-| **function** | what a component is for: `cli`, `rest-server`, `spa`, `browser-extension`, `app`, `library`, `github-settings` or `unknown`. Detected from files, or declared in the instance file; a declaration wins, except `unknown` |
+| **function** | what a component is for: `cli`, `django-app`, `rest-server`, `spa`, `browser-extension`, `app`, `library`, `github-settings` or `unknown`. Detected from files, or declared in the instance file; a declaration wins, except `unknown` |
 | **evidence** | the files that gave a component's languages, tools and function away |
 
 ## Keeping repositories in sync

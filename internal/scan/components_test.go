@@ -79,6 +79,24 @@ func TestRun_declaredFunctions(t *testing.T) {
 	}
 }
 
+func TestRun_djangoAppDeclaredAsSomethingElse(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "nutrisho")
+	yarkie(t, dir)
+	write(t, filepath.Join(dir, "server", "pyproject.toml"), "[project]\n")
+	write(t, filepath.Join(dir, "server", "manage.py"), "")
+	write(t, filepath.Join(dir, ".fripouille.yml"), "components:\n  server: { function: rest-server }\n")
+
+	res := run(t, scan.Options{Root: root, Config: config.Config{MaxDepth: 2}})
+
+	if c := components(t, res, "nutrisho")["server"]; c.Function != "rest-server" || c.FunctionDetected != "django-app" {
+		t.Errorf("server = %+v, want declared rest-server over detected django-app", c)
+	}
+	if len(res.Warnings) != 0 {
+		t.Errorf("warnings = %v", res.Warnings)
+	}
+}
+
 func TestRun_instanceFileProblems(t *testing.T) {
 	root := t.TempDir()
 	yarkie(t, filepath.Join(root, "a"))

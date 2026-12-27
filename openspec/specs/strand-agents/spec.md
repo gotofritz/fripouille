@@ -30,7 +30,7 @@ The agents strand SHALL NOT list, read or fingerprint a file whose name contains
 - **THEN** its `agents` strand lists `.claude/settings.json` only
 
 ### Requirement: Agents units
-The agents units SHALL be `common`, `go`, `python`, `rust`, `swift`, `typescript`, `cli`, `tdd`, `openspec`, `troglodyte`, `ponytail` and `deai`, held by component `.` for the whole instance. A unit SHALL be its rule `.agents/rules/<name>.md`, its skills in `.agents/skills/` with their links in `.claude/skills/`, and its hooks in `.claude/hooks/`, where it has them. An instance SHALL have a unit when it has its rule or, for one without a rule, the `SKILL.md` of its name.
+The agents units SHALL be `common`, `go`, `python`, `rust`, `swift`, `typescript`, `cli`, `django`, `tdd`, `openspec`, `troglodyte`, `ponytail` and `deai`, held by component `.` for the whole instance. A unit SHALL be its rule `.agents/rules/<name>.md`, its skills in `.agents/skills/` with their links in `.claude/skills/`, and its hooks in `.claude/hooks/`, where it has them. An instance SHALL have a unit when it has its rule or, for one without a rule, the `SKILL.md` of its name.
 
 #### Scenario: Skill with its rule and hook
 - **WHEN** an instance has `.agents/rules/tdd.md`, `.agents/skills/tdd/SKILL.md`, `.agents/skills/tdd/references/more.md`, the link `.claude/skills/tdd` and `.claude/hooks/check-tdd.sh`
@@ -49,7 +49,7 @@ The agents units SHALL be `common`, `go`, `python`, `rust`, `swift`, `typescript
 - **THEN** the file belongs to no unit
 
 ### Requirement: Missing agents units
-`frip status` SHALL list an agents unit as missing, under component `.`, from every instance that should have it, does not, and does not declare it under `not_needed`, when the hub has a version of it. An instance should have a unit named after a language when one of its components is in that language, `cli` when the function of one is `cli`, and every other unit always.
+`frip status` SHALL list an agents unit as missing, under component `.`, from every instance that should have it, does not, and does not declare it under `not_needed`, when the hub has a version of it. An instance should have a unit named after a language when one of its components is in that language, `cli` when the function of one is `cli`, `django` when the function of one is `django-app`, and every other unit always.
 
 #### Scenario: Language and function
 - **WHEN** the hub has versions of every agents unit, and `timbuktu` has one component, in Go with the function `cli`, and none of the units
@@ -66,6 +66,10 @@ The agents units SHALL be `common`, `go`, `python`, `rust`, `swift`, `typescript
 #### Scenario: Not needed
 - **WHEN** `gotofritz.github.io` declares `not_needed: { .: [agents/tdd] }`
 - **THEN** `tdd` is not listed as missing from it
+
+#### Scenario: Django app
+- **WHEN** the hub has versions of every agents unit, `crm-jobs` has a component in Python with the function `django-app`, `yarkie` has one in Python with the function `unknown`, and neither has any of the units
+- **THEN** `django` is among the units `crm-jobs` is missing, and not among those `yarkie` is missing
 
 ### Requirement: Shared files that are not used
 For each agents unit an instance has and should have, `frip status` SHALL report an issue when the instance's top `AGENTS.md` does not import the unit's rule with a line `@.agents/rules/<name>.md`, or when `.claude/settings.json` does not name a hook script that the unit needs to be run. It SHALL name the lines or scripts that are missing, and SHALL NOT change either file.

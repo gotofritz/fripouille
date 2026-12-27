@@ -76,7 +76,7 @@ func toolRules() []rule {
 func functionRules() []rule {
 	return []rule{
 		{"browser-extension", []string{"wxt.config.*"}},
-		{"rest-server", []string{"manage.py"}},
+		{"django-app", []string{"manage.py"}},
 		{"app", []string{"*.xcodeproj", "*.xcworkspace"}},
 		{"spa", []string{"vite.config.*"}},
 		{"cli", []string{"main.go", "cmd/*/main.go"}},
@@ -97,7 +97,7 @@ func Languages() []string {
 // Functions returns the known function names, sorted. Each call returns a
 // new slice.
 func Functions() []string {
-	return []string{"app", "browser-extension", "cli", "github-settings", "library", "rest-server", "spa", Unknown}
+	return []string{"app", "browser-extension", "cli", "django-app", "github-settings", "library", "rest-server", "spa", Unknown}
 }
 
 // IsFunction reports whether name is a known function.

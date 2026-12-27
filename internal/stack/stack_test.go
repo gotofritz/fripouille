@@ -104,7 +104,7 @@ func TestFind_function(t *testing.T) {
 		want  string
 	}{
 		{"browser extension with a preview app", []string{"package.json", "wxt.config.ts", "preview/vite.config.ts"}, "browser-extension"},
-		{"django", []string{"pyproject.toml", "manage.py"}, "rest-server"},
+		{"django app", []string{"pyproject.toml", "manage.py"}, "django-app"},
 		{"xcode app", []string{"Package.swift", "L.xcodeproj/project.pbxproj"}, "app"},
 		{"single page app", []string{"package.json", "vite.config.ts"}, "spa"},
 		{"go command", []string{"go.mod", "cmd/frip/main.go"}, "cli"},
@@ -138,14 +138,14 @@ func TestFind_nestedComponentsKeepTheirOwnFiles(t *testing.T) {
 	if got := byPath(t, comps, ".").Languages; !reflect.DeepEqual(got, []string{"javascript"}) {
 		t.Errorf(". languages = %v", got)
 	}
-	if got := byPath(t, comps, "server").Function; got != "rest-server" {
+	if got := byPath(t, comps, "server").Function; got != "django-app" {
 		t.Errorf("server function = %q", got)
 	}
 }
 
 func TestFunctions(t *testing.T) {
 	got := stack.Functions()
-	want := []string{"app", "browser-extension", "cli", "github-settings", "library", "rest-server", "spa", "unknown"}
+	want := []string{"app", "browser-extension", "cli", "django-app", "github-settings", "library", "rest-server", "spa", "unknown"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Functions() = %v, want %v", got, want)
 	}
