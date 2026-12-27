@@ -2,7 +2,7 @@
 # caveman — Claude Code UserPromptSubmit hook (bash port).
 #
 # Reads {prompt, ...} JSON from stdin and:
-#   /caveman, /ultracave, /megacave   switch mode; also /caveman ultra|wenyan
+#   /caveman, /ultracave              switch mode; also /caveman ultra
 #   /caveman off|status               off; or say the mode, and change nothing
 #   "talk like caveman"               on, in the default mode
 #   "stop caveman", "normal mode"     off
@@ -46,7 +46,7 @@ want=$active
 cmd=${prompt%% *}
 arg=$(printf '%s' "$prompt" | awk '{ print $2 }')
 case "$cmd" in
-    /ultracave | /megacave) want=${cmd#/} ;;
+    /ultracave) want=ultracave ;;
     /caveman)
         case "$arg" in
             "")
@@ -60,7 +60,7 @@ case "$cmd" in
             off | stop | disable) want=off ;;
             *)
                 if ! want=$(caveman_mode "$arg"); then
-                    emit "Tell the user that this is not a caveman mode and that the mode is unchanged ($active). Modes: /caveman, /ultracave, /megacave, and /caveman off."
+                    emit "Tell the user that this is not a caveman mode and that the mode is unchanged ($active). Modes: /caveman, /ultracave, and /caveman off."
                     exit 0
                 fi
                 ;;

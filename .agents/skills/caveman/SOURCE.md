@@ -7,7 +7,7 @@ every skill listed here.
 
 ## Copied unchanged
 
-- `skills/caveman`, `skills/ultracave` and `skills/megacave`: the three modes
+- `skills/caveman` and `skills/ultracave`: the two modes
 - `skills/caveman-commit` and `skills/caveman-review`
 - `skills/caveman-compress`, with its `scripts/`. They send the text of the file
   to a model, through the `claude` command or an API
@@ -20,7 +20,7 @@ copy.
 
 `.claude/hooks/caveman-{config,activate,mode-tracker}.sh` do in bash what
 upstream's Node hooks do, so they need only `jq` and run on bash 3.2. The names
-of modes before version 5 (`lite`, `full`, `ultra`, `wenyan`) still work.
+of modes before version 5 (`lite`, `full`, `ultra`) still work.
 
 Where they differ:
 
@@ -29,5 +29,8 @@ Where they differ:
 - They never ask for a status line: it belongs in your own settings.
 
 ## Not copied
+
+`skills/megacave`, which answers in Classical Chinese: `caveman/SKILL.md` still
+names it, and the hook says that `/caveman wenyan` is not a mode.
 
 The plugin, the `caveman` command, the proxy and the skills that need them.

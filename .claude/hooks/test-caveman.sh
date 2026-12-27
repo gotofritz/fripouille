@@ -45,7 +45,7 @@ for source in resume compact; do
     set_flag none
     check "$source keeps it off" "$(start "$source")$(flag)" none
 done
-for pair in lite:caveman full:caveman ultra:ultracave wenyan:megacave wenyan-ultra:megacave; do
+for pair in lite:caveman full:caveman ultra:ultracave; do
     set_flag "${pair%%:*}"
     start resume >/dev/null
     check "the old name ${pair%%:*}" "$(flag)" "${pair##*:}"
@@ -79,8 +79,7 @@ try caveman "fix the bug" caveman "CAVEMAN MODE ACTIVE (caveman)*"
 try none "fix the bug" none ""
 try caveman "/caveman ultra" ultracave "$changed ultracave*# ultracave*"
 try caveman "/ultracave" ultracave "$changed ultracave*"
-try caveman "/caveman wenyan" megacave "$changed megacave*# megacave*"
-try none "/megacave" megacave "$changed megacave*"
+try caveman "/caveman wenyan" caveman "*not a caveman mode*"
 try ultracave "/caveman" caveman "$changed caveman*"
 try ultracave "/caveman full" caveman "$changed caveman*"
 try none "/caveman" caveman "$changed caveman*"

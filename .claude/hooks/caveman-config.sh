@@ -26,7 +26,6 @@ caveman_mode() {
     case "$1" in
         caveman | lite | full) printf 'caveman' ;;
         ultracave | ultra) printf 'ultracave' ;;
-        megacave | wenyan | wenyan-lite | wenyan-full | wenyan-ultra) printf 'megacave' ;;
         *) return 1 ;;
     esac
 }

@@ -37,8 +37,8 @@ The agents units SHALL be `common`, `go`, `python`, `rust`, `typescript`, `cli`,
 - **THEN** all five belong to the unit `agents/tdd`
 
 #### Scenario: Skills with another name
-- **WHEN** an instance has the skills `caveman`, `caveman-commit`, `ultracave` and `megacave`, which are caveman's modes and helpers
-- **THEN** all four belong to the unit `agents/caveman`
+- **WHEN** an instance has the skills `caveman`, `caveman-commit` and `ultracave`
+- **THEN** all three belong to the unit `agents/caveman`
 
 #### Scenario: Hook without a skill
 - **WHEN** an instance has `.agents/rules/common.md` and `.claude/hooks/check-branch-name.sh`

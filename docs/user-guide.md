@@ -1484,7 +1484,7 @@ CLAUDE.md                      one line, @AGENTS.md
   `.claude/skills/`, is in no unit.
 - **Claude Code reads the imports.** Another agent may only see their names, so say above
   them that these files are to be read first, as the `AGENTS.md` that frip writes does.
-- **caveman has three modes**, each a skill: `/caveman`, `/ultracave` and `/megacave`.
+- **caveman has two modes**, each a skill: `/caveman`, and the shorter `/ultracave`.
   `/caveman off` stops it, and `/caveman status` says which is on.
   `/caveman-compress` sends the text of the file you give it to a model.
 - **Keep linters out of `.agents/`.** Shared skills can hold scripts, such as those of

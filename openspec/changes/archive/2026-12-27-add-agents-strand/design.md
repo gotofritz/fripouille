@@ -71,7 +71,7 @@ A sentence goes in the widest layer where it is true without an exception. A rep
 | `go`, `python`, `rust`, `typescript`, `cli` | the file of that name | | |
 | `tdd` | `tdd.md` | `tdd` | `check-tdd.sh` |
 | `openspec` | `openspec.md` | `openspec`, `openspec-*` | |
-| `caveman` | | `caveman`, `caveman-*`, `ultracave`, `megacave` | activate, config, mode tracker |
+| `caveman` | | `caveman`, `caveman-*`, `ultracave` | activate, config, mode tracker |
 | `ponytail` | | `ponytail`, `ponytail-*` | activate, config, mode tracker |
 | `deai` | | `deai` | |
 
@@ -98,7 +98,7 @@ This is how the OpenSpec skills are kept today: files in `.agents/skills/`, whic
 ### Copies from elsewhere
 
 - **OpenSpec** writes its own skills. To move to a new version: `openspec update` here, then `frip adopt`, then `frip update`.
-- **caveman**: upstream's 5.1.0, not the older copy that most repositories have. Its levels are now skills: `caveman`, `ultracave` and `megacave`. Its hooks need Node, so ours stay in bash and follow the new names. `SOURCE.md` beside the skill says what is copied.
+- **caveman**: upstream's 5.1.0, not the older copy that most repositories have. Its levels are now skills: `caveman` and `ultracave` (`megacave`, in Classical Chinese, is left out). Its hooks need Node, so ours stay in bash and follow the new names. `SOURCE.md` beside the skill says what is copied.
 - **ponytail**: griot's, with its hooks.
 
 The hooks' tests stay in fripouille, as for `github/retry`.

@@ -81,7 +81,7 @@ func agentsUnits() []agentsUnit {
 		{name: "common", rule: true, hooks: []agentHook{{file: "check-branch-name.sh", event: beforeTool, matcher: "Bash"}}},
 		{name: "tdd", rule: true, skill: true, hooks: []agentHook{{file: "check-tdd.sh", event: beforeTool, matcher: "Write|Edit"}}},
 		{name: "openspec", rule: true, skill: true, family: true},
-		mode("caveman", "megacave", "ultracave"),
+		mode("caveman", "ultracave"),
 		mode("ponytail"),
 		{name: "deai", skill: true},
 		{name: "go", rule: true, languages: []string{"go"}},
