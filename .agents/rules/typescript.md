@@ -17,3 +17,5 @@ Shared, and managed by frip: don't edit this file here.
 - Testing Library for user-facing component behavior.
 - In-memory interface fakes over module mocks; no network.
 - Targeted tests: `make test ARGS="<path>"`.
+- No business logic in barrels, configuration or entry points.
+- Name tests with sentences describing expected behavior.

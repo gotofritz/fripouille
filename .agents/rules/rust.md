@@ -16,3 +16,5 @@ Shared, and managed by frip: don't edit this file here.
 - In-memory SQLite; no network, real clock or `$HOME` files.
 - CLI tests with `assert_cmd`.
 - Targeted tests: `make test ARGS="<name filter>"`.
+- Name tests `<unit>_<scenario>_<expected>`.
+- Use integration tests for cross-module behavior and CLI tests.

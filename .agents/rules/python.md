@@ -14,6 +14,7 @@ Shared, and managed by frip: don't edit this file here.
 ### Tests
 
 - `tests/test_<module>.py`, mirroring the source tree.
+- Name tests `test_<unit>_<scenario>_<expected>`.
 - Follow the repository's existing function/class test style; don't mix.
 - Shared fixtures and fakes in `conftest.py`.
 - Targeted tests: `make test ARGS="<path or -k expression>"`.

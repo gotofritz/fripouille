@@ -11,7 +11,10 @@ Shared, and managed by frip: don't edit this file here.
 
 ### Tests
 
+- Name tests `Test<Unit>_<scenario>` or use named table cases.
 - Stdlib `testing`; table-driven for multiple cases.
 - Keep helpers in `_test.go`, local until needed by three packages.
 - Use `httptest` for HTTP and in-memory SQLite.
 - ≥85% coverage overall and per package; `make qa` checks it.
+- Targeted RED: `make test ARGS="./path/to/pkg -run TestName -v"`.
+- GREEN verification: `make test`.
