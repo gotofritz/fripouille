@@ -19,6 +19,9 @@ func (githubStrand) Name() string { return "github" }
 var githubFile = regexp.MustCompile(`^\.github/(workflows/[^/]+\.ya?ml|actions/(.+/)?action\.ya?ml|dependabot\.ya?ml|CODEOWNERS|(?i:(pull_request|issue)_template(\.[^/]+|/[^/]+)))$`)
 
 func (githubStrand) Includes(rel string) bool {
+	if inAgentFolder(rel) {
+		return false
+	}
 	base := path.Base(rel)
 	return githubFile.MatchString(rel) || strings.HasSuffix(base, ".tf") || strings.HasSuffix(base, ".tfvars") || base == lockFile || inGitHubUnit(rel)
 }
@@ -44,14 +47,7 @@ type githubUnit struct {
 	neverRequired bool
 }
 
-func (u githubUnit) holds(rel string) bool {
-	for _, s := range u.scope {
-		if rel == s || strings.HasPrefix(rel, s+"/") {
-			return true
-		}
-	}
-	return false
-}
+func (u githubUnit) holds(rel string) bool { return Unit{Scope: u.scope}.Holds(rel) }
 
 // githubUnits are the units, sorted by name. Another shared workflow is one
 // more row.
@@ -136,9 +132,7 @@ func (githubStrand) UnitNames([]string) []string {
 func (githubStrand) Main(name string) string { return githubUnitNamed(name).main }
 
 func (g githubStrand) NotUnit(name string, _ []string) string {
-	names := g.UnitNames(nil)
-	last := len(names) - 1
-	return name + " is not a unit of the github strand: its units are " + strings.Join(names[:last], ", ") + " and " + names[last]
+	return notUnit(g.Name(), name, g.UnitNames(nil))
 }
 
 func (githubStrand) Units(files, _ []string) []Unit {

@@ -41,7 +41,7 @@ func TestStatus(t *testing.T) {
 	if err != nil {
 		t.Fatalf("status error = %v", err)
 	}
-	for _, want := range []string{"status_at:", "strands:\n  - github\n  - make", "  api:", "  worker:", "new:\n  fresh: ", "issues:"} {
+	for _, want := range []string{"status_at:", "strands:\n  - agents\n  - github\n  - make", "  api:", "  worker:", "new:\n  fresh: ", "issues:"} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("stdout lacks %q:\n%s", want, stdout)
 		}
@@ -83,6 +83,18 @@ func TestStatus(t *testing.T) {
 	}
 	if len(doc.ByInstance) != 1 || doc.ByInstance["worker"] == nil {
 		t.Errorf("inside worker: instances = %v", doc.ByInstance)
+	}
+}
+
+func TestStatus_agentsOnly(t *testing.T) {
+	e := newEnv(t)
+	instanceRepo(t, filepath.Join(e.root, "api"), "test:\n\tgo test ./...\n")
+	stdout, _, err := runStatus(t, e.root, "--root", e.root, "--agents")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stdout, "strands:\n  - agents\n") || strings.Contains(stdout, "- make") {
+		t.Errorf("stdout = %s, want the agents strand only", stdout)
 	}
 }
 

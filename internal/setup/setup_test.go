@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -129,6 +130,13 @@ func goRepo(extra map[string]string) map[string]string {
 		files[p] = c
 	}
 	return files
+}
+
+func needLinks(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("links need a privilege on Windows")
+	}
 }
 
 func strandNamed(t *testing.T, name string) strand.Strand {

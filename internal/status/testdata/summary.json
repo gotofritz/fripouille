@@ -2,6 +2,7 @@
   "root": "/home/me/work",
   "status_at": "2026-12-24T09:00:00Z",
   "strands": [
+    "agents",
     "github",
     "make"
   ],
@@ -47,6 +48,9 @@
   "new": {},
   "missing": {},
   "by_strand": {
+    "agents": {
+      "files": {}
+    },
     "github": {
       "files": {}
     },

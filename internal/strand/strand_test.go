@@ -14,8 +14,8 @@ func TestAll(t *testing.T) {
 	for _, s := range all {
 		names = append(names, s.Name())
 	}
-	if !reflect.DeepEqual(names, []string{"github", "make"}) {
-		t.Errorf("All() names = %v, want [github make]", names)
+	if !reflect.DeepEqual(names, []string{"agents", "github", "make"}) {
+		t.Errorf("All() names = %v, want [agents github make]", names)
 	}
 	all[0] = nil
 	if strand.All()[0] == nil {
@@ -284,7 +284,9 @@ func TestUnitKey(t *testing.T) {
 		"make/release":     false,
 		"make/go/cli/test": false,
 		"make":             false,
-		"agents/go":        false,
+		"agents/rust":      true,
+		"agents/swift":     true,
+		"agents/lean":      false,
 	}
 	for key, want := range tests {
 		if got := strand.IsUnitKey(key, known); got != want {

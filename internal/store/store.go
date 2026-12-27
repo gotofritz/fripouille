@@ -79,12 +79,12 @@ func (s *Store) Hub() (hub.Hub, error) {
 // slash-separated path in the version.
 func (s *Store) Version(key string, n int) (map[string][]byte, error) {
 	files := map[string][]byte{}
-	top := os.DirFS(filepath.Join(s.dir, versionPath(key, n)))
-	err := fs.WalkDir(top, ".", func(p string, d fs.DirEntry, err error) error {
+	top := filepath.Join(s.dir, versionPath(key, n))
+	err := fs.WalkDir(os.DirFS(top), ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
-		files[p], err = fs.ReadFile(top, p)
+		files[p], err = gitx.ReadFile(filepath.Join(top, filepath.FromSlash(p)))
 		return err
 	})
 	if err != nil {
@@ -169,10 +169,7 @@ func (s *Store) Commit(ctx context.Context, msg string, h hub.Hub, files map[str
 	for p, data := range files {
 		full := filepath.Join(s.dir, filepath.FromSlash(p))
 		created = append(created, p)
-		if err := os.MkdirAll(filepath.Dir(full), 0o750); err != nil {
-			return fail(err)
-		}
-		if err := os.WriteFile(full, data, 0o600); err != nil {
+		if err := gitx.WriteFile(full, data); err != nil {
 			return fail(err)
 		}
 		paths = append(paths, p)

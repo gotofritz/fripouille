@@ -97,9 +97,12 @@ func (f *filesPlanner) plan(ctx context.Context, p *Plan, settings *strand.Setti
 	}
 	var leave []Manual
 	settingsUnit := func(n string) bool { return needsOutside(f.opts.Strand, n) }
+	wirer, isWirer := f.opts.Strand.(strand.Wirer)
 	switch {
 	case !wide:
 		leave = f.makefileStarter(ctx, owned, units)
+	case isWirer:
+		leave = f.wiringStarters(ctx, wirer, strand.Used(f.opts.Strand, f.places(ctx)["."], sortedKeys(units)))
 	case settings != nil && !slices.ContainsFunc(unrecorded, settingsUnit):
 		leave = f.settingsStarter(ctx, *settings, slices.ContainsFunc(names, settingsUnit))
 	}
@@ -168,7 +171,7 @@ func (f *filesPlanner) keys(names []string) []string {
 
 // places are the components, as far as missing units go.
 func (f *filesPlanner) places(ctx context.Context) map[string]strand.Place {
-	places := map[string]strand.Place{".": {Languages: report.Languages(f.in.Components), Files: f.in.Files, MacOSJob: strand.HasMacOSJob(f.workflows(ctx))}}
+	places := map[string]strand.Place{".": {Languages: report.Languages(f.in.Components), Files: f.in.Files, MacOSJob: strand.HasMacOSJob(f.workflows(ctx)), Functions: report.Functions(f.in.Components)}}
 	if !strand.RepositoryWide(f.opts.Strand) {
 		places = map[string]strand.Place{".": {Files: f.in.Owned(".")}}
 		for comp, c := range f.in.Components {
@@ -230,11 +233,12 @@ func (f *filesPlanner) add(name string, version map[string][]byte, committed []s
 		f.files[path.Join(folder, p)] = content
 	}
 	for _, old := range committed {
-		for _, s := range unit.Scope {
-			s = path.Join(f.comp, s)
-			if _, kept := f.files[old]; !kept && (old == s || strings.HasPrefix(old, s+"/")) {
-				f.files[old] = nil // it would make the unit differ from its version
-			}
+		rel, inside := old, true
+		if f.comp != "." {
+			rel, inside = strings.CutPrefix(old, f.comp+"/")
+		}
+		if _, kept := f.files[old]; !kept && inside && unit.Holds(rel) {
+			f.files[old] = nil // it would make the unit differ from its version
 		}
 	}
 	return string(version[unit.Rel(unit.Main)])
@@ -260,6 +264,27 @@ func (f *filesPlanner) makefileStarter(ctx context.Context, owned []string, unit
 		Title: fmt.Sprintf("%s is yours, so frip leaves it alone. Add these lines to it, and take out the targets the includes now have:", file),
 		Text:  strings.Join(lines, "\n") + "\n",
 	}}
+}
+
+// wiringStarters adds the files that name the units, those that are not there,
+// and returns what the user's own lack.
+func (f *filesPlanner) wiringStarters(ctx context.Context, w strand.Wirer, units []string) []Manual {
+	starters := w.Starters(units)
+	for _, p := range sortedKeys(starters) {
+		if !slices.Contains(f.in.Files, p) {
+			f.start(p, starters[p])
+		}
+	}
+	var out []Manual
+	for _, g := range w.Gaps(units, func(p string) string { return f.read(ctx, p) }) {
+		if slices.Contains(f.in.Files, g.File) {
+			out = append(out, Manual{
+				Title: fmt.Sprintf("%s is yours, so frip leaves it alone. Add this to it, and take out what the shared files now say or do:", g.File),
+				Text:  g.Text,
+			})
+		}
+	}
+	return out
 }
 
 // settingsStarter adds the repository's own Terraform files when nothing

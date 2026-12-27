@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"path"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/gotofritz/fripouille/internal/fingerprint"
+	"github.com/gotofritz/fripouille/internal/gitx"
 	"github.com/gotofritz/fripouille/internal/hub"
 	"github.com/gotofritz/fripouille/internal/instance"
 	"github.com/gotofritz/fripouille/internal/pulls"
@@ -61,7 +61,7 @@ func (src source) sameHere(ctx context.Context, opts Options, ref Ref, comp stri
 	for _, f := range slices.Compact(all) {
 		f = path.Join(comp, f)
 		there, errThere := opts.Git.FileAt(ctx, src.Dir, src.rev, f)
-		here, errHere := os.ReadFile(filepath.Join(src.Dir, filepath.FromSlash(f)))
+		here, errHere := gitx.ReadFile(filepath.Join(src.Dir, filepath.FromSlash(f)))
 		if errThere != nil || errHere != nil || fingerprint.Of(there) != fingerprint.Of(here) {
 			differ = append(differ, f)
 		}

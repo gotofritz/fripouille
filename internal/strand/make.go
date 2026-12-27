@@ -16,7 +16,7 @@ func (makeStrand) Name() string { return "make" }
 
 func (makeStrand) Includes(rel string) bool {
 	base := path.Base(rel)
-	return contains(makefileNames(), base) || (strings.HasSuffix(base, ".mk") && base != ".mk")
+	return !inAgentFolder(rel) && (contains(makefileNames(), base) || strings.HasSuffix(base, ".mk") && base != ".mk")
 }
 
 // requiredTargets is the table of targets components must have. Adding a

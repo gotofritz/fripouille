@@ -4,6 +4,7 @@
 set -uo pipefail
 
 HOOK="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/check-branch-name.sh"
+HOOK_BASH="${HOOK_BASH:-bash}" # such as macOS's 3.2
 PASS=0
 FAIL=0
 
@@ -21,7 +22,7 @@ run() {
 
   local out actual
   out=$(cd "$sandbox" && jq -nc --arg command "$command" \
-    '{tool_name:"Bash",tool_input:{command:$command}}' | bash "$HOOK" 2>/dev/null)
+    '{tool_name:"Bash",tool_input:{command:$command}}' | "$HOOK_BASH" "$HOOK" 2>/dev/null)
 
   if grep -q '"permissionDecision":"deny"' <<<"$out"; then
     actual=block
@@ -52,6 +53,7 @@ run block "rename to one"             fix-x 'git branch -m claude/fix-x'
 run block "rename another to one"     main 'git branch -m fix-x claude/fix-x'
 run block "after cd and &&"           main 'cd /tmp && git checkout -b claude/fix-x'
 run block "with git -C"               main 'git -C . checkout -b claude/fix-x'
+run block "after a pipe"             main 'true | git checkout -b claude/fix-x'
 
 # --- pushing one --------------------------------------------------------------
 run block "push it by name"           main 'git push -u origin claude/fix-x'

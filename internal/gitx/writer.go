@@ -129,7 +129,13 @@ func (w *Writer) CommitFiles(ctx context.Context, dir, parent string, files map[
 	for p := range files {
 		paths = append(paths, p)
 	}
-	sort.Strings(paths)
+	// Removals come first: a link can take the place of a folder.
+	sort.Slice(paths, func(i, j int) bool {
+		if gone := files[paths[i]] == nil; gone != (files[paths[j]] == nil) {
+			return gone
+		}
+		return paths[i] < paths[j]
+	})
 	for _, p := range paths {
 		if files[p] == nil {
 			if _, err := w.run(ctx, dir, env, nil, "update-index", "--force-remove", "--", p); err != nil {
@@ -137,11 +143,15 @@ func (w *Writer) CommitFiles(ctx context.Context, dir, parent string, files map[
 			}
 			continue
 		}
-		blob, err := w.run(ctx, dir, nil, files[p], "hash-object", "-w", "--stdin")
+		mode, content := "100644", files[p]
+		if target, ok := LinkTarget(content); ok {
+			mode, content = linkMode, []byte(target)
+		}
+		blob, err := w.run(ctx, dir, nil, content, "hash-object", "-w", "--stdin")
 		if err != nil {
 			return "", err
 		}
-		info := "100644," + strings.TrimSpace(blob) + "," + p
+		info := mode + "," + strings.TrimSpace(blob) + "," + p
 		if _, err := w.run(ctx, dir, env, nil, "update-index", "--add", "--cacheinfo", info); err != nil {
 			return "", err
 		}

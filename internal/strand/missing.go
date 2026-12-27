@@ -1,10 +1,15 @@
 package strand
 
-import "path"
+import (
+	"path"
+	"slices"
+)
 
 // Place is a component as far as the units it should have go.
 type Place struct {
 	Languages []string
+	// Functions are those of its components, for a whole repository.
+	Functions []string
 	// Files are slash separated and relative to the component.
 	Files []string
 	// MacOSJob is whether one of its workflows has a job on macOS.
@@ -44,4 +49,15 @@ func Missing(s Strand, places map[string]Place, languages []string, versioned fu
 		}
 	}
 	return out
+}
+
+// Used are the units among names that a component should have: a repository can
+// also hold one only to share it.
+func Used(s Strand, p Place, names []string) []string {
+	uz, ok := s.(Unitizer)
+	if !ok {
+		return nil
+	}
+	expected := uz.Expected(p)
+	return slices.DeleteFunc(slices.Clone(names), func(n string) bool { return !contains(expected, n) })
 }

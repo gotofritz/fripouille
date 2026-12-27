@@ -5,6 +5,7 @@
 package strand
 
 import (
+	"fmt"
 	"sort"
 	"strings"
 )
@@ -65,7 +66,7 @@ func (r Required) Matches(languages []string, function string) bool {
 
 // All returns every strand, sorted by name, as a new slice on each call.
 func All() []Strand {
-	all := []Strand{githubStrand{}, makeStrand{}}
+	all := []Strand{agentsStrand{}, githubStrand{}, makeStrand{}}
 	sort.Slice(all, func(i, j int) bool { return all[i].Name() < all[j].Name() })
 	return all
 }
@@ -81,6 +82,12 @@ func required(rows []Required, languages []string, function string) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// notUnit says that name is not one of the units of a strand.
+func notUnit(strandName, name string, names []string) string {
+	last := len(names) - 1
+	return fmt.Sprintf("%s is not a unit of the %s strand: its units are %s and %s", name, strandName, strings.Join(names[:last], ", "), names[last])
 }
 
 func overlaps(a, b []string) bool {
@@ -138,13 +145,25 @@ type Unit struct {
 	// Files are Main and the unit's other files, sorted.
 	Files []string
 	// Scope lists the files and folders that hold every file the unit can
-	// have, including deleted and new ones.
+	// have, including deleted and new ones. See Holds.
 	Scope []string
 }
 
 // Rel is file's path in the unit's versions: relative to Base.
 func (u Unit) Rel(file string) string {
 	return strings.TrimPrefix(file, u.Base+"/")
+}
+
+// Holds reports whether file is, or would be, one of the unit's. An entry of
+// Scope that ends in * stands for every path that starts like it.
+func (u Unit) Holds(file string) bool {
+	for _, s := range u.Scope {
+		start, family := strings.CutSuffix(s, "*")
+		if file == s || strings.HasPrefix(file, s+"/") || family && strings.HasPrefix(file, start) {
+			return true
+		}
+	}
+	return false
 }
 
 // Unitizer is a strand that has units. languages are all the languages
@@ -197,6 +216,25 @@ func IsRequiredKey(key string) bool {
 		}
 	}
 	return false
+}
+
+// Gap is what a file of the repository's own lacks for shared files to be
+// used.
+type Gap struct {
+	File string
+	// Missing names what it lacks, such as an import, and Text is what to add.
+	Missing []string
+	Text    string
+}
+
+// Wirer is a strand with units that only work when files of the repository's
+// own name them. units are the names of those the repository has.
+type Wirer interface {
+	// Gaps lists what those files lack. read returns "" for one that is not
+	// there.
+	Gaps(units []string, read func(file string) string) []Gap
+	// Starters are a first version of each of those files, by path.
+	Starters(units []string) map[string]string
 }
 
 // Needs is what a unit needs on GitHub to work, besides its files.

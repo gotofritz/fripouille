@@ -100,7 +100,10 @@ type InstanceStrand struct {
 	MissingUnits map[string][]string `yaml:"missing_units,omitempty" json:"missing_units,omitempty"`
 	// NotNeeded lists, by component, the units and required targets the
 	// instance declares it does without, and does not have.
-	NotNeeded  map[string][]string  `yaml:"not_needed,omitempty" json:"not_needed,omitempty"`
+	NotNeeded map[string][]string `yaml:"not_needed,omitempty" json:"not_needed,omitempty"`
+	// Lacks lists, by file, what the repository's own files lack for the
+	// units it has to be used, such as an import.
+	Lacks      map[string][]string  `yaml:"lacks,omitempty" json:"lacks,omitempty"`
 	Components map[string]Component `yaml:"components" json:"components"`
 }
 
@@ -435,16 +438,22 @@ func (b *builder) instanceStrand(name string, p report.Project, files []string, 
 		out.Components[comp] = c
 	}
 	out.NotNeeded = b.notNeeded(name, s, out.Components)
-	comps := map[string]report.Component{".": noComponent}
-	macOSJob := false
+	places := map[string]strand.Place{".": {}}
 	if wide {
-		comps["."] = report.Component{Languages: report.Languages(p.Components)}
-		macOSJob = strand.HasMacOSJob(workflowTexts(p.Path, files))
+		places["."] = strand.Place{
+			Languages: report.Languages(p.Components), Functions: report.Functions(p.Components),
+			MacOSJob: strand.HasMacOSJob(workflowTexts(p.Path, files)),
+		}
 	} else {
-		maps.Copy(comps, p.Components)
+		for comp, info := range p.Components {
+			places[comp] = strand.Place{Languages: info.Languages}
+		}
+	}
+	if w, ok := s.(strand.Wirer); ok {
+		out.Lacks = lacks(p.Path, w, strand.Used(s, places["."], sortedKeys(out.Components["."].Units)))
 	}
 	if wide || len(all) > 0 {
-		out.MissingUnits = b.missingUnits(s, comps, owned, macOSJob)
+		out.MissingUnits = b.missingUnits(s, places, owned)
 	}
 	if len(all) == 0 && len(out.MissingUnits) == 0 && len(out.NotNeeded) == 0 {
 		return nil
@@ -476,11 +485,27 @@ func (b *builder) notNeeded(inst string, s strand.Strand, have map[string]Compon
 	return out
 }
 
-// missingUnits lists, for each of comps, the units it should have and lacks.
-func (b *builder) missingUnits(s strand.Strand, comps map[string]report.Component, owned map[string][]string, macOSJob bool) map[string][]string {
-	places := make(map[string]strand.Place, len(comps))
-	for comp, info := range comps {
-		places[comp] = strand.Place{Languages: info.Languages, Files: owned[comp], MacOSJob: macOSJob, NotNeeded: b.inst.NotNeeded[comp]}
+// lacks lists, by file, what the files in dir lack for units to be used.
+func lacks(dir string, w strand.Wirer, units []string) map[string][]string {
+	out := map[string][]string{}
+	for _, g := range w.Gaps(units, func(file string) string {
+		data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(file)))
+		if err != nil {
+			return "" // not there, or the warning about it is there already
+		}
+		return string(data)
+	}) {
+		out[g.File] = g.Missing
+	}
+	return out
+}
+
+// missingUnits lists, for each component in places, the units it should have
+// and lacks.
+func (b *builder) missingUnits(s strand.Strand, places map[string]strand.Place, owned map[string][]string) map[string][]string {
+	for comp, p := range places {
+		p.Files, p.NotNeeded = owned[comp], b.inst.NotNeeded[comp]
+		places[comp] = p
 	}
 	return strand.Missing(s, places, stack.Languages(), func(key string) bool { return b.units[key].Latest() > 0 })
 }
@@ -491,7 +516,7 @@ func (b *builder) unitsOf(dir, comp string, s strand.Strand, uz strand.Unitizer,
 	for _, u := range uz.Units(files, stack.Languages()) {
 		content := map[string][]byte{}
 		for _, f := range u.Files {
-			data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(comp), filepath.FromSlash(f)))
+			data, err := gitx.ReadFile(filepath.Join(dir, filepath.FromSlash(comp), filepath.FromSlash(f)))
 			if err != nil {
 				continue // deleted: the fingerprint shows the unit without it
 			}
@@ -560,8 +585,12 @@ func (b *builder) component(inst, dir, comp string, info report.Component, paths
 	itemizer, items := s.(strand.Itemizer)
 	found := targets{byName: map[string]Target{}, from: map[string]string{}, overrides: map[string]string{}}
 	content := map[string]string{}
+	read := gitx.ReadFile
+	if items {
+		read = os.ReadFile // the items are in the file a link leads to
+	}
 	for _, f := range paths {
-		data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(f)))
+		data, err := read(filepath.Join(dir, filepath.FromSlash(f)))
 		if err != nil {
 			b.warnings = append(b.warnings, fmt.Sprintf("%s: %s: %v", inst, f, err))
 			continue

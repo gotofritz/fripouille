@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -505,5 +506,45 @@ func TestUpdate_goneMainFile(t *testing.T) {
 	got := only(t, plan(t, e, dir)).Warnings
 	if len(got) != 2 || !strings.HasSuffix(got[0], ": "+moduleMain+" is gone") || !strings.HasSuffix(got[1], ": ui/mk/go.mk is gone") {
 		t.Errorf("warnings = %q, want one naming each main file", got)
+	}
+}
+
+func TestUpdate_link(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("links need a privilege on Windows")
+	}
+	const link = "go/tools"
+	tools := string(gitx.Link("../../tools"))
+	e := newEnv(t)
+	e.version(t, 1, map[string]string{"go.mk": v3MK})
+	e.version(t, 2, map[string]string{"go.mk": v3MK, "go/old": string(gitx.Link("a"))})
+	e.version(t, 3, map[string]string{"go.mk": v3MK, "go/old": string(gitx.Link("b")), link: tools})
+	dir := e.instance(t, "api", map[string]string{"mk/go.mk": v3MK}, "{ version: 1, path: mk/go.mk }")
+	p := only(t, plan(t, e, dir))
+	if got := string(p.Files["mk/"+link]); got != tools {
+		t.Errorf("link = %q", got)
+	}
+	res, err := update.Apply(context.Background(), e.opts(dir), p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := git(t, dir, "ls-tree", res.Branch, "mk/"+link); !strings.HasPrefix(got, "120000 ") {
+		t.Errorf("tree = %q, want a link", got)
+	}
+
+	// A link that says something else here is a conflict, never merged as text.
+	other := filepath.Join(e.root, "web")
+	e.instance(t, "web", map[string]string{"mk/go.mk": v3MK}, "{ version: 2, path: mk/go.mk }")
+	if err := os.MkdirAll(filepath.Join(other, "mk", "go"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("c", filepath.Join(other, "mk", "go", "old")); err != nil {
+		t.Fatal(err)
+	}
+	git(t, other, "add", ".")
+	git(t, other, "commit", "-q", "-m", "link")
+	u := only(t, plan(t, e, other)).Units
+	if len(u) != 1 || len(u[0].Conflicts) != 1 || u[0].Conflicts[0].Path != "mk/go/old" || len(u[0].Conflicts[0].Lines) != 0 {
+		t.Errorf("units = %+v, want one conflict about the link", u)
 	}
 }

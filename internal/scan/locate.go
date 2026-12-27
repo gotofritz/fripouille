@@ -77,7 +77,7 @@ func LocateAt(ctx context.Context, dir, rev string, cfg config.Config, git *gitx
 		inst, _ = instance.Parse(yml)
 	}
 	out := Located{Dir: dir, Name: h.NameOf(dir), GitHub: git.Facts(ctx, dir).GitHub, Files: keep(all, dir, ignored)}
-	out.Components, _ = components(stack.Find(outsideGithub(out.Files), stack.Options{MaxDepth: cfg.MaxDepth}), inst, out.Name)
+	out.Components, _ = components(stack.Find(ownFiles(out.Files), stack.Options{MaxDepth: cfg.MaxDepth}), inst, out.Name)
 	if !registered {
 		return out, ErrNoInstance
 	}

@@ -135,6 +135,9 @@ func issues(strandName string, is *InstanceStrand) []string {
 			out = append(out, prefix+"missing "+plural("target", len(c.Missing))+" "+strings.Join(c.Missing, ", "))
 		}
 	}
+	for _, file := range sortedKeys(is.Lacks) {
+		out = append(out, fmt.Sprintf("%s .: %s lacks %s", strandName, file, strings.Join(is.Lacks[file], ", ")))
+	}
 	return out
 }
 
