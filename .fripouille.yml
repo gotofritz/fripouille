@@ -12,3 +12,15 @@ synced:
     github/audit-go: {version: 1, path: .github/workflows/audit-go.yml}
     github/release-go: {version: 1, path: .github/workflows/auto-release.yml}
     github/retry: {version: 1, path: .github/workflows/retry.yml}
+    agents/common: {version: 1, path: .agents/rules/common.md}
+    agents/tdd: {version: 1, path: .agents/rules/tdd.md}
+    agents/openspec: {version: 1, path: .agents/rules/openspec.md}
+    agents/troglodyte: {version: 1, path: .agents/skills/troglodyte/SKILL.md}
+    agents/ponytail: {version: 1, path: .agents/skills/ponytail/SKILL.md}
+    agents/deai: {version: 1, path: .agents/skills/deai/SKILL.md}
+    agents/go: {version: 1, path: .agents/rules/go.md}
+    agents/python: {version: 1, path: .agents/rules/python.md}
+    agents/rust: {version: 1, path: .agents/rules/rust.md}
+    agents/swift: {version: 1, path: .agents/rules/swift.md}
+    agents/typescript: {version: 1, path: .agents/rules/typescript.md}
+    agents/cli: {version: 1, path: .agents/rules/cli.md}
