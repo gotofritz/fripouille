@@ -387,5 +387,6 @@ func commitMessage(ip InstancePlan) string {
 		}
 		parts = append(parts, part)
 	}
-	return "chore: frip update " + strings.Join(parts, ", ")
+	const start = "chore: frip update "
+	return pulls.Subject(start+strings.Join(parts, ", "), start+pulls.Count(len(parts), "unit"))
 }

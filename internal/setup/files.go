@@ -143,13 +143,19 @@ func (f *filesPlanner) brief(names []string, step Step) string {
 	}
 }
 
+// subject is a commit's: what verb is done to, or count when that is too long.
+func (f *filesPlanner) subject(verb, what, count string) string {
+	start := fmt.Sprintf("chore: frip setup %s: %s ", f.opts.Strand.Name(), verb)
+	return pulls.Subject(start+what, start+count)
+}
+
 // withoutStep opens a pull request whose only change is yml, the instance file
 // that declares the units called names as not needed.
 func (f *filesPlanner) withoutStep(branch string, names []string, yml []byte) *Step {
 	keys := and(f.keys(names))
 	c := pulls.Change{
 		Start: *f.from, Name: f.from.Repo, Dir: f.in.Dir, Files: map[string][]byte{instance.FileName: yml}, Branch: branch + "-",
-		Title: fmt.Sprintf("chore: frip setup %s: do without %s", f.opts.Strand.Name(), keys),
+		Title: f.subject("do without", keys, pulls.Count(len(names), "unit")),
 		Body: fmt.Sprintf("From `frip setup %s`:\n\n- records %s as not needed, in `%s`\n\nfrip then stops offering it here. Delete the entry to change your mind.\n",
 			f.opts.Strand.Name(), keys, instance.FileName),
 	}
@@ -401,7 +407,11 @@ func (f *filesPlanner) step(ctx context.Context, branch string, adds []string, l
 	if f.comp != "." {
 		what += " to " + f.comp
 	}
-	msg := fmt.Sprintf("chore: frip setup %s: add %s", f.opts.Strand.Name(), what)
+	count := pulls.Count(len(adds), "unit")
+	if len(adds) == 0 {
+		count = pulls.Count(len(f.first), "file")
+	}
+	msg := f.subject("add", what, count)
 	s := Step{Text: fmt.Sprintf("add %s on the new branch %s", what, branch)}
 	if f.from != nil {
 		s.Text = fmt.Sprintf("add %s in a pull request", what)

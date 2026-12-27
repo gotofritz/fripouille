@@ -4,8 +4,11 @@ import (
 	"os"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
+
+	"go.yaml.in/yaml/v3"
 
 	"github.com/gotofritz/fripouille/internal/strand"
 )
@@ -244,5 +247,38 @@ func TestGitHubNeeds(t *testing.T) {
 		if len(seen) != 2 || len(want) != 2 || !seen[want[0]] || !seen[want[1]] {
 			t.Errorf("%s: the workflow uses %v, the strand states %v", prefix, seen, want)
 		}
+	}
+}
+
+func TestPRTitleWorkflow(t *testing.T) {
+	data, err := os.ReadFile("../../.github/workflows/pr-title.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var w struct {
+		On struct {
+			PullRequest struct{ Types []string } `yaml:"pull_request"`
+		}
+		Jobs map[string]struct {
+			Steps []struct {
+				Run string
+				Env map[string]string
+			}
+		}
+	}
+	if err := yaml.Unmarshal(data, &w); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(w.On.PullRequest.Types, "edited") {
+		t.Error("a title that is edited is not checked again")
+	}
+	steps := w.Jobs["title"].Steps
+	check := steps[len(steps)-1]
+	// 0 is no limit.
+	if got := check.Env["MAX_LENGTH"]; got != "${{ github.event.pull_request.user.login == 'dependabot[bot]' && '0' || '72' }}" {
+		t.Errorf("MAX_LENGTH = %q", got)
+	}
+	if !strings.HasSuffix(strings.TrimSpace(check.Run), `cz check --message-length-limit "$MAX_LENGTH" --message "$PR_TITLE"`) {
+		t.Errorf("run = %q", check.Run)
 	}
 }
