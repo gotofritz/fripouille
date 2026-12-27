@@ -31,6 +31,10 @@ func requiredTargets() []Required {
 	}
 }
 
+func (makeStrand) CanRequire(item string) bool {
+	return slices.ContainsFunc(requiredTargets(), func(r Required) bool { return r.Target == item })
+}
+
 func (makeStrand) Required(languages []string, function string) []string {
 	return required(requiredTargets(), languages, function)
 }

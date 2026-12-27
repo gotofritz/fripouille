@@ -38,6 +38,15 @@ type Requirer interface {
 	// Required lists, sorted, the items a component with these languages
 	// and function must have.
 	Required(languages []string, function string) []string
+	// CanRequire reports whether some component must have the item.
+	CanRequire(item string) bool
+}
+
+// Includer is a strand whose files can include others.
+type Includer interface {
+	// Included reports whether content includes file. Both this path and
+	// those in content start from the component's folder.
+	Included(content, file string) bool
 }
 
 // Required is one row of a strand's table of required items. A nil list
@@ -173,6 +182,18 @@ func IsUnitKey(key string, languages []string) bool {
 	for _, s := range All() {
 		if u, ok := s.(Unitizer); ok && s.Name() == name {
 			return contains(u.UnitNames(languages), unit)
+		}
+	}
+	return false
+}
+
+// IsRequiredKey reports whether key, "<strand>/<item>", names an item that
+// some component must have.
+func IsRequiredKey(key string) bool {
+	name, item, _ := strings.Cut(key, "/")
+	for _, s := range All() {
+		if r, ok := s.(Requirer); ok && s.Name() == name {
+			return r.CanRequire(item)
 		}
 	}
 	return false

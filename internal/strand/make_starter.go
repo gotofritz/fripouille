@@ -47,32 +47,31 @@ func sortIncludes(names []string) {
 // MissingIncludes are the lines a Makefile lacks to include the shared
 // includes of these names.
 func MissingIncludes(makefile string, names []string) []string {
-	var patterns []string
-	for _, line := range normalise(makefile) {
+	names = append([]string(nil), names...)
+	sortIncludes(names)
+	var out []string
+	for _, n := range names {
+		if !(makeStrand{}).Included(makefile, makeStrand{}.Main(n)) {
+			out = append(out, includeLine(n))
+		}
+	}
+	return out
+}
+
+func (makeStrand) Included(content, file string) bool {
+	for _, line := range normalise(content) {
 		line, _, _ = strings.Cut(line, "#")
 		m := includeDirective.FindStringSubmatch(line)
 		if m == nil {
 			continue
 		}
 		for _, f := range strings.Fields(strings.ReplaceAll(m[1], "$(wildcard ", "")) {
-			patterns = append(patterns, path.Clean(strings.TrimSuffix(f, ")")))
-		}
-	}
-	names = append([]string(nil), names...)
-	sortIncludes(names)
-	var out []string
-	for _, n := range names {
-		included := false
-		for _, p := range patterns {
-			if ok, err := path.Match(p, makeStrand{}.Main(n)); ok && err == nil {
-				included = true
+			if ok, err := path.Match(path.Clean(strings.TrimSuffix(f, ")")), file); ok && err == nil {
+				return true
 			}
 		}
-		if !included {
-			out = append(out, includeLine(n))
-		}
 	}
-	return out
+	return false
 }
 
 var includeDirective = regexp.MustCompile(`^ *[-s]?include[ \t]+(.*)$`)

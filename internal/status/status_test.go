@@ -642,3 +642,112 @@ func TestSummarize_behindAndModified(t *testing.T) {
 		t.Errorf("issues = %q, want %q", got, want)
 	}
 }
+
+// parts makes the known instance name, with the given files.
+func parts(t *testing.T, root, name string, files map[string]string) {
+	t.Helper()
+	dir := filepath.Join(root, name)
+	if files[".fripouille.yml"] == "" {
+		write(t, filepath.Join(dir, ".fripouille.yml"), "components: {}\n")
+	}
+	for file, content := range files {
+		write(t, filepath.Join(dir, filepath.FromSlash(file)), content)
+	}
+	commit(t, dir)
+}
+
+func TestRun_includeFromAFolderAbove(t *testing.T) {
+	const others = "lint:\n\techo\ntest:\n\techo\nqa: lint\n"
+	root := t.TempDir()
+	parts(t, root, "a", map[string]string{
+		"Makefile":              "include mk/common.mk\n" + others,
+		"mk/common.mk":          "help:\n\techo shared\nhooks:\n\techo\n",
+		"mk/other.mk":           "deploy:\n\techo\n",
+		"server/pyproject.toml": "",
+		"server/Makefile":       "include ../mk/common.mk ../mk/other.mk\nhooks: lint\n" + others,
+		"own/pyproject.toml":    "",
+		"own/Makefile":          "include ../mk/common.mk\nhelp:\n\techo own\n" + others,
+		"none/pyproject.toml":   "",
+		"none/Makefile":         others,
+	})
+	res := run(t, status.Options{Root: root})
+	if len(res.Warnings) != 0 {
+		t.Errorf("warnings = %q, want none", res.Warnings)
+	}
+
+	server := component(t, res, "a", "server")
+	help := server.Targets["help"]
+	if help.File != "../mk/common.mk" || help.Kind != "shared" || help.Fingerprint != component(t, res, "a", ".").Targets["help"].Fingerprint {
+		t.Errorf("server: help = %+v, want the shared one from ../mk/common.mk", help)
+	}
+	if got := server.Targets["hooks"]; got.File != "../mk/common.mk" {
+		t.Errorf("server: hooks = %+v, want the shared one, with an addition", got)
+	}
+	if _, ok := server.Targets["deploy"]; ok {
+		t.Error("server has a target of ../mk/other.mk, which is not a shared include")
+	}
+	if len(server.Missing) != 0 || len(server.Overrides) != 0 {
+		t.Errorf("server: missing = %v, overrides = %v, want none", server.Missing, server.Overrides)
+	}
+	if got := keys(server.Files); !reflect.DeepEqual(got, []string{"Makefile"}) || len(server.Units) != 0 {
+		t.Errorf("server: files = %v, units = %v, want its Makefile only", got, server.Units)
+	}
+	for _, v := range res.Report.ByStrand["make"].Groups["python/unknown"].Targets["help"] {
+		if v.LastCommit == "" {
+			t.Errorf("help variant %+v has no commit date", v)
+		}
+	}
+
+	own := component(t, res, "a", "own")
+	if own.Targets["help"].File != "Makefile" || !reflect.DeepEqual(own.Overrides, map[string]string{"help": "common"}) {
+		t.Errorf("own: help = %+v, overrides = %v, want its own, over common", own.Targets["help"], own.Overrides)
+	}
+	if got := component(t, res, "a", "none").Missing; !reflect.DeepEqual(got, []string{"help"}) {
+		t.Errorf("none: missing = %v, want [help]: it does not include the file", got)
+	}
+}
+
+func TestRun_requiredTargetNotNeeded(t *testing.T) {
+	root := t.TempDir()
+	parts(t, root, "blog", map[string]string{
+		".fripouille.yml":      "components: {}\nnot_needed:\n  .: [make/test]\n",
+		"Makefile":             "help:\n\techo\nqa:\n\techo\n",
+		"tools/pyproject.toml": "",
+		"tools/Makefile":       "help:\n\techo\nqa:\n\techo\nlint:\n\techo\n",
+	})
+	res := run(t, status.Options{Root: root})
+	if len(res.Warnings) != 0 {
+		t.Errorf("warnings = %q, want none", res.Warnings)
+	}
+	if want, got := []string{"make .: missing target lint", "make tools: missing target test"}, status.Summarize(res.Report).ByInstance["blog"].Issues; !reflect.DeepEqual(got, want) {
+		t.Errorf("issues = %q, want %q", got, want)
+	}
+	if got := res.Report.ByInstance["blog"].Strands["make"].NotNeeded; !reflect.DeepEqual(got, map[string][]string{".": {"test"}}) {
+		t.Errorf("not needed = %v, want test for .", got)
+	}
+	for key, g := range res.Report.ByStrand["make"].Groups {
+		for _, in := range g.Missing["test"] {
+			if in == "blog/." {
+				t.Errorf("group %s lists blog/. as missing test", key)
+			}
+		}
+	}
+}
+
+func TestRun_requiredTargetNotNeededButThere(t *testing.T) {
+	root := t.TempDir()
+	parts(t, root, "api", map[string]string{
+		".fripouille.yml": "components: {}\nnot_needed:\n  .: [make/test]\n",
+		"Makefile":        goMakefile,
+	})
+	res := run(t, status.Options{Root: root})
+	if len(res.Warnings) != 1 || !hasWarning(res.Warnings, "api/.", "make/test is declared as not needed but is there") {
+		t.Errorf("warnings = %q, want one about make/test", res.Warnings)
+	}
+	if got := component(t, res, "api", ".").Targets["test"].Kind; got != "required" {
+		t.Errorf("test kind = %q, want required", got)
+	}
+	if got := res.Report.ByInstance["api"].Strands["make"].NotNeeded; len(got) != 0 {
+		t.Errorf("not needed = %v, want none", got)
+	}
+}
