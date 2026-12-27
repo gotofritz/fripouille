@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -560,4 +561,47 @@ func TestSeveralUnits_oneRefused(t *testing.T) {
 		t.Errorf("error = %v, want one naming %s", err, auditGo)
 	}
 	unchanged(t, e, dir)
+}
+
+// linked is goCLI with one more file in make/go: a link to target.
+func linked(t *testing.T, dir, target string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("links need a privilege on Windows")
+	}
+	goCLI(t, dir)
+	if err := os.Symlink(target, filepath.Join(dir, "mk", "go", "tools")); err != nil {
+		t.Fatal(err)
+	}
+	git(t, dir, "add", ".")
+	git(t, dir, "commit", "-q", "-m", "link")
+}
+
+func TestLink(t *testing.T) {
+	e := newEnv(t)
+	dir := filepath.Join(e.root, "api")
+	linked(t, dir, "../../tools")
+	if _, err := e.adopt(t, dir, "go", ""); err != nil {
+		t.Fatal(err)
+	}
+	want := unit(goMK)
+	want["go/tools"] = gitx.Link("../../tools")
+	if got, err := e.store.Version(unitGo, 1); err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("version = %q, %v", got, err)
+	}
+}
+
+func TestLink_refused(t *testing.T) {
+	for name, target := range map[string]string{"absolute": "/Users/me/tools", "outside": "../../../tools"} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			dir := filepath.Join(e.root, "api")
+			linked(t, dir, target)
+			_, err := e.adopt(t, dir, "go", "")
+			if err == nil || !strings.Contains(err.Error(), "mk/go/tools") || !strings.Contains(err.Error(), target) {
+				t.Errorf("error = %v, want one naming the link and its target", err)
+			}
+			unchanged(t, e, dir)
+		})
+	}
 }

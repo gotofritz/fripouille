@@ -3,10 +3,12 @@ package status_test
 import (
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/gotofritz/fripouille/internal/fingerprint"
+	"github.com/gotofritz/fripouille/internal/gitx"
 	"github.com/gotofritz/fripouille/internal/hub"
 	"github.com/gotofritz/fripouille/internal/status"
 )
@@ -211,5 +213,23 @@ func TestRun_notNeededMakeUnit(t *testing.T) {
 	}
 	if len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], "b/.: make/go is declared as not needed but is there") {
 		t.Errorf("warnings = %q, want one about b's make/go", res.Warnings)
+	}
+}
+
+func TestRun_unitWithLink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("links need a privilege on Windows")
+	}
+	files := map[string][]byte{"go.mk": []byte("test:\n\tgo test\n"), "go/tools": gitx.Link("../../tools")}
+	dir := filepath.Join(t.TempDir(), "api")
+	if err := gitx.WriteFile(filepath.Join(dir, "mk", "go", "tools"), files["go/tools"]); err != nil {
+		t.Fatal(err)
+	}
+	repoWith(t, dir, "components: {}\nsynced:\n  .:\n    make/go: { version: 1, path: mk/go.mk }\n",
+		map[string][]byte{"mk/go.mk": files["go.mk"], "go.mod": []byte("module x\n")})
+	units := map[string]hub.Unit{"make/go": {Versions: map[int]hub.Version{1: {Fingerprint: fingerprint.OfFiles(files)}}}}
+	res := run(t, status.Options{Root: filepath.Dir(dir), Units: units})
+	if got := res.Report.ByInstance["api"].Strands["make"].Components["."].Units["go"].Version.State; got != "current" {
+		t.Errorf("state = %q, want current", got)
 	}
 }

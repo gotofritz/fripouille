@@ -296,6 +296,8 @@ func mergeUnit(ctx context.Context, w *gitx.Writer, base, theirs, ours map[strin
 			case bytes.Equal(b, t) || bytes.Equal(o, t):
 			case bytes.Equal(o, b):
 				writes[p] = t
+			case isLink(b) || isLink(o) || isLink(t): // no lines to merge
+				conflicts = append(conflicts, Conflict{Path: p, Reason: "a link, changed on both sides"})
 			default:
 				merged, lines, err := w.MergeFile(ctx, b, o, t)
 				if err != nil {
@@ -326,6 +328,11 @@ func mergeUnit(ctx context.Context, w *gitx.Writer, base, theirs, ours map[strin
 		}
 	}
 	return writes, conflicts, nil
+}
+
+func isLink(data []byte) bool {
+	_, ok := gitx.LinkTarget(data)
+	return ok
 }
 
 func sortedKeys[V any](m map[string]V) []string {

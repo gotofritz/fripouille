@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -249,5 +250,24 @@ func TestVerified(t *testing.T) {
 		if _, err := s.Verified(h, key, n); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("Verified(%d): error = %v, want %q", n, err, want)
 		}
+	}
+}
+
+func TestCommit_link(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("links need a privilege on Windows")
+	}
+	s := newStore(t)
+	files := map[string][]byte{"SKILL.md": []byte("x\n"), ".claude/tdd": gitx.Link("../nowhere")}
+	if err := s.Commit(context.Background(), "link", hub.Hub{}, map[string][]byte{
+		"units/agents/tdd/1/SKILL.md": files["SKILL.md"], "units/agents/tdd/1/.claude/tdd": files[".claude/tdd"],
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := git(t, s.Dir(), "ls-tree", "HEAD", "units/agents/tdd/1/.claude/tdd"); !strings.HasPrefix(got, "120000 ") {
+		t.Errorf("tree = %q, want a link", got)
+	}
+	if got, err := s.Version("agents/tdd", 1); err != nil || !reflect.DeepEqual(got, files) {
+		t.Errorf("Version() = %q, %v", got, err)
 	}
 }

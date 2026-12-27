@@ -215,11 +215,22 @@ func (r *Runner) Committed(ctx context.Context, dir, path string) ([]byte, error
 	return r.FileAt(ctx, dir, "HEAD", path)
 }
 
-// FileAt is Committed at the commit rev.
+// FileAt is Committed at the commit rev. For a link it is its Link.
 func (r *Runner) FileAt(ctx context.Context, dir, rev, path string) ([]byte, error) {
-	out, err := r.Run(ctx, dir, "show", rev+":"+path)
+	out, err := r.Run(ctx, dir, "cat-file", "blob", rev+":"+path)
 	if err != nil {
 		return nil, err
+	}
+	// Git keeps a link's target as if it were the content of a file. Only
+	// what can be one costs a second question.
+	if out != "" && !strings.ContainsAny(out, "\x00\n") {
+		entry, err := r.Run(ctx, dir, "ls-tree", rev, "--", path)
+		if err != nil {
+			return nil, err
+		}
+		if strings.HasPrefix(entry, linkMode+" ") {
+			return Link(out), nil
+		}
 	}
 	return []byte(out), nil
 }
@@ -297,6 +308,9 @@ func (r *Runner) Diff(ctx context.Context, path string, old, new []byte) (string
 	// platform's null device has to work with git diff.
 	names := [2]string{"old", "new"}
 	for i, data := range [][]byte{old, new} {
+		if target, ok := LinkTarget(data); ok {
+			data = []byte("link to " + target + "\n")
+		}
 		if err := os.WriteFile(filepath.Join(tmp, names[i]), data, 0o600); err != nil {
 			return "", fmt.Errorf("diff: %w", err)
 		}

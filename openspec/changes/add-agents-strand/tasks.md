@@ -4,8 +4,8 @@ Test first (see the `tdd` skill).
 
 ## 1. Links
 
-- [ ] 1.1 Read a link's target when a unit is adopted, store and fingerprint it as a link, and refuse one that is absolute or leaves the repository
-- [ ] 1.2 Write a link in `gitx.Writer`, also where a folder was; `update` compares links by target
+- [x] 1.1 Read a link's target when a unit is adopted, store and fingerprint it as a link, and refuse one that is absolute or leaves the repository
+- [x] 1.2 Write a link in `gitx.Writer`, also where a folder was; `update` compares links by target
 
 ## 2. The strand (`internal/strand`)
 

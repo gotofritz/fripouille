@@ -491,7 +491,7 @@ func (b *builder) unitsOf(dir, comp string, s strand.Strand, uz strand.Unitizer,
 	for _, u := range uz.Units(files, stack.Languages()) {
 		content := map[string][]byte{}
 		for _, f := range u.Files {
-			data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(comp), filepath.FromSlash(f)))
+			data, err := gitx.ReadFile(filepath.Join(dir, filepath.FromSlash(comp), filepath.FromSlash(f)))
 			if err != nil {
 				continue // deleted: the fingerprint shows the unit without it
 			}
@@ -560,8 +560,12 @@ func (b *builder) component(inst, dir, comp string, info report.Component, paths
 	itemizer, items := s.(strand.Itemizer)
 	found := targets{byName: map[string]Target{}, from: map[string]string{}, overrides: map[string]string{}}
 	content := map[string]string{}
+	read := gitx.ReadFile
+	if items {
+		read = os.ReadFile // the items are in the file a link leads to
+	}
 	for _, f := range paths {
-		data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(f)))
+		data, err := read(filepath.Join(dir, filepath.FromSlash(f)))
 		if err != nil {
 			b.warnings = append(b.warnings, fmt.Sprintf("%s: %s: %v", inst, f, err))
 			continue

@@ -278,9 +278,13 @@ func checkCommitted(ctx context.Context, git *gitx.Runner, dir, comp string, u s
 func contentAt(ctx context.Context, git *gitx.Runner, dir, rev, comp string, u strand.Unit) (map[string][]byte, error) {
 	files := make(map[string][]byte, len(u.Files))
 	for _, f := range u.Files {
-		content, err := git.FileAt(ctx, dir, rev, path.Join(comp, f))
+		p := path.Join(comp, f)
+		content, err := git.FileAt(ctx, dir, rev, p)
 		if err != nil {
 			return nil, err
+		}
+		if target, ok := gitx.LinkTarget(content); ok && gitx.LinkLeaves(p, target) {
+			return nil, fmt.Errorf("%s is a link to %s, which another copy of the repository does not have: link to a file of the repository, by a relative path", p, target)
 		}
 		files[u.Rel(f)] = content
 	}
