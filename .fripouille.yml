@@ -24,3 +24,4 @@ synced:
     agents/swift: {version: 2, path: .agents/rules/swift.md}
     agents/typescript: {version: 1, path: .agents/rules/typescript.md}
     agents/cli: {version: 1, path: .agents/rules/cli.md}
+    agents/django: {version: 1, path: .agents/rules/django.md}
