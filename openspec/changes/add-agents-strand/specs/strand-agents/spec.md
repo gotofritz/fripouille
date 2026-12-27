@@ -2,61 +2,97 @@
 
 ## Purpose
 
-The agents strand tells the survey which files in a project configure coding
-agents of any vendor (instructions, skills, agents, commands, rules, hooks,
-MCP servers), so agent setups can be compared across repositories.
+The agents strand tells frip which files in an instance configure coding
+agents, which of them are shared and versioned as units, which instances should
+have each unit, and what a repository must do for the shared files to be used.
 
 ## ADDED Requirements
 
 ### Requirement: Agents strand flag
-`frip survey --agents` SHALL survey the agents strand. Combined with other strand flags, it SHALL survey the strands named.
+`frip status --agents` SHALL report the agents strand. Combined with other strand flags, it SHALL report the strands named.
 
 #### Scenario: Agents only
-- **WHEN** the user runs `frip survey --agents`
+- **WHEN** the user runs `frip status --agents`
 - **THEN** the report's `strands` is `[agents]`
 
-### Requirement: Diverging skill copies are visible
-When the same agent file path has different content across projects, the survey SHALL show each version as a separate variant under `by_strand.agents`.
+### Requirement: Agent files
+The agents strand SHALL include every file under `.agents/`, `.claude/` and `.gemini/` in the instance's top folder, `.mcp.json` there, and every `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` in the instance outside the folders `frip status` skips.
 
-#### Scenario: The tdd skill
-- **WHEN** `.claude/skills/tdd/SKILL.md` is identical in `miyagi` and `timbuktu` but different in `fripouille`
-- **THEN** under `by_strand.agents`, that path has two variants: one with `miyagi` and `timbuktu`, one with `fripouille`
-
-### Requirement: Shared agent files
-The agents strand SHALL include every file named `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` anywhere in the project outside the directories the survey skips, every file under `.agents/` at the project root, and the MCP config files `.mcp.json` and `.vscode/mcp.json`.
-
-#### Scenario: Shared instructions and skills
-- **WHEN** a project has `AGENTS.md`, `services/api/AGENTS.md`, `.agents/skills/openspec/SKILL.md` and `.mcp.json`
+#### Scenario: Shared and vendor files
+- **WHEN** an instance has `AGENTS.md`, `services/api/AGENTS.md`, `.agents/skills/tdd/SKILL.md` and `.claude/settings.json`
 - **THEN** its `agents` strand lists all four files
 
-### Requirement: Vendor agent folders
-The agents strand SHALL include every file under these folders at the project root: `.claude/`, `.codex/`, `.gemini/`, `.cursor/`, `.windsurf/`, `.clinerules/`, `.roo/`, `.continue/`, `.amazonq/`, `.kiro/`, `.junie/` and `.opencode/`.
+### Requirement: Personal agent files are never read
+The agents strand SHALL NOT list, read or fingerprint a file whose name contains `.local.`.
 
-#### Scenario: Several agents in one project
-- **WHEN** a project has `.claude/skills/tdd/SKILL.md`, `.cursor/rules/go.mdc` and `.gemini/settings.json`
-- **THEN** its `agents` strand lists all three files
-
-### Requirement: Vendor agent files
-The agents strand SHALL include these files at the project root: `.cursorrules`, `.windsurfrules`, `.clinerules` (as a file), `.roomodes`, `opencode.json` and `.aider.conf.yml`.
-
-#### Scenario: Single-file rules
-- **WHEN** a project has `.cursorrules` and `.windsurfrules`
-- **THEN** its `agents` strand lists both files
-
-### Requirement: GitHub Copilot files
-The agents strand SHALL include `.github/copilot-instructions.md`, `*.instructions.md` files under `.github/instructions/`, `*.prompt.md` files under `.github/prompts/`, `*.chatmode.md` files under `.github/chatmodes/` and `*.md` files under `.github/agents/`.
-
-#### Scenario: Copilot instructions and prompts
-- **WHEN** a project has `.github/copilot-instructions.md`, `.github/instructions/go.instructions.md` and `.github/prompts/review.prompt.md`
-- **THEN** its `agents` strand lists all three files
-
-### Requirement: Personal and generated agent files are never read
-The agents strand SHALL NOT list, read or fingerprint files whose name contains `.local.` (such as `.claude/settings.local.json` or `CLAUDE.local.md`), Aider history and cache files (`.aider.chat.history.md`, `.aider.input.history`, `.aider.tags.cache.*`), or files under a `cache`, `tmp`, `logs`, `sessions` or `history` folder inside a vendor agent folder.
-
-#### Scenario: Local settings present
-- **WHEN** a project has `.claude/settings.json`, `.claude/settings.local.json` and `CLAUDE.local.md`
+#### Scenario: Local settings
+- **WHEN** an instance has `.claude/settings.json`, `.claude/settings.local.json` and `CLAUDE.local.md`
 - **THEN** its `agents` strand lists `.claude/settings.json` only
 
-#### Scenario: Agent cache folder
-- **WHEN** a project has `.gemini/tmp/session.json`
-- **THEN** that file is not listed
+### Requirement: Agents units
+The agents units SHALL be `common`, `go`, `python`, `cli`, `tdd`, `openspec`, `caveman`, `ponytail` and `deai`, held by component `.` for the whole instance. A unit SHALL be made of its rule `.agents/rules/<name>.md`, its skills under `.agents/skills/` with their links in `.claude/skills/`, and its hooks in `.claude/hooks/`, as far as it has them. An instance SHALL have a unit when it has the unit's rule or, for `caveman`, `ponytail` and `deai`, the `SKILL.md` of the skill of that name.
+
+#### Scenario: Skill with its rule and hook
+- **WHEN** an instance has `.agents/rules/tdd.md`, `.agents/skills/tdd/SKILL.md`, `.agents/skills/tdd/go.md`, the link `.claude/skills/tdd` and `.claude/hooks/check-tdd.sh`
+- **THEN** all five belong to the unit `agents/tdd`
+
+#### Scenario: Hook without a skill
+- **WHEN** an instance has `.agents/rules/common.md` and `.claude/hooks/check-branch-name.sh`
+- **THEN** both belong to the unit `agents/common`
+
+#### Scenario: Skill of the repository
+- **WHEN** `luthor` has `.claude/skills/next-priority-issue/SKILL.md`
+- **THEN** the file belongs to no unit
+
+#### Scenario: Status line
+- **WHEN** an instance has `.claude/hooks/caveman-statusline.sh`
+- **THEN** the file belongs to no unit
+
+### Requirement: Missing agents units
+`frip status` SHALL list an agents unit as missing, under component `.`, from every instance that should have it, does not, and does not declare it under `not_needed`, when the hub has a version of it. Every instance should have `common`, `tdd`, `openspec`, `caveman`, `ponytail` and `deai`. An instance should have `go` or `python` when one of its components is in that language, and `cli` when the function of one is `cli`.
+
+#### Scenario: Language and function
+- **WHEN** the hub has versions of every agents unit, and `timbuktu` has one component, in Go with the function `cli`, and none of the units
+- **THEN** `go` and `cli` are among the units it is missing, and `python` is not
+
+#### Scenario: Declared function
+- **WHEN** `miyagi`'s component `.` is declared `unknown`, and nothing in its files tells its function
+- **THEN** `cli` is not listed as missing
+
+#### Scenario: Not needed
+- **WHEN** `gotofritz.github.io` declares `not_needed: { .: [agents/tdd] }`
+- **THEN** `tdd` is not listed as missing from it
+
+### Requirement: Shared files that are not used
+For each agents unit an instance has, `frip status` SHALL report an issue when the instance's top `AGENTS.md` does not import the unit's rule with a line `@.agents/rules/<name>.md`, or when `.claude/settings.json` does not name a hook script that the unit needs to be run. It SHALL name the lines or scripts that are missing, and SHALL NOT change either file.
+
+#### Scenario: Rule not imported
+- **WHEN** an instance has `.agents/rules/go.md` and its `AGENTS.md` has no line `@.agents/rules/go.md`
+- **THEN** its `issues` name that line
+
+#### Scenario: Hook not run
+- **WHEN** an instance has `agents/tdd` and `.claude/settings.json` does not name `.claude/hooks/check-tdd.sh`
+- **THEN** its `issues` name that script
+
+#### Scenario: Helper of a hook
+- **WHEN** `.claude/settings.json` names `caveman-activate.sh` and `caveman-mode-tracker.sh`, and not `caveman-config.sh`, which they read
+- **THEN** no issue is reported
+
+#### Scenario: No AGENTS.md
+- **WHEN** an instance has `.agents/rules/common.md` and no `AGENTS.md`
+- **THEN** its `issues` name the line `@.agents/rules/common.md`
+
+### Requirement: Agents starters
+When the instance has no `AGENTS.md`, `frip setup agents` SHALL add one with an import for the rule of each unit the instance then has. When it has no `CLAUDE.md`, it SHALL add one that imports `AGENTS.md`. When it has no `.claude/settings.json`, it SHALL add one that runs the units' hooks. It SHALL NOT change a file that is there: it SHALL print the lines that are missing and, with `--pr`, put them in the pull request's text and leave the pull request open.
+
+#### Scenario: First AGENTS.md
+- **WHEN** `yarkie` has no `AGENTS.md`, has a Python component, and the user runs `frip setup agents --pr`
+- **THEN** the pull request adds an `AGENTS.md` that imports `common.md`, `tdd.md`, `openspec.md` and `python.md`, and stays open
+
+#### Scenario: AGENTS.md there
+- **WHEN** `timbuktu` has an `AGENTS.md` without imports and the user runs `frip setup agents --pr`
+- **THEN** its `AGENTS.md` is unchanged, the pull request's text lists the imports to add, and it stays open
+
+#### Scenario: Skill in the old place
+- **WHEN** an instance has its own `.claude/skills/tdd/SKILL.md` as a plain file
+- **THEN** the setup replaces the folder with the link to `.agents/skills/tdd`, and names the file it removes

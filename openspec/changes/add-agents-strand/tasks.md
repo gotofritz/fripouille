@@ -1,20 +1,38 @@
 # Tasks
 
-Test first (see the `tdd` skill). Needs `add-make-strand` built and
-archived first.
+Test first (see the `tdd` skill).
 
-## 1. Agents strand (`internal/strand/agents`)
+## 1. Links
 
-- [ ] 1.1 Build the rules table (root folders, root files, anywhere names, Copilot globs) and `Includes`, and register it in `strand.All()`; verify a table test covers every `strand-agents` include scenario and at least one path per vendor
-- [ ] 1.2 Add the excludes (`.local.` files, Aider history and cache, cache/tmp/logs/sessions/history folders in vendor folders), checked first; verify tests for both exclude scenarios
-- [ ] 1.3 Check that no path is claimed by both the agents and the github strand; verify with a fixture holding both strands' files
-- [ ] 1.4 Add the `tdd` survey fixture (same skill in two projects, different in a third); verify `by_strand.agents` shows two variants and that `--agents` selects only this strand
+- [ ] 1.1 Read a link's target when a unit is adopted, store and fingerprint it as a link, and refuse one that is absolute or leaves the repository
+- [ ] 1.2 Write a link in `gitx.Writer`, also where a folder was; `update` compares links by target
 
-## 2. Docs and integration
+## 2. The strand (`internal/strand`)
 
-- [ ] 2.1 Mention the agents strand and its vendor list in `README.md`; verify it matches the table
-- [ ] 2.2 Run `make check-ci` and verify it passes
+- [ ] 2.1 Files of the strand, and the personal ones left out; a test that no path belongs to two strands
+- [ ] 2.2 The table of units, with the languages and functions each is for; `Place` gets the component's function
+- [ ] 2.3 `--agents` in `status`, `setup`, `adopt` and `update`
 
-## Workflow follow-up
+## 3. Wiring
 
-- Archive the change (`/openspec-archive-change`) in the same PR, then mark the PR ready for review.
+- [ ] 3.1 Find the imports missing from `AGENTS.md` and the hooks missing from `.claude/settings.json`, and report them in `status`
+- [ ] 3.2 Starters for `AGENTS.md`, `CLAUDE.md` and `.claude/settings.json`; lines to add in the output and the pull request's text
+
+## 4. The first versions, in fripouille
+
+- [ ] 4.1 `common.md`, `tdd.md`, `openspec.md`, `go.md`, `python.md` and `cli.md`, naming no repository
+- [ ] 4.2 `tdd` with no language in it, and a file for each of Go, Python, Rust, Swift and TypeScript, from the eight versions
+- [ ] 4.3 One `check-tdd.sh` for those languages, with the tests of the six versions; bash 3.2
+- [ ] 4.4 Skills moved to `.agents/skills/` with links; `ponytail` from griot, `deai` from gotofritz.github.io
+- [ ] 4.5 The status line and its reminder removed
+- [ ] 4.6 `AGENTS.md` reduced to what is about fripouille, with the imports
+
+## 5. Docs and checks
+
+- [ ] 5.1 User guide (the strand, moving a repository over, a status line in the home folder), glossary, Architecture in `AGENTS.md`
+- [ ] 5.2 `make qa`
+- [ ] 5.3 Archive the change, then mark the pull request ready
+
+## After the merge
+
+- Adopt each unit, then move the repositories over in the design's order
