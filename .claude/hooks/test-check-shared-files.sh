@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# Tests for check-shared-files.sh. Run: bash .claude/hooks/test-check-shared-files.sh
+# (or make test-hooks)
+set -uo pipefail
+
+HOOK="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/check-shared-files.sh"
+HOOK_BASH="${HOOK_BASH:-bash}" # such as macOS's 3.2
+PASS=0
+FAIL=0
+
+SANDBOX=$(mktemp -d)
+trap 'rm -rf "$SANDBOX"' EXIT
+REPO="$SANDBOX/repo"
+mkdir -p "$REPO/server/mk" "$REPO/.agents/skills/tdd" "$REPO/.claude/skills"
+ln -s ../../.agents/skills/tdd "$REPO/.claude/skills/tdd"
+git init -q -b main "$REPO"
+git -C "$REPO" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m init
+
+managed() {
+  cat >"$REPO/.fripouille.yml" <<'YML'
+# Created by frip discover.
+components:
+  .: {function: unknown}
+synced:
+  .:
+    make/common: {version: 1, path: mk/common.mk}
+    make/python: {version: 1, path: mk/python.mk}
+    github/settings: {version: 3, path: infra/modules/repository/main.tf}
+    agents/common: {version: 1, path: .agents/rules/common.md}
+    agents/tdd: {version: 1, path: .agents/rules/tdd.md}
+  server:
+    make/python:
+      version: 1
+      path: "server/mk/python.mk"
+not_needed:
+  .: [make/go]
+YML
+}
+
+# run <expect: allow|block> <description> <branch, or "" for none> <file> [<text of the reason>...]
+run() {
+  local expect="$1" desc="$2" branch="$3" file="$4"
+  shift 4
+  if [[ -n "$branch" ]]; then
+    git -C "$REPO" checkout -q -B "$branch"
+  else
+    git -C "$REPO" checkout -q --detach
+  fi
+
+  local out actual=allow text
+  # From another folder: a session can have several repositories.
+  out=$(cd "$SANDBOX" && jq -nc --arg file "$file" \
+    '{tool_name:"Edit",tool_input:{file_path:$file}}' | "$HOOK_BASH" "$HOOK" 2>&1)
+  if grep -q '"permissionDecision":"deny"' <<<"$out"; then
+    actual=block
+  elif [[ -n "$out" ]]; then
+    actual="noise"
+  fi
+  for text in "$@"; do
+    grep -qF -- "$text" <<<"$out" || actual="$actual, without \"$text\""
+  done
+
+  if [[ "$actual" == "$expect" ]]; then
+    PASS=$((PASS + 1))
+    printf '  ok   %s\n' "$desc"
+  else
+    FAIL=$((FAIL + 1))
+    printf '  FAIL %s (expected %s, got %s)\n' "$desc" "$expect" "$actual"
+    [[ -n "$out" ]] && printf '       output: %s\n' "$out"
+  fi
+}
+
+managed
+
+# --- shared files -------------------------------------------------------------
+run block "shared include"             72-feature-retire-cli "$REPO/mk/python.mk" mk/python.mk make/python Makefile frip-
+run block "a new helper of an include" fix-typo "$REPO/mk/python/new.sh"
+run block "file that is not listed"    fix-typo "$REPO/infra/versions.tf" github/settings infra/main.tf
+run block "component in a folder"      fix-typo "$REPO/server/mk/python.mk"
+run block "shared rule"                fix-typo "$REPO/.agents/rules/common.md" agents/common AGENTS.md
+run block "skill through its link"     fix-typo "$REPO/.claude/skills/tdd/SKILL.md"
+run block "this hook"                  fix-typo "$REPO/.claude/hooks/check-shared-files.sh"
+run block "no branch"                  "" "$REPO/mk/python.mk"
+run block "frip elsewhere in the name" fix-frip "$REPO/mk/python.mk"
+
+# --- the repository's own -------------------------------------------------------
+for file in Makefile mk/release.mk mk/python.mk.bak infra/main.tf infra/imports.tf AGENTS.md .claude/settings.json \
+  .agents/skills/ours/SKILL.md .agents/skills/python/SKILL.md .fripouille.yml .github/workflows/ci.yml; do
+  run allow "own $file" fix-typo "$REPO/$file"
+done
+run allow "unit it does not have"      fix-typo "$REPO/mk/go.mk"
+run allow "outside any repository"     fix-typo "$SANDBOX/mk/python.mk"
+
+# --- branches for shared files ----------------------------------------------------
+run allow "improvement"                chore-frip-make-python "$REPO/mk/python.mk"
+run allow "improvement with an issue"  24-feature-frip-terraform "$REPO/mk/python.mk"
+run allow "conflict in an update"      frip/update-2026-12-28-1 "$REPO/mk/python.mk"
+
+# --- not managed ------------------------------------------------------------------
+rm "$REPO/.fripouille.yml"
+run allow "no .fripouille.yml"         fix-typo "$REPO/mk/common.mk"
+printf 'components:\n  .: {function: cli}\n' >"$REPO/.fripouille.yml"
+run allow "nothing under synced"       fix-typo "$REPO/mk/common.mk"
+
+echo
+printf 'passed %d, failed %d\n' "$PASS" "$FAIL"
+[[ "$FAIL" -eq 0 ]]
