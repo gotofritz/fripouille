@@ -391,7 +391,8 @@ Do one repository first, and look at how your agent works in it before the other
 Say you improve the `lint` target in `api`, and want it in every Go repository.
 
 1. **Make the change in the shared include**, `mk/go.mk`, not in the `Makefile`.
-   Test it there, and commit it.
+   Test it there, and commit it on a branch such as `chore-frip-make-go`: on
+   other branches, [a hook](#agent-setup) stops Claude Code from editing it.
 
 2. **Adopt it** as the next version:
 
@@ -1457,7 +1458,7 @@ CLAUDE.md                      one line, @AGENTS.md
 
 | Unit | What it has | For |
 |---|---|---|
-| `agents/common` | a rule: decisions, commits, branches, pull requests. A hook that refuses a `claude/…` branch | every repository |
+| `agents/common` | a rule: decisions, commits, branches, pull requests. Hooks that refuse a `claude/…` branch, and edits to shared files | every repository |
 | `agents/tdd` | a rule, the `tdd` skill, a hook that refuses code no test covers | every repository |
 | `agents/openspec` | a rule: the change cycle. The `openspec` skills | every repository |
 | `agents/troglodyte`, `agents/ponytail` | the skills, and hooks that switch them on in each session | every repository |
@@ -1483,6 +1484,15 @@ CLAUDE.md                      one line, @AGENTS.md
   [the instance file](#the-instance-file).
 - **Say what a component is for** when frip does not detect it: without
   `function: cli`, a repository is not offered `agents/cli`.
+- **Agents don't need frip, or its repository.** `common.md` tells them which files are
+  shared, how to add to the shared make targets, and what to do when a shared file
+  should change.
+- **A hook refuses edits to shared files** by Claude Code's `Write` and `Edit` tools, and
+  tells the agent where the change belongs. It looks at `synced` in `.fripouille.yml`. To
+  improve a shared file, use a branch whose name has `frip-` after the type, such as
+  `chore-frip-make-go` or `24-feature-frip-terraform`. frip's own `frip/…` branches work
+  too. The hook does not see edits made by shell commands: `frip status` reports those as
+  `modified`.
 - **Your own skills are left alone.** A skill with another name, in `.agents/skills/` or
   `.claude/skills/`, is in no unit.
 - **Claude Code reads the imports.** Another agent may only see their names, so say above

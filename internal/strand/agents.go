@@ -76,7 +76,10 @@ func agentsUnits() []agentsUnit {
 		}}
 	}
 	return []agentsUnit{
-		{name: "common", rule: true, hooks: []agentHook{{file: "check-branch-name.sh", event: beforeTool, matcher: "Bash"}}},
+		{name: "common", rule: true, hooks: []agentHook{
+			{file: "check-branch-name.sh", event: beforeTool, matcher: "Bash"},
+			{file: "check-shared-files.sh", event: beforeTool, matcher: "Write|Edit"},
+		}},
 		{name: "tdd", rule: true, skill: true, hooks: []agentHook{{file: "check-tdd.sh", event: beforeTool, matcher: "Write|Edit"}}},
 		{name: "openspec", rule: true, skill: true, family: true},
 		mode("troglodyte"),

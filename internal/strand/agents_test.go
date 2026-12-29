@@ -68,7 +68,7 @@ func TestAgents_units(t *testing.T) {
 			".agents/rules/tdd.md", ".agents/skills/tdd/SKILL.md", ".agents/skills/tdd/references/more.md",
 			".claude/hooks/check-tdd.sh", ".claude/skills/tdd",
 		},
-		"common":     {".agents/rules/common.md", ".claude/hooks/check-branch-name.sh"},
+		"common":     {".agents/rules/common.md", ".claude/hooks/check-branch-name.sh", ".claude/hooks/check-shared-files.sh"},
 		"cli":        {".agents/rules/cli.md"},
 		"django":     {".agents/rules/django.md"},
 		"openspec":   {".agents/rules/openspec.md", ".agents/skills/openspec-explore/SKILL.md", ".agents/skills/openspec/SKILL.md", ".claude/skills/openspec", ".claude/skills/openspec-explore"},
@@ -164,12 +164,16 @@ func TestAgents_gaps(t *testing.T) {
 			map[string][]string{agents: {"@.agents/rules/go.md"}},
 		},
 		"no AGENTS.md": {
-			[]string{"common"}, map[string]string{settings: ".claude/hooks/check-branch-name.sh"},
+			[]string{"common"}, map[string]string{settings: ".claude/hooks/check-branch-name.sh .claude/hooks/check-shared-files.sh"},
 			map[string][]string{agents: {"@.agents/rules/common.md"}},
 		},
 		"hook not run": {
 			[]string{"tdd"}, map[string]string{agents: "@.agents/rules/tdd.md"},
 			map[string][]string{settings: {".claude/hooks/check-tdd.sh"}},
+		},
+		"one hook of two not run": {
+			[]string{"common"}, map[string]string{agents: "@.agents/rules/common.md", settings: ".claude/hooks/check-branch-name.sh"},
+			map[string][]string{settings: {".claude/hooks/check-shared-files.sh"}},
 		},
 		"helper of a hook": {
 			[]string{"troglodyte"}, map[string]string{settings: ".claude/hooks/troglodyte-activate.sh .claude/hooks/troglodyte-mode-tracker.sh"},
@@ -217,7 +221,7 @@ func TestAgents_starters(t *testing.T) {
 	if err := json.Unmarshal([]byte(got[".claude/settings.json"]), &settings); err != nil {
 		t.Fatal(err)
 	}
-	if h := settings.Hooks; len(h["PreToolUse"]) != 2 || len(h["SessionStart"]) != 1 || len(h["UserPromptSubmit"]) != 1 ||
+	if h := settings.Hooks; len(h["PreToolUse"]) != 3 || len(h["SessionStart"]) != 1 || len(h["UserPromptSubmit"]) != 1 ||
 		h["SessionStart"][0].Hooks[0].Command != `bash "$CLAUDE_PROJECT_DIR"/.claude/hooks/troglodyte-activate.sh` {
 		t.Errorf("hooks = %+v", h)
 	}

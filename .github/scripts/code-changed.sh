@@ -7,7 +7,7 @@
 # everything. So does a base that is missing or unknown.
 set -euo pipefail
 
-safe='^(docs/|openspec/|infra/|\.claude/|\.agents/|LICENSE$|[^/]+\.md$)'
+safe='^(docs/|openspec/|infra/|\.claude/(skills/|settings\.json$)|\.agents/|LICENSE$|[^/]+\.md$)'
 
 base="${1:-}"
 if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
