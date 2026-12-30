@@ -50,20 +50,32 @@ func onGitHub(ctx context.Context, opts Options, h hub.Hub, here scan.Located) (
 // sameHere fails when the files of a unit in the folder are not those in src's
 // commit, where the unit is u: empty when it is not there.
 func (src source) sameHere(ctx context.Context, opts Options, ref Ref, comp string, u strand.Unit) error {
-	files := src.local
-	if !strand.RepositoryWide(ref.Strand) {
-		files = scan.Located{Components: src.Components, Files: src.local}.Owned(comp)
+	readHere := func(f string) ([]byte, error) {
+		return gitx.ReadFile(filepath.Join(src.Dir, filepath.FromSlash(comp), filepath.FromSlash(f)))
 	}
+	here := src
+	here.Files = src.local
+	files := here.files(ref.Strand, comp, func(f string) string {
+		data, err := readHere(f)
+		if err != nil {
+			return ""
+		}
+		return string(data)
+	})
 	local, _ := findUnit(ref.Strand, ref.Name, comp, src.Name, files) //nolint:errcheck // a unit that is not here has no files
 	all := append(slices.Clone(u.Files), local.Files...)
 	slices.Sort(all)
 	var differ []string
 	for _, f := range slices.Compact(all) {
-		f = path.Join(comp, f)
-		there, errThere := opts.Git.FileAt(ctx, src.Dir, src.rev, f)
-		here, errHere := gitx.ReadFile(filepath.Join(src.Dir, filepath.FromSlash(f)))
+		there, errThere := opts.Git.FileAt(ctx, src.Dir, src.rev, path.Join(comp, f))
+		here, errHere := readHere(f)
+		if u.Block != "" && errThere == nil && errHere == nil {
+			// The rest of the file is not adopted, and may differ.
+			there, errThere = u.Of(there)
+			here, errHere = u.Of(here)
+		}
 		if errThere != nil || errHere != nil || fingerprint.Of(there) != fingerprint.Of(here) {
-			differ = append(differ, f)
+			differ = append(differ, path.Join(comp, f))
 		}
 	}
 	if len(differ) == 0 {

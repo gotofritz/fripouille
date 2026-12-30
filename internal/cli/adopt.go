@@ -22,7 +22,9 @@ func newAdoptCmd(deps updateDeps) *cobra.Command {
 		Use:   "adopt <strand> <name> | <strand>/<name>...",
 		Short: "Make this repository's committed unit, such as the shared include mk/go.mk, its next canonical version",
 		Long: "Adopt saves this repository's committed unit in the store as its next version,\n" +
-			"and records that in .fripouille.yml, which it leaves for you to commit.\n\n" +
+			"and records that in .fripouille.yml, which it leaves for you to commit.\n" +
+			"Of a unit that is a block in a file, such as tooling gitignore, it takes the lines\n" +
+			"between the markers only.\n\n" +
 			"With --pr it takes the unit from the default branch on GitHub instead, changes\n" +
 			"nothing in this folder, and opens a pull request that records the version.\n" +
 			"GitHub merges it once its required checks pass. It needs gh, signed in.",

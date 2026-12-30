@@ -29,6 +29,11 @@ synced:
     agents/common: {version: 1, path: .agents/rules/common.md}
     agents/tdd: {version: 1, path: .agents/rules/tdd.md}
     tooling/golangci-lint: {version: 1, path: .golangci.yml}
+    tooling/gitignore: {version: 1, path: .gitignore}
+    tooling/swiftlint: {version: 1, path: swiftlint.shared.yml}
+  extension:
+    tooling/browser-extension: {version: 1, path: extension/eslint.extension.js}
+    tooling/eslint: {version: 1, path: extension/eslint.shared.js}
   server:
     tooling/ruff: {version: 1, path: server/ruff.shared.toml}
     make/python:
@@ -82,12 +87,19 @@ run remind "component in a folder"      fix-typo "$REPO/server/mk/python.mk"
 run remind "shared rule"                fix-typo "$REPO/.agents/rules/common.md" agents/common AGENTS.md
 run remind "shared linter settings"     fix-typo "$REPO/.golangci.yml" tooling/golangci-lint //nolint
 run remind "shared ruff settings"       fix-typo "$REPO/server/ruff.shared.toml" tooling/ruff .ruff.toml
+run remind "a file with a shared block"  fix-typo "$REPO/.gitignore" "Some lines of .gitignore" "# frip:begin tooling/gitignore" "own, to change freely"
+run remind "shared SwiftLint settings"  fix-typo "$REPO/swiftlint.shared.yml" tooling/swiftlint .swiftlint.yml
+run remind "SwiftLint in tests"         fix-typo "$REPO/Tests/.swiftlint.yml" tooling/swiftlint
+run remind "shared ESLint settings"     fix-typo "$REPO/extension/eslint.shared.js" tooling/eslint eslint.config.js
+run remind "extension's test setup"     fix-typo "$REPO/extension/tests/setup/fake-browser.setup.ts" tooling/browser-extension vitest.config.ts
+run remind "extension's Vitest types" fix-typo "$REPO/extension/vitest.extension.d.ts" tooling/browser-extension
 run remind "skill through its link"     fix-typo "$REPO/.claude/skills/tdd/SKILL.md"
 run remind "this hook"                  fix-typo "$REPO/.claude/hooks/check-shared-files.sh"
 run remind "no branch"                  "" "$REPO/mk/python.mk"
 
 # --- the repository's own -------------------------------------------------------
 for file in Makefile mk/release.mk mk/python.mk.bak infra/main.tf infra/imports.tf AGENTS.md .claude/settings.json server/.ruff.toml \
+  .pre-commit-config.yaml extension/.gitignore .swiftlint.yml extension/eslint.config.js extension/vitest.config.ts svelte.config.js extension/tests/setup/ours.setup.ts \
   .agents/skills/ours/SKILL.md .agents/skills/python/SKILL.md .fripouille.yml .github/workflows/ci.yml; do
   run silent "own $file" fix-typo "$REPO/$file"
 done

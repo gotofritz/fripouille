@@ -33,4 +33,3 @@ The config SHALL accept, at the top level so that every command can use them, an
 #### Scenario: Old ignore setting
 - **WHEN** the config contains `ignore: [archive/]`
 - **THEN** frip exits with a non-zero status, and the error names the config file, `ignore` and the hub's `ignored` list
-

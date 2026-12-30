@@ -88,9 +88,15 @@ file and use component `.`. `scan` lists the files of the top `.github/`, `.agen
 component search does not look there. The agents units are one row each in the table in
 `internal/strand/agents.go`, with the languages or functions they are for. Strands whose units
 work only when a file of the repository's own names them implement `Wirer` (agents: imports in
-`AGENTS.md`, hooks in `.claude/settings.json`): `Gaps` says which lines are missing, for `status`
-(`lacks`) and `setup`, and `Starters` gives the first of such files. The tooling units (`internal/strand/tooling.go`, one row each)
-belong to components, so a `Wirer` is asked about each component, with paths from its folder. frip looks for the text,
+`AGENTS.md`, hooks in `.claude/settings.json`; tooling: the files in `tooling_own.go`): `Gaps` says which lines are missing, for `status`
+(`lacks`) and `setup`, and `Starters` gives the first of such files (tooling: also those in
+`tooling_python.go`, which use no unit). The tooling units (`internal/strand/tooling.go`, one row each)
+belong to components, so a `Wirer` is asked about each component, with paths from its folder.
+Two of them are blocks (`strand.Block`, in `block.go`): lines between two markers in a file of the
+repository's own, which belong to component `.` (`strand.OfRepository`). A version holds those lines only:
+`Unit.Of` takes them out of a file and `Unit.In` puts them back, wherever `status`, `adopt`, `update` and `setup`
+read or write a unit's files. A file without the block does not have the unit, so callers pass file lists through
+`strand.Held` first; one with broken markers is reported (`strand.Broken`) and left alone. frip looks for the text,
 does not interpret the file, and never changes one that is there. A link in a unit is stored,
 compared and written as a link (`gitx.Link`), never followed, and one to a place outside the
 repository is refused. Strands whose units need
@@ -183,7 +189,11 @@ At an edit to a shared file, `check-shared-files.sh` reminds the agent that it i
 table of the files each unit holds. A new unit, or a file added to one, goes in both.
 
 `.golangci.yml` is the `tooling/golangci-lint` unit and names no repository: an exception goes in the code,
-as `//nolint`. The `tooling/ruff` unit starts in miyagi.
+as `//nolint`. The `tooling/ruff` unit starts in miyagi, `swiftlint` and `swift-format` in luthor, and `typescript`,
+`eslint` and `browser-extension` in anklipper.
+
+One repository with code is reason enough for a unit: the next project of its kind then starts with the rules.
+Without code, wait.
 
 The agent files in `.agents/` and `.claude/` are the `agents` units, listed in
 `internal/strand/agents.go`, and name no repository. What is only about fripouille

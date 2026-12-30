@@ -390,8 +390,10 @@ Do one repository first, and look at how your agent works in it before the other
 
 ### Bring a repository onto the shared tool settings
 
-`frip setup tooling` gives a component the [linter settings](#tool-settings) it is
-missing.
+`frip setup tooling` gives a component the [tool settings](#tool-settings) it is
+missing. In the top folder that includes the shared lines of `.gitignore` and
+`.pre-commit-config.yaml`; run `frip setup tooling --pr` in the root to do the top folders of
+all repositories together.
 
 1. **Open the pull request**, in the component's folder:
 
@@ -399,10 +401,12 @@ missing.
    cd ~/work/worker && frip setup tooling --pr
    ```
 
-   For Go, it replaces the `.golangci.yml` that is there. For Python, it adds
-   `ruff.shared.toml`, and its description has the line to add to your own settings.
+   For Go, it replaces the `.golangci.yml` that is there. For Python,
+   Swift and TypeScript, it adds the shared files, and its description has the lines to add
+   to your own.
 
-2. **For Python, add the line** at the top of `.ruff.toml`, on the pull request's branch:
+2. **Add the lines** on the pull request's branch. For Python it is one, at the top of
+   `.ruff.toml`:
 
    ```toml
    extend = "ruff.shared.toml"
@@ -411,10 +415,12 @@ missing.
    If ruff's settings are in `pyproject.toml`, move them to a new `.ruff.toml` first: the
    names of the tables lose their `tool.ruff`, so `[tool.ruff.lint]` becomes `[lint]`.
 
+   For TypeScript, the description also has the packages to install.
+
 3. **Take out what the shared file now says.** Keep your exceptions, and write the rules
    of your own under `extend-select`: `select` replaces the shared list.
 
-4. **Run `make lint`**, and correct what it finds. If that is too much for one pull
+4. **Run `make lint`** (for a browser extension, `make qa`), and correct what it finds. If that is too much for one pull
    request, keep `select` for now with the rules you had, and add the others later.
 
 5. **Merge.** `frip status --tooling` then has no issue left for the component.
@@ -531,8 +537,9 @@ If the new version removed helper files, delete them by hand: `cp` does not.
 5. If you work with coding agents, run `frip setup agents` for the
    [shared rules, skills and hooks](#agent-setup).
 
-6. For Python or Go, run `frip setup tooling` for the
-   [linter settings](#tool-settings).
+6. Run `frip setup tooling` for the [tool settings](#tool-settings): those of its language, and
+   the shared lines of `.gitignore` and `.pre-commit-config.yaml`. In Python you also get a first `pytest.toml`,
+   `.coveragerc.toml` and `ty.toml`.
 
 From then on `frip update` keeps it current, like the others.
 
@@ -918,10 +925,11 @@ entry under `lacks` with `--verbose`:
 agents .: AGENTS.md lacks @.agents/rules/tdd.md
 ```
 
-The tooling strand reads every `ruff.shared.toml`, `.ruff.toml`, `ruff.toml` and
-`.golangci.yml`. Its units are under [Tool settings](#tool-settings). They belong to a
-component, and one is missing even from a component with none of these files, such as a
-Python one with its settings in `pyproject.toml`. When ruff's own file does not extend
+The tooling strand reads the shared files under [Tool settings](#tool-settings), and your
+own files that use them. Its units belong to a
+component, except the blocks in `.gitignore` and `.pre-commit-config.yaml`, which belong to
+the repository and are under `.`. A unit is missing even from a component with none of these files, such as a
+Python one with its settings in `pyproject.toml`. When your own file does not use
 the shared one, there is an issue:
 
 ```text
@@ -978,7 +986,8 @@ frip setup make --component ui         # another component
 frip setup github                      # shared workflows, and the settings with what they need
 frip setup github pr-title             # only that unit
 frip setup agents                      # rules, skills and hooks for coding agents
-frip setup tooling                     # linter settings, for the component you are in
+frip setup tooling                     # tool settings, for the component you are in
+frip setup tooling gitignore           # the shared lines of .gitignore
 frip setup make --pr                   # open a pull request instead
 frip setup github --pr                 # in the root: every repository that lacks something
 ```
@@ -986,7 +995,7 @@ frip setup github --pr                 # in the root: every repository that lack
 It adds the units the repository is missing, in the store's latest version, and a
 first version of the files that are its own when there are none: the `Makefile`,
 `infra/main.tf` and `infra/imports.tf`, `AGENTS.md`, `CLAUDE.md` and
-`.claude/settings.json`, or `.ruff.toml`. All of it is one commit on a new branch, such as
+`.claude/settings.json`, or the files that use the [tool settings](#tool-settings). All of it is one commit on a new branch, such as
 `frip/setup-make`, made as [`frip update`](#frip-update)
 makes its own: nothing you have checked out changes, and nothing is pushed.
 
@@ -1015,9 +1024,10 @@ leaves your copy as it is, asks once, and needs `gh`, signed in.
   stays open when the default branch requires no checks.
 - **What is left for you is in its description**, such as the lines for your
   `Makefile` or `AGENTS.md`. Add them on its branch before you merge.
-- **`frip setup github --pr` and `frip setup agents --pr` cover every repository** when you run it outside one, or
-  with `--all`. It asks one question for all of them. `frip setup make` and
-  `frip setup tooling` work on one repository at a time.
+- **For github, agents and tooling it covers every repository** when you run it outside one,
+  or with `--all`. It asks one question for all of them. For tooling that is component `.` of
+  each: run it again inside a component that has its own folder. `frip setup make` works on
+  one repository at a time.
 - **You choose the repositories from a list first**, unless you pass `--all` or `--yes`;
   see [below](#choosing-the-repositories).
 - **A repository that needs you is skipped**, with the command to run in it: one that
@@ -1084,7 +1094,8 @@ latest version is recorded, not added again. A single target cannot be
 adopted: move it into an include.
 
 `frip adopt github <name>` and `frip adopt agents <name>` work from any folder of the
-repository, and take no `--component`.
+repository, and take no `--component`. So does the adoption of a [block](#tool-settings), as
+in `frip adopt tooling gitignore`: only the lines of the block become the version.
 
 A symbolic link in a unit stays a link. One that points outside the repository, or to
 an absolute path, is refused: it would lead nowhere in the other repositories.
@@ -1592,6 +1603,16 @@ in the repository:
 |---|---|---|---|
 | `tooling/ruff` | `ruff.shared.toml` | a component in Python | `.ruff.toml` or `ruff.toml`, which extends it |
 | `tooling/golangci-lint` | `.golangci.yml` | a component in Go | `//nolint` in the code, with a reason |
+| `tooling/swiftlint` | `swiftlint.shared.yml`, `Tests/.swiftlint.yml` | a component in Swift | `.swiftlint.yml`, which names it as its parent |
+| `tooling/swift-format` | `.swift-format` | a component in Swift | nothing: it is the same everywhere |
+| `tooling/typescript` | `tsconfig.shared.json` | a component in TypeScript | `tsconfig.json`, which extends it |
+| `tooling/eslint` | `eslint.shared.js` | a component in TypeScript | `eslint.config.js`, which imports it |
+| `tooling/browser-extension` | `eslint.extension.js`, `vitest.extension.js` with its types, `svelte.config.js`, `.prettierrc.json`, and two files in `tests/setup/` | a browser extension | `eslint.config.js` and `vitest.config.ts`, which import them |
+| `tooling/gitignore` | a block in `.gitignore` | every repository | the other lines of the file |
+| `tooling/pre-commit` | a block in `.pre-commit-config.yaml` | every repository | the other lines of the file |
+
+When a file of your own is missing, `frip setup tooling` writes a first one that uses the
+shared files. One that is there it leaves alone, and says what to add.
 
 **ruff** reads one file, which can start from another:
 
@@ -1616,14 +1637,92 @@ ignore = ["D107"]           # adds to the shared exceptions
   that does not use it they find nothing.
 - **It leaves out `target-version`**: ruff takes it from `requires-python`.
 
+**pytest, coverage and ty** are not shared: most of their settings are about one project.
+`frip setup tooling` only gives a Python component a first version, together with
+`tooling/ruff`, and never looks at it again:
+
+| File | First version | Needs |
+|---|---|---|
+| `pytest.toml` | tests in `tests/`, and pytest's strict mode | pytest 9.0 |
+| `.coveragerc.toml` | branches count, and `if TYPE_CHECKING:` does not | coverage 7.13 |
+| `ty.toml` | checks `src/` and `tests/`: change it if your code is elsewhere | |
+
+A tool that has settings already, in `pyproject.toml` or in another file, gets none: the
+tools ignore `pyproject.toml` once there is a file of their own, and coverage does not
+say so. To move them there by hand:
+
+- `[tool.pytest.ini_options]` becomes `[pytest]` in `pytest.toml`. There, `addopts` is a list.
+- `[tool.coverage.run]` becomes `[run]` in `.coveragerc.toml`, and `[tool.coverage.report]`
+  becomes `[report]`.
+- `[tool.ty.src]` becomes `[src]` in `ty.toml`.
+
 **golangci-lint** cannot start from another file, so `.golangci.yml` is the same everywhere.
+
+**SwiftLint** adds your lists to those of the shared file:
+
+```yaml
+parent_config: swiftlint.shared.yml
+included: [Sources, Tests, App]
+```
+
+Run it without `--config`, or it skips `Tests/.swiftlint.yml`.
+
+**TypeScript** takes several files in `extends`, and the last one wins:
+
+```json
+{ "extends": ["./.wxt/tsconfig.json", "./tsconfig.shared.json"] }
+```
+
+**ESLint and Vitest** settings are JavaScript, and import the shared ones. This is an
+extension's `eslint.config.js`:
+
+```js
+import { domain, extension } from "./eslint.extension.js";
+import { first, last } from "./eslint.shared.js";
+
+export default [...first, ...extension, domain(["src/core/**/*.ts"]), ...last];
+```
+
+- **Your own rules go before `...last`**, which turns off what Prettier decides.
+- **`domain` takes the folders that must not know the browser or Svelte.** The rule is
+  shared, the folders are yours.
+- **The shared files need packages, and `"type": "module"`.** frip installs nothing: `frip
+  setup tooling` and `frip status` name what `package.json` lacks.
+
+**`.gitignore` and pre-commit** settings are one file each, at the top of the repository,
+and neither can start from another. So only a block in it is shared:
+
+```gitignore
+# frip:begin tooling/gitignore
+.DS_Store
+.env
+# frip:end tooling/gitignore
+
+# this repository's own
+output/
+```
+
+- **The lines between the markers are frip's, and all others are yours.** `frip update` changes
+  the block only, and `frip adopt` takes the block only. An edit inside it makes the unit
+  `modified`, and so does `pre-commit autoupdate`.
+- **`frip setup tooling` puts the block in**, at the top of `.gitignore` and first under
+  `repos:`, or makes the file. It changes none of your lines, and names those that the block
+  repeats: take them out on the branch.
+- **Your lines win.** `!.env` below the block makes git see `.env` again. To keep hooks off a
+  file, use `exclude:` at the top of the pre-commit settings: it holds for every hook.
+- **Both belong to the whole repository** and are recorded under component `.`. For one that
+  should do without pre-commit, put `tooling/pre-commit` under `not_needed`.
+- **Keep the markers in pairs.** When one is missing or a block is there twice, `frip status`
+  has an issue, and frip leaves the file alone.
+- **The `.gitignore` block is the same for every language**: a pattern for another one matches
+  nothing. It has only names that no project uses for its own files, so not `build/` or `dist/`.
 
 When you write shared settings, name no repository or path of one. If a hook formats
 such files, run it on them before you adopt: a file that a hook changes is `modified`
 from then on.
 
-[TBD] TypeScript, Rust and Swift, `.gitignore`, pre-commit, and the settings of tests and
-type checkers ([#47](https://github.com/gotofritz/fripouille/issues/47)).
+[TBD] Rust
+([#47](https://github.com/gotofritz/fripouille/issues/47)).
 
 ## Glossary
 

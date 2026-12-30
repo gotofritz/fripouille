@@ -111,6 +111,18 @@ func TestSetupPR_all(t *testing.T) {
 	wantLines(t, stdout, "me/a: skipped: ", "me/b: skipped: ")
 }
 
+func TestSetupPR_toolingEverywhere(t *testing.T) {
+	e := newSetupPullsEnv(t)
+	_, stderr, err := e.run(t, "\ny\n", "tooling", "--pr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantLines(t, stderr, "me/a  adds tooling/gitignore", "me/b  adds tooling/gitignore", "me/a: opened https://github.com/me/a/pull/7\n    left open: look at the first .gitignore")
+	if len(e.pulls.opened) != 2 {
+		t.Errorf("opened %v", e.pulls.opened)
+	}
+}
+
 func TestSetupPR_failures(t *testing.T) {
 	e := newSetupPullsEnv(t)
 	e.ready(t)
@@ -164,6 +176,7 @@ func TestSetupPR_misuse(t *testing.T) {
 	for want, args := range map[string][]string{
 		"--all needs --pr":               {"github", "--all"},
 		"one repository at a time":       {"make", "--all", "--pr"},
+		"--component is for one":         {"tooling", "--all", "--pr", "--component", "x"},
 		"--renew is for one repository":  {"github", "--all", "--pr", "--renew"},
 		"--org is for one repository":    {"github", "--pr", "--org", "x"}, // in the root
 		"not inside an instance":         {"make", "--pr"},

@@ -59,9 +59,10 @@ func addSetupUnits(t *testing.T, u updateEnv) *setupEnv {
 	}
 	files := map[string][]byte{}
 	for key, content := range map[string]map[string][]byte{
-		"make/common":     {"common.mk": []byte("help:\n\techo\n")},
-		"github/pr-title": {".github/workflows/pr-title.yml": []byte("name: PR title\n")},
-		"github/settings": {"infra/modules/repository/main.tf": []byte("resource {}\n")},
+		"make/common":       {"common.mk": []byte("help:\n\techo\n")},
+		"github/pr-title":   {".github/workflows/pr-title.yml": []byte("name: PR title\n")},
+		"tooling/gitignore": {".gitignore": []byte(".env\n")},
+		"github/settings":   {"infra/modules/repository/main.tf": []byte("resource {}\n")},
 	} {
 		h.Units[key] = hub.Unit{Versions: map[int]hub.Version{1: {From: "x", Commit: "abc", Path: "x", Fingerprint: fingerprint.OfFiles(content)}}}
 		for p, c := range content {

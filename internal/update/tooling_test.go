@@ -24,3 +24,18 @@ func TestUpdate_toolingComponent(t *testing.T) {
 		t.Errorf("synced version = %d, want 2", got)
 	}
 }
+
+func TestUpdate_toolingFileAdded(t *testing.T) {
+	const main = "extension/eslint.extension.js"
+	e := newEnv(t)
+	e.versionOf(t, "tooling/browser-extension", "eslint.extension.js", 1, map[string]string{"eslint.extension.js": "1\n"})
+	e.versionOf(t, "tooling/browser-extension", "eslint.extension.js", 2, map[string]string{"eslint.extension.js": "2\n", "svelte.config.js": "2\n"})
+	dir := e.instance(t, "nutrisho", map[string]string{
+		"extension/package.json": "{}\n", main: "1\n", "extension/eslint.config.js": "ours\n",
+		instance.FileName: "components:\n  extension: { function: browser-extension }\nsynced:\n  extension:\n    tooling/browser-extension: {version: 1, path: " + main + "}\n",
+	}, "")
+	ip := only(t, plan(t, e, dir))
+	if string(ip.Files[main]) != "2\n" || string(ip.Files["extension/svelte.config.js"]) != "2\n" || len(ip.Files) != 3 {
+		t.Errorf("files = %q", ip.Files)
+	}
+}
