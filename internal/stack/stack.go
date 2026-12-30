@@ -97,7 +97,7 @@ func Languages() []string {
 // Functions returns the known function names, sorted. Each call returns a
 // new slice.
 func Functions() []string {
-	return []string{"app", "browser-extension", "cli", "django-app", "github-settings", "library", "rest-server", "spa", Unknown}
+	return []string{"app", "browser-extension", "cli", "django-app", "fastapi-app", "github-settings", "library", "rest-server", "spa", Unknown}
 }
 
 // IsFunction reports whether name is a known function.

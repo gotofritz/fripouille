@@ -810,9 +810,9 @@ by_project:
 
 Detection uses file names only, and only the files git reports (so
 `.gitignore` applies). Functions are `cli`, `django-app`, `spa`,
-`browser-extension`, `app`, `rest-server`, `library`, `github-settings` or
-`unknown`. The three before `unknown` are never detected, only declared. A
-repository can declare its own in [`.fripouille.yml`](#the-instance-file).
+`browser-extension`, `app`, `fastapi-app`, `rest-server`, `library`,
+`github-settings` or `unknown`. The four before `unknown` are never detected, only
+declared: a FastAPI app has no file whose name tells. A repository can declare its own in [`.fripouille.yml`](#the-instance-file).
 
 With yq, for example to list the new projects:
 
@@ -1280,8 +1280,8 @@ not_required: [site.yaml] # the weekly update's pull request starts no checks
 ```
 
 - `components` declares what each component is for: `cli`, `django-app`, `spa`,
-  `browser-extension`, `app`, `rest-server`, `library`, `github-settings` or
-  `unknown`. A declaration wins over what frip detects, except `unknown`, which means "not
+  `browser-extension`, `app`, `fastapi-app`, `rest-server`, `library`,
+  `github-settings` or `unknown`. A declaration wins over what frip detects, except `unknown`, which means "not
   decided". A declared component that does not exist yet is reported by
   `frip discover` with `exists: false`.
 - `synced` records which version of each unit a component has. frip writes it.
@@ -1554,6 +1554,8 @@ CLAUDE.md                      one line, @AGENTS.md
 | `agents/go`, `agents/python`, `agents/rust`, `agents/swift`, `agents/typescript` | a rule: tools, code, how tests are organised | one with a component in the language |
 | `agents/cli` | a rule for command-line tools | one with a component whose function is `cli` |
 | `agents/django` | a rule for Django apps with HTMX: views, assets, APIs, data | one with a component whose function is `django-app` |
+| `agents/fastapi` | a rule for FastAPI apps with HTMX: routes, templates, data, tests | one with a component declared `fastapi-app` |
+| `agents/browser-extension` | a rule for browser extensions: layers, permissions, privacy | one with a component whose function is `browser-extension` |
 
 `AGENTS.md` starts with an import for each rule:
 

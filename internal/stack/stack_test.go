@@ -145,7 +145,7 @@ func TestFind_nestedComponentsKeepTheirOwnFiles(t *testing.T) {
 
 func TestFunctions(t *testing.T) {
 	got := stack.Functions()
-	want := []string{"app", "browser-extension", "cli", "django-app", "github-settings", "library", "rest-server", "spa", "unknown"}
+	want := []string{"app", "browser-extension", "cli", "django-app", "fastapi-app", "github-settings", "library", "rest-server", "spa", "unknown"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Functions() = %v, want %v", got, want)
 	}

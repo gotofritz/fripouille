@@ -69,11 +69,13 @@ func TestAgents_units(t *testing.T) {
 			".agents/rules/tdd.md", ".agents/skills/tdd/SKILL.md", ".agents/skills/tdd/references/more.md",
 			".claude/hooks/check-tdd.sh", ".claude/skills/tdd",
 		},
-		"common":     {".agents/rules/common.md", ".claude/hooks/check-branch-name.sh", ".claude/hooks/check-shared-files.sh"},
-		"cli":        {".agents/rules/cli.md"},
-		"django":     {".agents/rules/django.md"},
-		"openspec":   {".agents/rules/openspec.md", ".agents/skills/openspec-explore/SKILL.md", ".agents/skills/openspec/SKILL.md", ".claude/skills/openspec", ".claude/skills/openspec-explore"},
-		"troglodyte": {".agents/skills/troglodyte-ultra/SKILL.md", ".agents/skills/troglodyte/SKILL.md", ".claude/hooks/troglodyte-activate.sh", ".claude/hooks/troglodyte-config.sh", ".claude/skills/troglodyte", ".claude/skills/troglodyte-ultra"},
+		"common":            {".agents/rules/common.md", ".claude/hooks/check-branch-name.sh", ".claude/hooks/check-shared-files.sh"},
+		"cli":               {".agents/rules/cli.md"},
+		"django":            {".agents/rules/django.md"},
+		"fastapi":           {".agents/rules/fastapi.md"},
+		"browser-extension": {".agents/rules/browser-extension.md"},
+		"openspec":          {".agents/rules/openspec.md", ".agents/skills/openspec-explore/SKILL.md", ".agents/skills/openspec/SKILL.md", ".claude/skills/openspec", ".claude/skills/openspec-explore"},
+		"troglodyte":        {".agents/skills/troglodyte-ultra/SKILL.md", ".agents/skills/troglodyte/SKILL.md", ".claude/hooks/troglodyte-activate.sh", ".claude/hooks/troglodyte-config.sh", ".claude/skills/troglodyte", ".claude/skills/troglodyte-ultra"},
 	}
 	all := []string{ // in no unit
 		"AGENTS.md", ".claude/hooks/troglodyte-statusline.sh", ".claude/hooks/test-check-tdd.sh", ".claude/settings.json",
@@ -117,6 +119,9 @@ func TestAgents_expected(t *testing.T) {
 		{strand.Place{Languages: []string{"go"}, Functions: []string{"cli"}}, []string{"cli", "go"}},
 		{strand.Place{Languages: []string{"python", "typescript"}, Functions: []string{"unknown", "web"}}, []string{"python", "typescript"}},
 		{strand.Place{Languages: []string{"python"}, Functions: []string{"django-app"}}, []string{"django", "python"}},
+		{strand.Place{Languages: []string{"python"}, Functions: []string{"fastapi-app"}}, []string{"fastapi", "python"}},
+		{strand.Place{Languages: []string{"typescript"}, Functions: []string{"browser-extension"}}, []string{"browser-extension", "typescript"}},
+		{strand.Place{Languages: []string{"typescript"}, Functions: []string{"spa"}}, []string{"typescript"}},
 		{strand.Place{Languages: []string{"python"}, Functions: []string{"rest-server"}}, []string{"python"}},
 		{strand.Place{Languages: []string{"rust"}}, []string{"rust"}},
 		{strand.Place{Languages: []string{"swift"}, Functions: []string{"app"}}, []string{"swift"}},
@@ -127,7 +132,7 @@ func TestAgents_expected(t *testing.T) {
 			t.Errorf("Expected(%+v) = %v, want %v", tt.place, got, want)
 		}
 	}
-	want := []string{"cli", "common", "deai", "django", "go", "openspec", "ponytail", "python", "rust", "swift", "tdd", "troglodyte", "typescript"}
+	want := []string{"browser-extension", "cli", "common", "deai", "django", "fastapi", "go", "openspec", "ponytail", "python", "rust", "swift", "tdd", "troglodyte", "typescript"}
 	if got := uz.UnitNames(known); !reflect.DeepEqual(got, want) {
 		t.Errorf("UnitNames() = %v, want %v", got, want)
 	}
