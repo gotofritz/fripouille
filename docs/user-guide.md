@@ -536,7 +536,8 @@ If the new version removed helper files, delete them by hand: `cp` does not.
    [shared rules, skills and hooks](#agent-setup).
 
 6. For Python, Go, Swift or TypeScript, run `frip setup tooling` for the
-   [linter settings](#tool-settings).
+   [linter settings](#tool-settings). In Python you also get a first `pytest.toml`,
+   `.coveragerc.toml` and `ty.toml`.
 
 From then on `frip update` keeps it current, like the others.
 
@@ -990,7 +991,7 @@ frip setup github --pr                 # in the root: every repository that lack
 It adds the units the repository is missing, in the store's latest version, and a
 first version of the files that are its own when there are none: the `Makefile`,
 `infra/main.tf` and `infra/imports.tf`, `AGENTS.md`, `CLAUDE.md` and
-`.claude/settings.json`, or the file that uses the [tool settings](#tool-settings). All of it is one commit on a new branch, such as
+`.claude/settings.json`, or the files that use the [tool settings](#tool-settings). All of it is one commit on a new branch, such as
 `frip/setup-make`, made as [`frip update`](#frip-update)
 makes its own: nothing you have checked out changes, and nothing is pushed.
 
@@ -1628,6 +1629,25 @@ ignore = ["D107"]           # adds to the shared exceptions
   that does not use it they find nothing.
 - **It leaves out `target-version`**: ruff takes it from `requires-python`.
 
+**pytest, coverage and ty** are not shared: most of their settings are about one project.
+`frip setup tooling` only gives a Python component a first version, together with
+`tooling/ruff`, and never looks at it again:
+
+| File | First version | Needs |
+|---|---|---|
+| `pytest.toml` | tests in `tests/`, and pytest's strict mode | pytest 9.0 |
+| `.coveragerc.toml` | branches count, and `if TYPE_CHECKING:` does not | coverage 7.13 |
+| `ty.toml` | checks `src/` and `tests/`: change it if your code is elsewhere | |
+
+A tool that has settings already, in `pyproject.toml` or in another file, gets none: the
+tools ignore `pyproject.toml` once there is a file of their own, and coverage does not
+say so. To move them there by hand:
+
+- `[tool.pytest.ini_options]` becomes `[pytest]` in `pytest.toml`. There, `addopts` is a list.
+- `[tool.coverage.run]` becomes `[run]` in `.coveragerc.toml`, and `[tool.coverage.report]`
+  becomes `[report]`.
+- `[tool.ty.src]` becomes `[src]` in `ty.toml`.
+
 **golangci-lint** cannot start from another file, so `.golangci.yml` is the same everywhere.
 
 **SwiftLint** adds your lists to those of the shared file:
@@ -1665,8 +1685,8 @@ When you write shared settings, name no repository or path of one. If a hook for
 such files, run it on them before you adopt: a file that a hook changes is `modified`
 from then on.
 
-[TBD] Rust, `.gitignore`, pre-commit, and the settings of tests and
-type checkers ([#47](https://github.com/gotofritz/fripouille/issues/47)).
+[TBD] Rust, `.gitignore` and pre-commit
+([#47](https://github.com/gotofritz/fripouille/issues/47)).
 
 ## Glossary
 

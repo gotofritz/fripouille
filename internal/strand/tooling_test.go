@@ -175,7 +175,7 @@ func TestTooling_wiring(t *testing.T) {
 				t.Errorf("Hides = %q, want settings to move: %v", gaps[0].Hides, tt.hidden)
 			}
 			starters := w.Starters([]string{"golangci-lint", "ruff"}, read)
-			if _, ok := starters[ownRuff]; ok != tt.starter || len(starters) > 1 {
+			if _, ok := starters[ownRuff]; ok != tt.starter || starters["ruff.toml"] != "" {
 				t.Errorf("Starters() = %v, want one: %v", starters, tt.starter)
 			}
 			if tt.starter {

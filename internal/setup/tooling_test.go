@@ -41,10 +41,10 @@ func TestMake_toolingComponent(t *testing.T) {
 	head := strings.Fields(git(t, dir, "ls-tree", "-r", "--name-only", "HEAD"))
 
 	p := plan(t, e.options(t, "tooling", filepath.Join(dir, "tools")))
-	wants(t, describe(p), "add tooling/ruff version 1 to tools on the new branch frip/setup-tooling-tools", "with a first tools/.ruff.toml")
+	wants(t, describe(p), "add tooling/ruff version 1 to tools on the new branch frip/setup-tooling-tools", "with a first tools/.coveragerc.toml, tools/.ruff.toml, tools/pytest.toml and tools/ty.toml")
 	apply(t, p)
 	const branch = "frip/setup-tooling-tools"
-	want := append(slices.Clone(head), "tools/.ruff.toml", "tools/ruff.shared.toml")
+	want := append(slices.Clone(head), "tools/.coveragerc.toml", "tools/.ruff.toml", "tools/pytest.toml", "tools/ruff.shared.toml", "tools/ty.toml")
 	slices.Sort(want)
 	if got := git(t, dir, "ls-tree", "-r", "--name-only", branch); !reflect.DeepEqual(strings.Fields(got), want) {
 		t.Errorf("branch has %s, want %v", got, want)
@@ -84,7 +84,7 @@ func TestPull_toolingHiddenSettings(t *testing.T) {
 	}
 	body := o.gh.pulls["me/music-tools"].Body
 	wants(t, body, "Move the [tool.ruff] settings in pyproject.toml to a new .ruff.toml", extend)
-	if strings.Contains(body, "is yours") {
+	if strings.Contains(body, "is yours, so frip leaves it alone") {
 		t.Errorf("the description speaks of a file that is not there:\n%s", body)
 	}
 }
@@ -184,4 +184,36 @@ func TestPull_toolingOwnESLintFile(t *testing.T) {
 		t.Errorf("eslint.config.js = %q, want it unchanged", got)
 	}
 	wants(t, o.gh.pulls["me/anklipper"].Body, "extension/eslint.config.js is yours", `from "./eslint.shared.js"`, `from "./eslint.extension.js"`, "pnpm add -D")
+}
+
+func TestMake_toolingNewPythonProject(t *testing.T) {
+	e := newEnv(t)
+	e.toolingUnits(t)
+	dir := e.repo(t, "events", pyRepo(nil))
+	p := plan(t, e.options(t, "tooling", dir))
+	wants(t, describe(p), "with a first .coveragerc.toml, .ruff.toml, pytest.toml and ty.toml")
+	apply(t, p)
+	git(t, dir, "merge", "-q", "--ff-only", "frip/setup-tooling")
+	if yml := git(t, dir, "show", "HEAD:.fripouille.yml"); strings.Count(yml, "tooling/") != 1 {
+		t.Errorf("recorded more than ruff: %s", yml)
+	}
+
+	git(t, dir, "rm", "-q", "ty.toml")
+	git(t, dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "chore: use ty as it is")
+	if p := plan(t, e.options(t, "tooling", dir)); len(p.Steps)+len(p.Leave)+len(p.Notes) != 0 {
+		t.Errorf("a file deleted later: %s", describe(p))
+	}
+}
+
+func TestPull_toolingTestSettingsThere(t *testing.T) {
+	o, p := planTooling(t, "music-tools", pyRepo(map[string]string{
+		"pyproject.toml": "[tool.pytest.ini_options]\naddopts = \"-q\"\n", ".coveragerc": "[run]\n", ".ruff.toml": extend + "\n",
+	}))
+	if pull := open(t, p); pull.LeaveOpen == "" {
+		t.Error("the pull request merges by itself")
+	}
+	files := strings.Fields(git(t, filepath.Join(o.remotes, "me", "music-tools.git"), "ls-tree", "--name-only", o.gh.pulls["me/music-tools"].Head))
+	if !slices.Contains(files, "ty.toml") || slices.Contains(files, "pytest.toml") || slices.Contains(files, ".coveragerc.toml") {
+		t.Errorf("the branch has %v", files)
+	}
 }

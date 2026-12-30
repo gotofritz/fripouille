@@ -173,6 +173,14 @@ func hasRuffTable(content string) bool {
 
 func (toolingStrand) Starters(units []string, read func(file string) string) map[string]string {
 	out := ownStarters(units, read)
+	if !contains(units, "ruff") {
+		return out
+	}
+	for _, p := range pythonStarters() {
+		if !p.thereAlready(read) {
+			out[p.file] = p.first
+		}
+	}
 	for _, f := range ruffFiles() {
 		if read(f) != "" {
 			return out
