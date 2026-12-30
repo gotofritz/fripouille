@@ -1,0 +1,118 @@
+# strand-tooling Delta
+
+## MODIFIED Requirements
+
+### Requirement: Tooling files
+The tooling strand SHALL include the files of every tooling unit, and the files of a repository's own that use them (`.ruff.toml`, `ruff.toml`, `.swiftlint.yml`, `tsconfig.json`, `eslint.config.js` and `vitest.config.ts`), outside the folders `frip status` skips.
+
+#### Scenario: Files of a component
+- **WHEN** `nutrisho` has a Python component `server` with `.ruff.toml` and `ruff.shared.toml`
+- **THEN** the `tooling` strand lists both under `server`
+
+#### Scenario: Settings in pyproject.toml
+- **WHEN** an instance has a `pyproject.toml` with a `[tool.ruff]` table
+- **THEN** `pyproject.toml` is not listed under the `tooling` strand
+
+### Requirement: Tooling units
+The tooling units SHALL be `browser-extension`, `eslint`, `golangci-lint`, `ruff`, `swift-format`, `swiftlint` and `typescript`. `ruff` SHALL be made of the file `ruff.shared.toml` and `golangci-lint` of `.golangci.yml`; "Files of the Swift and TypeScript units" says what the others are made of. Each SHALL be held by the component whose folder has its first file.
+
+#### Scenario: Shared file and own file
+- **WHEN** a component has `ruff.shared.toml` and `.ruff.toml`
+- **THEN** the unit `tooling/ruff` is made of `ruff.shared.toml` only
+
+#### Scenario: Not a unit
+- **WHEN** the user runs `frip adopt tooling prettier`
+- **THEN** frip exits with a non-zero status naming the seven units, and nothing changes
+
+### Requirement: Missing tooling units
+`frip status` SHALL list a tooling unit as missing from every component that should have it, when neither the component nor a component folder above it has it, the component does not declare it under `not_needed`, and the hub has a version of it. It does not matter whether the component has any file of the strand. "Who should have which tooling unit" says which units a component should have.
+
+#### Scenario: Settings in pyproject.toml only
+- **WHEN** the hub has a version of `tooling/ruff`, and `music-tools` is in Python and has its ruff settings in `pyproject.toml`
+- **THEN** `ruff` is listed as missing for `music-tools`
+
+#### Scenario: Another language
+- **WHEN** the hub has versions of every tooling unit, and `griot` is in Rust
+- **THEN** no tooling unit is listed as missing for `griot`
+
+#### Scenario: Not needed
+- **WHEN** `yarkie` declares `not_needed: { tools: [tooling/ruff] }` and has no `ruff.shared.toml`
+- **THEN** `ruff` is not listed as missing for `tools`
+
+## ADDED Requirements
+
+### Requirement: Who should have which tooling unit
+A component in Python SHALL be expected to have `ruff`, one in Go `golangci-lint`, one in Swift `swiftlint` and `swift-format`, and one in TypeScript `typescript` and `eslint`. A component with the function `browser-extension` SHALL be expected to have the unit `browser-extension` as well.
+
+#### Scenario: Extension
+- **WHEN** the hub has versions of every tooling unit, and `extension` is a browser extension in TypeScript with none of them
+- **THEN** `browser-extension`, `eslint` and `typescript` are listed as missing for `extension`
+
+#### Scenario: TypeScript that is no extension
+- **WHEN** the hub has versions of every tooling unit, and `ui` is a web page in TypeScript with none of them
+- **THEN** `eslint` and `typescript` are listed as missing for `ui`, and `browser-extension` is not
+
+### Requirement: Files of the Swift and TypeScript units
+These units SHALL be made of these files, the first of which makes the unit exist:
+
+- `swiftlint`: `swiftlint.shared.yml`, `Tests/.swiftlint.yml`
+- `swift-format`: `.swift-format`
+- `typescript`: `tsconfig.shared.json`
+- `eslint`: `eslint.shared.js`
+- `browser-extension`: `eslint.extension.js`, `vitest.extension.js`, `svelte.config.js`, `.prettierrc.json`, and `fake-browser.setup.ts` and `testing-library.setup.ts` in `tests/setup/`
+
+#### Scenario: Unit of several files
+- **WHEN** a component has `eslint.extension.js`, `svelte.config.js` and `eslint.config.js`
+- **THEN** the unit `tooling/browser-extension` is made of the first two
+
+### Requirement: Shared Swift settings that are not used
+When a component has `swiftlint` and its `.swiftlint.yml` lacks the line `parent_config: swiftlint.shared.yml`, `frip status` SHALL report an issue naming the file and the line. frip SHALL NOT change the file.
+
+#### Scenario: Parent not named
+- **WHEN** `luthor` has `swiftlint.shared.yml` and a `.swiftlint.yml` without `parent_config`
+- **THEN** its `issues` name `.swiftlint.yml` and the line
+
+### Requirement: Shared TypeScript settings that are not used
+`frip status` SHALL report an issue, naming the file and what it lacks, when a component has a unit and its own file does not name the shared one. frip SHALL look for the text, and SHALL NOT interpret, run or change the file.
+
+- `typescript`: `tsconfig.json` names `./tsconfig.shared.json`
+- `eslint`: `eslint.config.js` names `./eslint.shared.js`
+- `browser-extension`: `eslint.config.js` names `./eslint.extension.js`, and `vitest.config.ts` names `./vitest.extension.js`
+
+#### Scenario: One of two files
+- **WHEN** a component's `eslint.config.js` imports `./eslint.extension.js`, and its `vitest.config.ts` does not import `./vitest.extension.js`
+- **THEN** the issue names `vitest.config.ts` only
+
+#### Scenario: Own settings beside the shared ones
+- **WHEN** `tsconfig.json` extends `./.wxt/tsconfig.json` and `./tsconfig.shared.json`, and sets an option of its own
+- **THEN** no issue is reported about it
+
+### Requirement: Swift and TypeScript starters
+When `frip setup tooling` adds one of these units to a component that lacks the unit's own file, it SHALL add a first version of that file which uses every tooling unit the component then has. It SHALL leave a file that is there as it is, print what to add and, with `--pr`, put that in the pull request's text and leave the pull request open.
+
+#### Scenario: New Swift project
+- **WHEN** a Swift component has no SwiftLint settings and the user runs `frip setup tooling`
+- **THEN** the new branch has the unit's files, and a `.swiftlint.yml` with `parent_config: swiftlint.shared.yml`
+
+#### Scenario: New web page
+- **WHEN** a component in TypeScript that is no browser extension has no `eslint.config.js`
+- **THEN** the first `eslint.config.js` imports `./eslint.shared.js` and not `./eslint.extension.js`
+
+#### Scenario: New extension
+- **WHEN** a browser extension has neither `eslint.config.js` nor `vitest.config.ts`
+- **THEN** the first `eslint.config.js` imports both shared files, with what turns off Prettier's rules last, and the first `vitest.config.ts` imports `./vitest.extension.js`
+
+#### Scenario: Own settings there
+- **WHEN** `anklipper` has an `eslint.config.js` that does not import the shared file, and the user runs `frip setup tooling --pr`
+- **THEN** its `eslint.config.js` is unchanged, and the pull request's text has the import to add
+
+### Requirement: Packages the shared settings import
+When `frip setup tooling` adds `eslint` or `browser-extension`, it SHALL list the packages that the unit's files import and the component's `package.json` does not name, and say when `package.json` lacks `"type": "module"`. It SHALL NOT change `package.json` or install anything.
+
+#### Scenario: Package missing
+- **WHEN** `package.json` does not name `eslint-config-prettier`, and the user runs `frip setup tooling eslint --pr`
+- **THEN** the pull request's text says to install `eslint-config-prettier`, and it stays open
+
+#### Scenario: All there
+- **WHEN** `package.json` names every package and has `"type": "module"`
+- **THEN** nothing is said about packages
