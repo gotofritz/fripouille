@@ -79,6 +79,8 @@ deny() {
   case "$1" in
     make/*) own="A target or setting of this repository's own goes in the Makefile beside the mk folder: settings above the include lines, targets below them." ;;
     github/settings) own="This repository's own settings go in infra/main.tf." ;;
+    tooling/ruff) own="This repository's own ruff settings go in the .ruff.toml or ruff.toml beside it, which extends it." ;;
+    tooling/*) own="An exception goes in the code, such as //nolint with a reason in Go." ;;
     github/*) own="What only this repository needs goes in another workflow." ;;
     *) own="What only this repository needs goes in its AGENTS.md, which wins over the shared rules, or in a skill or hook with another name." ;;
   esac
