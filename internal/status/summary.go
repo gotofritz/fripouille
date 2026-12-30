@@ -136,7 +136,13 @@ func issues(strandName string, is *InstanceStrand) []string {
 		}
 	}
 	for _, file := range sortedKeys(is.Lacks) {
-		out = append(out, fmt.Sprintf("%s .: %s lacks %s", strandName, file, strings.Join(is.Lacks[file], ", ")))
+		comp := "."
+		for c := range is.Components {
+			if strings.HasPrefix(file, c+"/") && (comp == "." || len(c) > len(comp)) {
+				comp = c
+			}
+		}
+		out = append(out, fmt.Sprintf("%s %s: %s lacks %s", strandName, comp, file, strings.Join(is.Lacks[file], ", ")))
 	}
 	return out
 }

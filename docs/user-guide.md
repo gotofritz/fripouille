@@ -1148,7 +1148,7 @@ It writes nothing and runs before `frip init`:
 config:  none (defaults)
 store:   ~/.local/share/fripouille
 root:    ~/work
-strands: agents, github, make
+strands: agents, github, make, tooling
 ```
 
 It exits with a non-zero status when something is wrong, such as no store

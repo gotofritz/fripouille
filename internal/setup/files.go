@@ -275,7 +275,7 @@ func (f *filesPlanner) makefileStarter(ctx context.Context, owned []string, unit
 // wiringStarters adds the files that name the units, those that are not there,
 // and returns what the user's own lack.
 func (f *filesPlanner) wiringStarters(ctx context.Context, w strand.Wirer, units []string) []Manual {
-	starters := w.Starters(units)
+	starters := w.Starters(units, func(p string) string { return f.read(ctx, p) })
 	for _, p := range sortedKeys(starters) {
 		if !slices.Contains(f.in.Files, p) {
 			f.start(p, starters[p])

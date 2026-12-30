@@ -48,6 +48,7 @@ func TestAgents_includes(t *testing.T) {
 func TestStrands_noSharedPath(t *testing.T) {
 	for _, path := range []string{
 		"AGENTS.md", "Makefile", "mk/go.mk", ".github/workflows/ci.yml", "infra/main.tf", ".mcp.json",
+		".ruff.toml", "ui/ruff.shared.toml", ".golangci.yml", ".agents/skills/x/ruff.toml",
 		".agents/skills/x/Makefile", ".claude/skills/x/go.mk", ".gemini/x/main.tf", ".claude/x/prod.tfvars",
 	} {
 		var in []string
@@ -201,7 +202,7 @@ func TestAgents_gaps(t *testing.T) {
 func TestAgents_starters(t *testing.T) {
 	w := wirer(t)
 	units := []string{"common", "deai", "openspec", "python", "tdd", "troglodyte"}
-	got := w.Starters(units)
+	got := w.Starters(units, nil)
 	if len(got) != 3 || got["CLAUDE.md"] != "@AGENTS.md\n" {
 		t.Errorf("starters = %v", got)
 	}
@@ -228,7 +229,7 @@ func TestAgents_starters(t *testing.T) {
 	if strings.Contains(got[".claude/settings.json"], "troglodyte-config.sh") {
 		t.Error("the settings run a helper")
 	}
-	if got := w.Starters([]string{"deai"}); len(got) != 0 {
+	if got := w.Starters([]string{"deai"}, nil); len(got) != 0 {
 		t.Errorf("starters for a skill alone = %v, want none", got)
 	}
 }

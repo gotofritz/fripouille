@@ -4,14 +4,14 @@ Test first (see the `tdd` skill).
 
 ## 1. The strand (`internal/strand`)
 
-- [ ] 1.1 The files of the tooling strand, and `tooling` in `All()`; tests for each file name and that no path belongs to two strands
-- [ ] 1.2 The table of units, with the language each is for: `Units`, `UnitNames`, `Main`, `NotUnit` and `Expected`; tests for a component in each language and in none
-- [ ] 1.3 Ruff's wiring: `Gaps` and `Starters`, from `.ruff.toml`, `ruff.toml` and `pyproject.toml`; table tests for each scenario of "Shared ruff settings that are not used" and "Ruff starter"
+- [x] 1.1 The files of the tooling strand, and `tooling` in `All()`; tests for each file name and that no path belongs to two strands
+- [x] 1.2 The table of units, with the language each is for: `Units`, `UnitNames`, `Main`, `NotUnit` and `Expected`; tests for a component in each language and in none
+- [x] 1.3 Ruff's wiring: `Gaps` and `Starters`, from `.ruff.toml`, `ruff.toml` and `pyproject.toml`; table tests for each scenario of "Shared ruff settings that are not used" and "Ruff starter"
 
 ## 2. Status
 
-- [ ] 2.1 Missing units also for a component with no file of the strand; tests with settings only in `pyproject.toml`
-- [ ] 2.2 Wiring checked in every component, with paths from the instance's top folder; a test with the component `server`, and the agents tests unchanged
+- [x] 2.1 Missing units also for a component with no file of the strand; tests with settings only in `pyproject.toml`
+- [x] 2.2 Wiring checked in every component, with paths from the instance's top folder; a test with the component `server`, and the agents tests unchanged
 
 ## 3. Setup, adopt and update
 
