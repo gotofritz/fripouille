@@ -4,7 +4,8 @@
   "strands": [
     "agents",
     "github",
-    "make"
+    "make",
+    "tooling"
   ],
   "by_instance": {
     "api": {
@@ -70,7 +71,8 @@
               }
             }
           }
-        }
+        },
+        "tooling": null
       }
     },
     "worker": {
@@ -133,7 +135,8 @@
               ]
             }
           }
-        }
+        },
+        "tooling": null
       }
     }
   },
@@ -253,6 +256,13 @@
           }
         }
       }
+    },
+    "tooling": {
+      "without": [
+        "api",
+        "worker"
+      ],
+      "groups": {}
     }
   }
 }

@@ -93,6 +93,23 @@ func TestAdopt(t *testing.T) {
 	}
 }
 
+func TestAdopt_notAToolingUnit(t *testing.T) {
+	e := newEnv(t)
+	dir := filepath.Join(e.root, "api")
+	includeRepo(t, dir)
+	_, err := runAdopt(t, dir, "tooling", "eslint")
+	if err == nil || !strings.Contains(err.Error(), "its units are golangci-lint and ruff") {
+		t.Errorf("error = %v, want the units named", err)
+	}
+	e.storeClean(t)
+	if out, err := exec.Command("git", "-C", dir, "status", "--porcelain").Output(); err != nil || len(out) != 0 {
+		t.Errorf("repository status = %q, %v", out, err)
+	}
+	if h := e.hub(t); len(h.Units) != 0 {
+		t.Errorf("hub units = %+v", h.Units)
+	}
+}
+
 func TestAdopt_thenStatus(t *testing.T) {
 	e := newEnv(t)
 	dir := filepath.Join(e.root, "api")

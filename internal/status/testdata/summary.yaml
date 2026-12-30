@@ -4,6 +4,7 @@ strands:
   - agents
   - github
   - make
+  - tooling
 by_instance:
   api:
     path: /home/me/work/api
@@ -53,3 +54,5 @@ by_strand:
       test:
         - api/.
         - worker/.
+  tooling:
+    files: {}

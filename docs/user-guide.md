@@ -19,6 +19,7 @@ it works, how to do the usual tasks, and what each command does.
   - [Onboard a folder of repositories](#onboard-a-folder-of-repositories)
   - [Bring a repository onto the shared includes](#bring-a-repository-onto-the-shared-includes)
   - [Bring a repository onto the shared agent setup](#bring-a-repository-onto-the-shared-agent-setup)
+  - [Bring a repository onto the shared tool settings](#bring-a-repository-onto-the-shared-tool-settings)
   - [Improve something once and copy it everywhere](#improve-something-once-and-copy-it-everywhere)
   - [Resolve an update conflict](#resolve-an-update-conflict)
   - [Seed a new repository](#seed-a-new-repository)
@@ -43,6 +44,7 @@ it works, how to do the usual tasks, and what each command does.
   - [GitHub settings](#github-settings)
   - [Shared workflows](#shared-workflows)
   - [Agent setup](#agent-setup)
+  - [Tool settings](#tool-settings)
 - [Glossary](#glossary)
 
 ## Introduction
@@ -58,10 +60,10 @@ that part in one repository, you **adopt** it as the next version, and frip
 **updates** the other repositories, merging it with any edits they have of
 their own.
 
-What frip can compare and copy is called a **strand**. There are three:
+What frip can compare and copy is called a **strand**. There are four:
 **make**, your Makefiles, **github**, your workflows and the repository
-settings kept as Terraform, and **agents**, the rules, skills and hooks of your
-coding agents.
+settings kept as Terraform, **agents**, the rules, skills and hooks of your
+coding agents, and **tooling**, the settings of your linters.
 
 Three things to know before you start:
 
@@ -386,6 +388,37 @@ agent can do that.
 
 Do one repository first, and look at how your agent works in it before the others.
 
+### Bring a repository onto the shared tool settings
+
+`frip setup tooling` gives a component the [linter settings](#tool-settings) it is
+missing.
+
+1. **Open the pull request**, in the component's folder:
+
+   ```bash
+   cd ~/work/worker && frip setup tooling --pr
+   ```
+
+   For Go, it replaces the `.golangci.yml` that is there. For Python, it adds
+   `ruff.shared.toml`, and its description has the line to add to your own settings.
+
+2. **For Python, add the line** at the top of `.ruff.toml`, on the pull request's branch:
+
+   ```toml
+   extend = "ruff.shared.toml"
+   ```
+
+   If ruff's settings are in `pyproject.toml`, move them to a new `.ruff.toml` first: the
+   names of the tables lose their `tool.ruff`, so `[tool.ruff.lint]` becomes `[lint]`.
+
+3. **Take out what the shared file now says.** Keep your exceptions, and write the rules
+   of your own under `extend-select`: `select` replaces the shared list.
+
+4. **Run `make lint`**, and correct what it finds. If that is too much for one pull
+   request, keep `select` for now with the rules you had, and add the others later.
+
+5. **Merge.** `frip status --tooling` then has no issue left for the component.
+
 ### Improve something once and copy it everywhere
 
 Say you improve the `lint` target in `api`, and want it in every Go repository.
@@ -497,6 +530,9 @@ If the new version removed helper files, delete them by hand: `cp` does not.
    [GitHub settings](#github-settings) and [shared workflows](#shared-workflows).
 5. If you work with coding agents, run `frip setup agents` for the
    [shared rules, skills and hooks](#agent-setup).
+
+6. For Python or Go, run `frip setup tooling` for the
+   [linter settings](#tool-settings).
 
 From then on `frip update` keeps it current, like the others.
 
@@ -882,6 +918,16 @@ entry under `lacks` with `--verbose`:
 agents .: AGENTS.md lacks @.agents/rules/tdd.md
 ```
 
+The tooling strand reads every `ruff.shared.toml`, `.ruff.toml`, `ruff.toml` and
+`.golangci.yml`. Its units are under [Tool settings](#tool-settings). They belong to a
+component, and one is missing even from a component with none of these files, such as a
+Python one with its settings in `pyproject.toml`. When ruff's own file does not extend
+the shared one, there is an issue:
+
+```text
+tooling server: server/.ruff.toml lacks extend = "ruff.shared.toml"
+```
+
 The summary is made to be piped to `yq`: see
 [Ask questions with yq](#ask-questions-with-yq).
 
@@ -932,14 +978,15 @@ frip setup make --component ui         # another component
 frip setup github                      # shared workflows, and the settings with what they need
 frip setup github pr-title             # only that unit
 frip setup agents                      # rules, skills and hooks for coding agents
+frip setup tooling                     # linter settings, for the component you are in
 frip setup make --pr                   # open a pull request instead
 frip setup github --pr                 # in the root: every repository that lacks something
 ```
 
 It adds the units the repository is missing, in the store's latest version, and a
 first version of the files that are its own when there are none: the `Makefile`,
-`infra/main.tf` and `infra/imports.tf`, or `AGENTS.md`, `CLAUDE.md` and
-`.claude/settings.json`. All of it is one commit on a new branch, such as
+`infra/main.tf` and `infra/imports.tf`, `AGENTS.md`, `CLAUDE.md` and
+`.claude/settings.json`, or `.ruff.toml`. All of it is one commit on a new branch, such as
 `frip/setup-make`, made as [`frip update`](#frip-update)
 makes its own: nothing you have checked out changes, and nothing is pushed.
 
@@ -947,7 +994,7 @@ On a terminal frip lists everything it will do, including the files it replaces,
 asks once. Without a terminal it only prints the list, unless you pass `--yes`.
 What is there already is left alone, so you can run it again at any time, and so are
 units under `not_needed`. A shared include that is there but not recorded is left alone
-too. A github or agents unit that is not recorded is replaced by the shared one.
+too. A github, agents or tooling unit that is not recorded is replaced by the shared one.
 
 If the branch already exists, frip adds no files. Merge the branch, or delete it to
 start again.
@@ -969,8 +1016,8 @@ leaves your copy as it is, asks once, and needs `gh`, signed in.
 - **What is left for you is in its description**, such as the lines for your
   `Makefile` or `AGENTS.md`. Add them on its branch before you merge.
 - **`frip setup github --pr` and `frip setup agents --pr` cover every repository** when you run it outside one, or
-  with `--all`. It asks one question for all of them. `frip setup make` works on one
-  repository at a time.
+  with `--all`. It asks one question for all of them. `frip setup make` and
+  `frip setup tooling` work on one repository at a time.
 - **You choose the repositories from a list first**, unless you pass `--all` or `--yes`;
   see [below](#choosing-the-repositories).
 - **A repository that needs you is skipped**, with the command to run in it: one that
@@ -1023,6 +1070,7 @@ frip adopt make typescript --component ui      # another component
 frip adopt github settings                     # the whole repository's settings
 frip adopt github pr-title                     # a shared workflow
 frip adopt agents tdd                          # a skill with its rule and hook
+frip adopt tooling ruff                        # ruff.shared.toml of the component you are in
 frip adopt make/go github/audit-go             # several at once
 frip adopt make go --pr                        # open a pull request that records it
 ```
@@ -1148,7 +1196,7 @@ It writes nothing and runs before `frip init`:
 config:  none (defaults)
 store:   ~/.local/share/fripouille
 root:    ~/work
-strands: agents, github, make
+strands: agents, github, make, tooling
 ```
 
 It exits with a non-zero status when something is wrong, such as no store
@@ -1535,6 +1583,48 @@ done
 
 A `statusLine` in a repository's `.claude/settings.json` replaces yours, so take it out
 there.
+
+### Tool settings
+
+The rules of a linter are written once, and what a repository does differently stays
+in the repository:
+
+| Unit | File | For | The repository's own |
+|---|---|---|---|
+| `tooling/ruff` | `ruff.shared.toml` | a component in Python | `.ruff.toml` or `ruff.toml`, which extends it |
+| `tooling/golangci-lint` | `.golangci.yml` | a component in Go | `//nolint` in the code, with a reason |
+
+**ruff** reads one file, which can start from another:
+
+```toml
+extend = "ruff.shared.toml"
+
+[lint]
+extend-select = ["T20"]     # adds to the shared rules
+ignore = ["D107"]           # adds to the shared exceptions
+
+[lint.extend-per-file-ignores]
+"src/tools/cli.py" = ["T201"]
+```
+
+- **Use `extend-select`, not `select`.** `select` replaces the shared list, and frip does not
+  notice.
+- **The two files lie side by side.** ruff reads the patterns of a shared file, such as
+  `tests/**`, from that file's folder.
+- **ruff ignores `[tool.ruff]` in `pyproject.toml` once there is a `.ruff.toml`.** So
+  `frip setup` writes a first `.ruff.toml` only when there is no such table.
+- **The shared file has the rules for every framework**, such as Django's. In a repository
+  that does not use it they find nothing.
+- **It leaves out `target-version`**: ruff takes it from `requires-python`.
+
+**golangci-lint** cannot start from another file, so `.golangci.yml` is the same everywhere.
+
+When you write shared settings, name no repository or path of one. If a hook formats
+such files, run it on them before you adopt: a file that a hook changes is `modified`
+from then on.
+
+[TBD] TypeScript, Rust and Swift, `.gitignore`, pre-commit, and the settings of tests and
+type checkers ([#47](https://github.com/gotofritz/fripouille/issues/47)).
 
 ## Glossary
 

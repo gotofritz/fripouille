@@ -4,6 +4,7 @@ strands:
   - agents
   - github
   - make
+  - tooling
 by_instance:
   api:
     path: /home/me/work/api
@@ -51,6 +52,7 @@ by_instance:
                 file: Makefile
                 kind: required
                 fingerprint: sha256:57d3973f34968810
+      tooling: null
   worker:
     path: /home/me/work/worker
     github: ""
@@ -94,6 +96,7 @@ by_instance:
               - help
               - install
               - qa
+      tooling: null
 new: {}
 missing: {}
 by_strand:
@@ -164,3 +167,8 @@ by_strand:
             - worker/.
           qa:
             - worker/.
+  tooling:
+    without:
+      - api
+      - worker
+    groups: {}
