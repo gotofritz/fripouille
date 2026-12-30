@@ -1,7 +1,6 @@
 package strand
 
 import (
-	"path"
 	"slices"
 	"strings"
 )
@@ -21,26 +20,60 @@ const (
 // pyproject.toml, when there is none of them.
 func ruffFiles() []string { return []string{ruffFile, "ruff.toml"} }
 
-// toolingUnit is a unit of the tooling strand: one file, for components in one
-// language.
+// toolingUnit is a unit of the tooling strand, for components in a language or
+// with a function.
 type toolingUnit struct {
-	name, file, language string
+	name string
+	// files are the unit's. The first makes it exist.
+	files []string
+	// languages and functions are those it is for; nil when any will do.
+	languages, functions []string
+	// packages are those its files need, by the names in package.json.
+	packages []string
 }
 
 // toolingUnits are the units, sorted by name.
 func toolingUnits() []toolingUnit {
+	typescript := []string{"typescript"}
 	return []toolingUnit{
-		{name: "golangci-lint", file: ".golangci.yml", language: "go"},
-		{name: "ruff", file: ruffShared, language: "python"},
+		{
+			name: "browser-extension",
+			files: []string{
+				eslintExtension, vitestExtension, "vitest.extension.d.ts", "svelte.config.js", ".prettierrc.json",
+				"tests/setup/fake-browser.setup.ts", "tests/setup/testing-library.setup.ts",
+			},
+			functions: []string{"browser-extension"},
+			packages: []string{
+				"@sveltejs/vite-plugin-svelte", "@testing-library/jest-dom", "@testing-library/svelte", "@vitest/coverage-v8",
+				"eslint-plugin-svelte", "globals", "jsdom", "prettier-plugin-svelte", "svelte", "typescript-eslint", "vitest", "wxt",
+			},
+		},
+		{
+			name: "eslint", files: []string{eslintShared}, languages: typescript,
+			packages: []string{"@eslint/js", "eslint", "eslint-config-prettier", "typescript-eslint"},
+		},
+		{name: "golangci-lint", files: []string{".golangci.yml"}, languages: []string{"go"}},
+		{name: "ruff", files: []string{ruffShared}, languages: []string{"python"}},
+		{name: "swift-format", files: []string{".swift-format"}, languages: []string{"swift"}},
+		{name: "swiftlint", files: []string{swiftlintShared, "Tests/.swiftlint.yml"}, languages: []string{"swift"}},
+		{name: "typescript", files: []string{tsconfigShared}, languages: typescript},
 	}
 }
 
 func (toolingStrand) Name() string { return "tooling" }
 
 func (toolingStrand) Includes(rel string) bool {
-	base := path.Base(rel)
-	return !inAgentFolder(rel) && (contains(ruffFiles(), base) ||
-		slices.ContainsFunc(toolingUnits(), func(u toolingUnit) bool { return u.file == base }))
+	if inAgentFolder(rel) {
+		return false
+	}
+	files := ruffFiles()
+	for _, o := range ownFiles() {
+		files = append(files, o.names...)
+	}
+	for _, u := range toolingUnits() {
+		files = append(files, u.files...)
+	}
+	return slices.ContainsFunc(files, func(f string) bool { return rel == f || strings.HasSuffix(rel, "/"+f) })
 }
 
 func (toolingStrand) UnitNames([]string) []string {
@@ -60,21 +93,26 @@ func toolingNames(keep func(toolingUnit) bool) []string {
 func (toolingStrand) Units(files, _ []string) []Unit {
 	var out []Unit
 	for _, u := range toolingUnits() {
-		if contains(files, u.file) {
-			out = append(out, Unit{Name: u.name, Main: u.file, Files: []string{u.file}, Scope: []string{u.file}})
+		if !contains(files, u.files[0]) {
+			continue
 		}
+		there := slices.DeleteFunc(slices.Clone(u.files), func(f string) bool { return !contains(files, f) })
+		slices.Sort(there)
+		out = append(out, Unit{Name: u.name, Main: u.files[0], Files: there, Scope: u.files})
 	}
 	return out
 }
 
 func (toolingStrand) Expected(p Place) []string {
-	return toolingNames(func(u toolingUnit) bool { return contains(p.Languages, u.language) })
+	return toolingNames(func(u toolingUnit) bool {
+		return (u.languages == nil || overlaps(u.languages, p.Languages)) && (u.functions == nil || overlaps(u.functions, p.Functions))
+	})
 }
 
 func (toolingStrand) Main(name string) string {
 	for _, u := range toolingUnits() {
 		if u.name == name {
-			return u.file
+			return u.files[0]
 		}
 	}
 	return ""
@@ -87,6 +125,10 @@ func (s toolingStrand) NotUnit(name string, languages []string) string {
 // Gaps looks for the text of the line and of the table, and does not interpret
 // the files.
 func (toolingStrand) Gaps(units []string, read func(file string) string) []Gap {
+	return append(ruffGaps(units, read), ownGaps(units, read)...)
+}
+
+func ruffGaps(units []string, read func(file string) string) []Gap {
 	if !contains(units, "ruff") {
 		return nil
 	}
@@ -129,17 +171,26 @@ func hasRuffTable(content string) bool {
 	})
 }
 
-func (s toolingStrand) Starters(units []string, read func(file string) string) map[string]string {
+func (toolingStrand) Starters(units []string, read func(file string) string) map[string]string {
+	out := ownStarters(units, read)
+	if !contains(units, "ruff") {
+		return out
+	}
+	for _, p := range pythonStarters() {
+		if !p.thereAlready(read) {
+			out[p.file] = p.first
+		}
+	}
 	for _, f := range ruffFiles() {
 		if read(f) != "" {
-			return nil
+			return out
 		}
 	}
-	for _, g := range s.Gaps(units, read) {
+	for _, g := range ruffGaps(units, read) {
 		if g.Hides == "" {
-			return map[string]string{g.File: "# The shared rules. frip manages that file: what this repository does\n" +
-				"# differently goes below. To add rules, use extend-select: select would\n# replace the shared list.\n" + extendLine + "\n"}
+			out[g.File] = "# The shared rules. frip manages that file: what this repository does\n" +
+				"# differently goes below. To add rules, use extend-select: select would\n# replace the shared list.\n" + extendLine + "\n"
 		}
 	}
-	return nil
+	return out
 }

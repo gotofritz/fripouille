@@ -399,10 +399,12 @@ missing.
    cd ~/work/worker && frip setup tooling --pr
    ```
 
-   For Go, it replaces the `.golangci.yml` that is there. For Python, it adds
-   `ruff.shared.toml`, and its description has the line to add to your own settings.
+   For Go, it replaces the `.golangci.yml` that is there. For Python,
+   Swift and TypeScript, it adds the shared files, and its description has the lines to add
+   to your own.
 
-2. **For Python, add the line** at the top of `.ruff.toml`, on the pull request's branch:
+2. **Add the lines** on the pull request's branch. For Python it is one, at the top of
+   `.ruff.toml`:
 
    ```toml
    extend = "ruff.shared.toml"
@@ -411,10 +413,12 @@ missing.
    If ruff's settings are in `pyproject.toml`, move them to a new `.ruff.toml` first: the
    names of the tables lose their `tool.ruff`, so `[tool.ruff.lint]` becomes `[lint]`.
 
+   For TypeScript, the description also has the packages to install.
+
 3. **Take out what the shared file now says.** Keep your exceptions, and write the rules
    of your own under `extend-select`: `select` replaces the shared list.
 
-4. **Run `make lint`**, and correct what it finds. If that is too much for one pull
+4. **Run `make lint`** (for a browser extension, `make qa`), and correct what it finds. If that is too much for one pull
    request, keep `select` for now with the rules you had, and add the others later.
 
 5. **Merge.** `frip status --tooling` then has no issue left for the component.
@@ -531,8 +535,9 @@ If the new version removed helper files, delete them by hand: `cp` does not.
 5. If you work with coding agents, run `frip setup agents` for the
    [shared rules, skills and hooks](#agent-setup).
 
-6. For Python or Go, run `frip setup tooling` for the
-   [linter settings](#tool-settings).
+6. For Python, Go, Swift or TypeScript, run `frip setup tooling` for the
+   [linter settings](#tool-settings). In Python you also get a first `pytest.toml`,
+   `.coveragerc.toml` and `ty.toml`.
 
 From then on `frip update` keeps it current, like the others.
 
@@ -918,10 +923,10 @@ entry under `lacks` with `--verbose`:
 agents .: AGENTS.md lacks @.agents/rules/tdd.md
 ```
 
-The tooling strand reads every `ruff.shared.toml`, `.ruff.toml`, `ruff.toml` and
-`.golangci.yml`. Its units are under [Tool settings](#tool-settings). They belong to a
+The tooling strand reads the shared files under [Tool settings](#tool-settings), and your
+own files that use them. Its units belong to a
 component, and one is missing even from a component with none of these files, such as a
-Python one with its settings in `pyproject.toml`. When ruff's own file does not extend
+Python one with its settings in `pyproject.toml`. When your own file does not use
 the shared one, there is an issue:
 
 ```text
@@ -986,7 +991,7 @@ frip setup github --pr                 # in the root: every repository that lack
 It adds the units the repository is missing, in the store's latest version, and a
 first version of the files that are its own when there are none: the `Makefile`,
 `infra/main.tf` and `infra/imports.tf`, `AGENTS.md`, `CLAUDE.md` and
-`.claude/settings.json`, or `.ruff.toml`. All of it is one commit on a new branch, such as
+`.claude/settings.json`, or the files that use the [tool settings](#tool-settings). All of it is one commit on a new branch, such as
 `frip/setup-make`, made as [`frip update`](#frip-update)
 makes its own: nothing you have checked out changes, and nothing is pushed.
 
@@ -1592,6 +1597,14 @@ in the repository:
 |---|---|---|---|
 | `tooling/ruff` | `ruff.shared.toml` | a component in Python | `.ruff.toml` or `ruff.toml`, which extends it |
 | `tooling/golangci-lint` | `.golangci.yml` | a component in Go | `//nolint` in the code, with a reason |
+| `tooling/swiftlint` | `swiftlint.shared.yml`, `Tests/.swiftlint.yml` | a component in Swift | `.swiftlint.yml`, which names it as its parent |
+| `tooling/swift-format` | `.swift-format` | a component in Swift | nothing: it is the same everywhere |
+| `tooling/typescript` | `tsconfig.shared.json` | a component in TypeScript | `tsconfig.json`, which extends it |
+| `tooling/eslint` | `eslint.shared.js` | a component in TypeScript | `eslint.config.js`, which imports it |
+| `tooling/browser-extension` | `eslint.extension.js`, `vitest.extension.js` with its types, `svelte.config.js`, `.prettierrc.json`, and two files in `tests/setup/` | a browser extension | `eslint.config.js` and `vitest.config.ts`, which import them |
+
+When a file of your own is missing, `frip setup tooling` writes a first one that uses the
+shared files. One that is there it leaves alone, and says what to add.
 
 **ruff** reads one file, which can start from another:
 
@@ -1616,14 +1629,64 @@ ignore = ["D107"]           # adds to the shared exceptions
   that does not use it they find nothing.
 - **It leaves out `target-version`**: ruff takes it from `requires-python`.
 
+**pytest, coverage and ty** are not shared: most of their settings are about one project.
+`frip setup tooling` only gives a Python component a first version, together with
+`tooling/ruff`, and never looks at it again:
+
+| File | First version | Needs |
+|---|---|---|
+| `pytest.toml` | tests in `tests/`, and pytest's strict mode | pytest 9.0 |
+| `.coveragerc.toml` | branches count, and `if TYPE_CHECKING:` does not | coverage 7.13 |
+| `ty.toml` | checks `src/` and `tests/`: change it if your code is elsewhere | |
+
+A tool that has settings already, in `pyproject.toml` or in another file, gets none: the
+tools ignore `pyproject.toml` once there is a file of their own, and coverage does not
+say so. To move them there by hand:
+
+- `[tool.pytest.ini_options]` becomes `[pytest]` in `pytest.toml`. There, `addopts` is a list.
+- `[tool.coverage.run]` becomes `[run]` in `.coveragerc.toml`, and `[tool.coverage.report]`
+  becomes `[report]`.
+- `[tool.ty.src]` becomes `[src]` in `ty.toml`.
+
 **golangci-lint** cannot start from another file, so `.golangci.yml` is the same everywhere.
+
+**SwiftLint** adds your lists to those of the shared file:
+
+```yaml
+parent_config: swiftlint.shared.yml
+included: [Sources, Tests, App]
+```
+
+Run it without `--config`, or it skips `Tests/.swiftlint.yml`.
+
+**TypeScript** takes several files in `extends`, and the last one wins:
+
+```json
+{ "extends": ["./.wxt/tsconfig.json", "./tsconfig.shared.json"] }
+```
+
+**ESLint and Vitest** settings are JavaScript, and import the shared ones. This is an
+extension's `eslint.config.js`:
+
+```js
+import { domain, extension } from "./eslint.extension.js";
+import { first, last } from "./eslint.shared.js";
+
+export default [...first, ...extension, domain(["src/core/**/*.ts"]), ...last];
+```
+
+- **Your own rules go before `...last`**, which turns off what Prettier decides.
+- **`domain` takes the folders that must not know the browser or Svelte.** The rule is
+  shared, the folders are yours.
+- **The shared files need packages, and `"type": "module"`.** frip installs nothing: `frip
+  setup tooling` and `frip status` name what `package.json` lacks.
 
 When you write shared settings, name no repository or path of one. If a hook formats
 such files, run it on them before you adopt: a file that a hook changes is `modified`
 from then on.
 
-[TBD] TypeScript, Rust and Swift, `.gitignore`, pre-commit, and the settings of tests and
-type checkers ([#47](https://github.com/gotofritz/fripouille/issues/47)).
+[TBD] Rust, `.gitignore` and pre-commit
+([#47](https://github.com/gotofritz/fripouille/issues/47)).
 
 ## Glossary
 
