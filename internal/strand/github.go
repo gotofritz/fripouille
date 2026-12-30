@@ -36,8 +36,8 @@ type githubUnit struct {
 	main string
 	// scope are the files and folders that hold every file of the unit.
 	scope []string
-	// languages are those it is for; nil when it is for every repository.
-	languages []string
+	// languages and functions are those it is for; nil when it is for all.
+	languages, functions []string
 	// macOS is true when it is only for a repository with a job on macOS.
 	macOS bool
 	// needs is what it needs on GitHub; nil when nothing.
@@ -54,6 +54,7 @@ func (u githubUnit) holds(rel string) bool { return Unit{Scope: u.scope}.Holds(r
 func githubUnits() []githubUnit {
 	const (
 		workflows = workflowsDir + "/"
+		scripts   = ".github/scripts/"
 		module    = "infra/modules/repository"
 	)
 	// workflow is a unit made of workflows; the first makes it exist.
@@ -75,10 +76,21 @@ func githubUnits() []githubUnit {
 		audit("audit-javascript", "javascript", "typescript"),
 		audit("audit-python", "python"),
 		workflow("pr-title", nil, "pr-title.yml"),
+		{name: "release-extension", main: workflows + "release-extension.yml", scope: []string{workflows + "release-extension.yml"}, functions: []string{"browser-extension"}},
 		workflow("release-go", []string{"go"}, "auto-release.yml", "release.yml"),
 		{
+			name: "release-python", main: workflows + "release-python.yml",
+			scope:     []string{workflows + "release-python.yml", scripts + "release-python.sh"},
+			languages: []string{"python"},
+		},
+		{
+			name: "release-swift", main: workflows + "release-swift.yml",
+			scope:     []string{workflows + "release-swift.yml", scripts + "release-swift"},
+			languages: []string{"swift"}, functions: []string{"app"}, // a library has nothing to zip
+		},
+		{
 			name: "retry", main: workflows + "retry.yml",
-			scope: []string{workflows + "retry.yml", ".github/scripts/retry-without-runner.sh"},
+			scope: []string{workflows + "retry.yml", scripts + "retry-without-runner.sh"},
 			macOS: true, // the runners that GitHub runs out of
 		},
 		// The module that holds a repository's settings and the workflow
@@ -153,13 +165,14 @@ func (githubStrand) Units(files, _ []string) []Unit {
 	return out
 }
 
-// Expected is every unit for the languages, the macOS jobs or all
+// Expected is every unit for the languages, the functions, the macOS jobs or all
 // repositories, whatever units the repository holds: one that does without it
 // says so in its own file.
 func (githubStrand) Expected(p Place) []string {
 	var names []string
 	for _, u := range githubUnits() {
-		if (u.languages == nil || overlaps(u.languages, p.Languages)) && (!u.macOS || p.MacOSJob) {
+		if (u.languages == nil || overlaps(u.languages, p.Languages)) &&
+			(u.functions == nil || overlaps(u.functions, p.Functions)) && (!u.macOS || p.MacOSJob) {
 			names = append(names, u.name)
 		}
 	}

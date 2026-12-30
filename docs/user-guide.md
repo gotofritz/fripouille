@@ -1422,11 +1422,15 @@ component `.` like the settings:
 | `github/audit-go` | `.github/workflows/audit-go.yml` | runs `make audit` in every folder with a `go.mod` |
 | `github/audit-javascript` | `.github/workflows/audit-javascript.yml` | runs `make audit` in every folder with a `pnpm-lock.yaml` |
 | `github/release-go` | `.github/workflows/auto-release.yml` and `release.yml` | tags a version after `CI` passes on `main`, and publishes it with GoReleaser |
+| `github/release-python` | `.github/workflows/release-python.yml` and `.github/scripts/release-python.sh` | [publishes](#other-releases) the version that a merged `make release` pull request carries |
+| `github/release-swift` | `.github/workflows/release-swift.yml` and `.github/scripts/release-swift/` | [builds and publishes](#other-releases) a Mac app after a merge that releases |
+| `github/release-extension` | `.github/workflows/release-extension.yml` | [publishes](#other-releases) a browser extension's zips, and the add-on signed by Mozilla |
 | `github/retry` | `.github/workflows/retry.yml` and `.github/scripts/retry-without-runner.sh` | [runs jobs again](#jobs-without-a-runner) that GitHub had no runner for |
 
 `pr-title` is for every repository, and `retry` for one with a job on macOS. The others
 are only for one with a component in the language, in any folder: `audit-javascript` for
-JavaScript and TypeScript.
+JavaScript and TypeScript. `release-swift` is only for one whose Swift component is an
+`app`, and `release-extension` for one with a `browser-extension`.
 
 To share one, merge it in the repository where it is right, and adopt it there:
 
@@ -1483,6 +1487,31 @@ include of the language, so you get the same answer on your machine:
 on `main`, and a `.goreleaser.yaml`. After `CI` passes, the commits since the last tag
 decide the next version. Every merge can then make a release, so list the unit
 under `not_needed` where you release by hand.
+
+#### Other releases
+
+The workflow is called `Release` in each, and leaves the repository's own files to it.
+
+| Unit | When it publishes | What the repository has |
+|---|---|---|
+| `release-python` | `CI` has passed on `main` for a version without a release | a workflow called `CI`, `[tool.commitizen]` in `pyproject.toml`, and `make release` from `make/python` |
+| `release-swift` | a merge with a `feat`, `fix`, `perf` or breaking commit | `make/swift`, whose `make dist` makes the zip, and the major version of Xcode in `.xcode-version` |
+| `release-extension` | you merge the pull request that [release-please](https://github.com/googleapis/release-please) keeps open | `release-please-config.json`, `.release-please-manifest.json`, a `make zip`, and `web-ext` in `package.json` |
+
+- **`release-python` does nothing until you run `make release`**, so every Python
+  repository can have it. `make release` makes a branch with the new version and
+  its section of `CHANGELOG.md`: push it, and merge its pull request. It works in
+  each folder that has both files, and takes the tag from commitizen's
+  `tag_format`. For another prefix than `v`, set `RELEASE_PREFIX` in the `Makefile`
+  as well.
+- **Signing an extension** needs the secrets `AMO_API_KEY` and `AMO_API_SECRET` in
+  the GitHub environment `store-publishing`. Add yourself there as a required
+  reviewer, and GitHub asks you before each. Without the secrets a release has only
+  the zips, and its run shows a warning. frip does not check them.
+- **An older release workflow stays.** `frip setup` replaces only the files of the
+  unit, so delete your own `release.yml` or release job.
+- A repository that releases its parts apart, with tags of their own, lists the
+  units under `not_needed`.
 
 #### Jobs without a runner
 

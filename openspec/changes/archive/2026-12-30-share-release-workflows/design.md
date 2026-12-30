@@ -51,7 +51,7 @@ frip does not check these secrets: it can see a repository's secrets and not an 
 
 ### The unit builds with `make zip`
 
-It is the target nutrisho has, and leaves the zips in `.output/`. anklipper gets one for its `pnpm build`.
+It is the target nutrisho has, and leaves the zips in `.output/`. anklipper gets one for its `pnpm build`. The job that runs it can only read; another attaches the zips.
 
 ### Actions are pinned
 
@@ -64,6 +64,8 @@ anklipper's workflow names its actions by version (`@v4`), the other two by comm
 - [The first real release after the move fails] → for Swift and Python publishing is the last step, so a failure leaves a draft or nothing. release-please publishes before the zips are built, as in anklipper today, so there the job is run again.
 
 ## Migration Plan
+
+The pull requests wait until the user rolls everything out together. nutrisho's `server/Makefile` has a `release` of its own: at its update of `make/python`, delete it and set `RELEASE_PREFIX := server-v`.
 
 1. Merge this and install the new frip.
 2. luthor, after `make/swift` is there: rename the workflow, move the three scripts, then `frip adopt github release-swift --pr`.
