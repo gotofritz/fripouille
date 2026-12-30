@@ -5,14 +5,14 @@ components:
   infra: {function: unknown}
 synced:
   .:
-    make/go: {version: 4, path: mk/go.mk}
-    make/common: {version: 2, path: mk/common.mk}
+    make/go: {version: 5, path: mk/go.mk}
+    make/common: {version: 3, path: mk/common.mk}
     github/settings: {version: 3, path: infra/modules/repository/main.tf}
     github/pr-title: {version: 2, path: .github/workflows/pr-title.yml}
     github/audit-go: {version: 1, path: .github/workflows/audit-go.yml}
     github/release-go: {version: 1, path: .github/workflows/auto-release.yml}
     github/retry: {version: 1, path: .github/workflows/retry.yml}
-    agents/common: {version: 2, path: .agents/rules/common.md}
+    agents/common: {version: 3, path: .agents/rules/common.md}
     agents/tdd: {version: 1, path: .agents/rules/tdd.md}
     agents/openspec: {version: 1, path: .agents/rules/openspec.md}
     agents/troglodyte: {version: 1, path: .agents/skills/troglodyte/SKILL.md}
@@ -25,3 +25,4 @@ synced:
     agents/typescript: {version: 1, path: .agents/rules/typescript.md}
     agents/cli: {version: 1, path: .agents/rules/cli.md}
     agents/django: {version: 1, path: .agents/rules/django.md}
+    tooling/golangci-lint: {version: 1, path: .golangci.yml}
