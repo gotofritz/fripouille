@@ -39,7 +39,7 @@ not_needed:
 YML
 }
 
-# run <expect: allow|block> <description> <branch, or "" for none> <file> [<text of the reason>...]
+# run <expect: silent|remind> <description> <branch, or "" for none> <file> [<text of the reason>...]
 run() {
   local expect="$1" desc="$2" branch="$3" file="$4"
   shift 4
@@ -49,12 +49,12 @@ run() {
     git -C "$REPO" checkout -q --detach
   fi
 
-  local out actual=allow text
+  local out actual=silent text
   # From another folder: a session can have several repositories.
   out=$(cd "$SANDBOX" && jq -nc --arg file "$file" \
     '{tool_name:"Edit",tool_input:{file_path:$file}}' | "$HOOK_BASH" "$HOOK" 2>&1)
-  if grep -q '"permissionDecision":"deny"' <<<"$out"; then
-    actual=block
+  if jq -e '.hookSpecificOutput | .hookEventName == "PreToolUse" and (.additionalContext | length > 0) and (has("permissionDecision") | not)' <<<"$out" >/dev/null 2>&1; then
+    actual=remind
   elif [[ -n "$out" ]]; then
     actual="noise"
   fi
@@ -75,36 +75,34 @@ run() {
 managed
 
 # --- shared files -------------------------------------------------------------
-run block "shared include"             72-feature-retire-cli "$REPO/mk/python.mk" mk/python.mk make/python Makefile frip-
-run block "a new helper of an include" fix-typo "$REPO/mk/python/new.sh"
-run block "file that is not listed"    fix-typo "$REPO/infra/versions.tf" github/settings infra/main.tf
-run block "component in a folder"      fix-typo "$REPO/server/mk/python.mk"
-run block "shared rule"                fix-typo "$REPO/.agents/rules/common.md" agents/common AGENTS.md
-run block "shared linter settings"     fix-typo "$REPO/.golangci.yml" tooling/golangci-lint //nolint
-run block "shared ruff settings"       fix-typo "$REPO/server/ruff.shared.toml" tooling/ruff .ruff.toml
-run block "skill through its link"     fix-typo "$REPO/.claude/skills/tdd/SKILL.md"
-run block "this hook"                  fix-typo "$REPO/.claude/hooks/check-shared-files.sh"
-run block "no branch"                  "" "$REPO/mk/python.mk"
-run block "frip elsewhere in the name" fix-frip "$REPO/mk/python.mk"
+run remind "shared include"             72-feature-retire-cli "$REPO/mk/python.mk" mk/python.mk make/python Makefile "the user agreed"
+run remind "a new helper of an include" fix-typo "$REPO/mk/python/new.sh"
+run remind "file that is not listed"    fix-typo "$REPO/infra/versions.tf" github/settings infra/main.tf
+run remind "component in a folder"      fix-typo "$REPO/server/mk/python.mk"
+run remind "shared rule"                fix-typo "$REPO/.agents/rules/common.md" agents/common AGENTS.md
+run remind "shared linter settings"     fix-typo "$REPO/.golangci.yml" tooling/golangci-lint //nolint
+run remind "shared ruff settings"       fix-typo "$REPO/server/ruff.shared.toml" tooling/ruff .ruff.toml
+run remind "skill through its link"     fix-typo "$REPO/.claude/skills/tdd/SKILL.md"
+run remind "this hook"                  fix-typo "$REPO/.claude/hooks/check-shared-files.sh"
+run remind "no branch"                  "" "$REPO/mk/python.mk"
 
 # --- the repository's own -------------------------------------------------------
 for file in Makefile mk/release.mk mk/python.mk.bak infra/main.tf infra/imports.tf AGENTS.md .claude/settings.json server/.ruff.toml \
   .agents/skills/ours/SKILL.md .agents/skills/python/SKILL.md .fripouille.yml .github/workflows/ci.yml; do
-  run allow "own $file" fix-typo "$REPO/$file"
+  run silent "own $file" fix-typo "$REPO/$file"
 done
-run allow "unit it does not have"      fix-typo "$REPO/mk/go.mk"
-run allow "outside any repository"     fix-typo "$SANDBOX/mk/python.mk"
+run silent "unit it does not have"      fix-typo "$REPO/mk/go.mk"
+run silent "outside any repository"     fix-typo "$SANDBOX/mk/python.mk"
 
-# --- branches for shared files ----------------------------------------------------
-run allow "improvement"                chore-frip-make-python "$REPO/mk/python.mk"
-run allow "improvement with an issue"  24-feature-frip-terraform "$REPO/mk/python.mk"
-run allow "conflict in an update"      frip/update-2026-12-28-1 "$REPO/mk/python.mk"
+# --- whatever the branch ----------------------------------------------------------
+run remind "improvement"               chore-frip-make-python "$REPO/mk/python.mk" mk/python.mk
+run remind "conflict in an update"     frip/update-2026-12-28-1 "$REPO/mk/python.mk" mk/python.mk
 
 # --- not managed ------------------------------------------------------------------
 rm "$REPO/.fripouille.yml"
-run allow "no .fripouille.yml"         fix-typo "$REPO/mk/common.mk"
+run silent "no .fripouille.yml"         fix-typo "$REPO/mk/common.mk"
 printf 'components:\n  .: {function: cli}\n' >"$REPO/.fripouille.yml"
-run allow "nothing under synced"       fix-typo "$REPO/mk/common.mk"
+run silent "nothing under synced"       fix-typo "$REPO/mk/common.mk"
 
 echo
 printf 'passed %d, failed %d\n' "$PASS" "$FAIL"
