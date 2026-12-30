@@ -89,7 +89,8 @@ component search does not look there. The agents units are one row each in the t
 `internal/strand/agents.go`, with the languages or functions they are for. Strands whose units
 work only when a file of the repository's own names them implement `Wirer` (agents: imports in
 `AGENTS.md`, hooks in `.claude/settings.json`; tooling: the files in `tooling_own.go`): `Gaps` says which lines are missing, for `status`
-(`lacks`) and `setup`, and `Starters` gives the first of such files. The tooling units (`internal/strand/tooling.go`, one row each)
+(`lacks`) and `setup`, and `Starters` gives the first of such files (tooling: also those in
+`tooling_python.go`, which use no unit). The tooling units (`internal/strand/tooling.go`, one row each)
 belong to components, so a `Wirer` is asked about each component, with paths from its folder. frip looks for the text,
 does not interpret the file, and never changes one that is there. A link in a unit is stored,
 compared and written as a link (`gitx.Link`), never followed, and one to a place outside the
