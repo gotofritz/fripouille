@@ -22,7 +22,7 @@ Test first (see the `tdd` skill).
 
 ## 4. The first files
 
-- [ ] 4.1 `.golangci.yml` with the linters of the three repositories, naming none of them; `make lint` passes
+- [ ] 4.1 `.golangci.yml` with the linters in the design, naming no repository; `make lint` passes
 - [ ] 4.2 `check-shared-files.sh` says where a repository's own tool settings go; its test and `TestSharedFilesHook_knowsEveryUnit` cover both units
 
 ## 5. Integration

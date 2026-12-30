@@ -42,15 +42,15 @@ Two things stay out of the shared file:
 
 It cannot include, and only three repositories use it. Sharing a file that each may edit would show it as `modified` for ever, and `adopt` would send one repository's exceptions to the others. An exception goes in the code, as `//nolint` with a reason. If a repository ever needs more, that is the moment to look at a marked block, which `.gitignore` brings anyway.
 
-The first version has the linters of all three: the standard set, `gofmt`, and podcast-creator's `godot` and `noctx`, with `noctx` off in tests:
+The first version has the standard set, `gofmt`, and podcast-creator's `noctx`, which is off in tests. podcast-creator's `godot` goes: it only checks that a comment ends with a full stop.
 
 | | New findings |
 |---|---|
 | fripouille | none (24 in tests, which it leaves out) |
 | podcast-creator | none |
-| timbuktu | 26 of `noctx`, 14 of them in the one-off programs in `scripts/`, and 1 of `godot` |
+| timbuktu | 26, 14 of them in the one-off programs in `scripts/` |
 
-Alternative: the standard set only. Nothing to fix in timbuktu, but podcast-creator loses two checks it chose.
+Alternative: the standard set only. Nothing to fix in timbuktu, but podcast-creator loses a check that finds calls which cannot be cancelled.
 
 ### Wiring in a component
 
@@ -71,7 +71,7 @@ A shared file that a repository's own hook rewrites shows as `modified`. The TOM
 - [A repository writes `select` in its `.ruff.toml` and drops the shared list without noticing] → the user guide says to use `extend-select`. frip does not check it, because yarkie and music-tools need it at first.
 - [A new version of `tooling/ruff` finds problems in a repository] → its pull request fails its checks and stays open.
 - [ruff's versions differ, 0.15 to 0.17, and an older one may not know a rule] → its checks fail on the pull request. Update ruff there first.
-- [podcast-creator pins golangci-lint 2.5.0 and the others 2.12.2] → move it to the same version in its pull request.
+- [podcast-creator pins golangci-lint 2.5.0 and the others 2.12.2] → move it to the same version in its pull request, and take the line about `godot` out of its `AGENTS.md`.
 
 ## Migration Plan
 
