@@ -28,7 +28,9 @@ synced:
     github/settings: {version: 3, path: infra/modules/repository/main.tf}
     agents/common: {version: 1, path: .agents/rules/common.md}
     agents/tdd: {version: 1, path: .agents/rules/tdd.md}
+    tooling/golangci-lint: {version: 1, path: .golangci.yml}
   server:
+    tooling/ruff: {version: 1, path: server/ruff.shared.toml}
     make/python:
       version: 1
       path: "server/mk/python.mk"
@@ -78,13 +80,15 @@ run block "a new helper of an include" fix-typo "$REPO/mk/python/new.sh"
 run block "file that is not listed"    fix-typo "$REPO/infra/versions.tf" github/settings infra/main.tf
 run block "component in a folder"      fix-typo "$REPO/server/mk/python.mk"
 run block "shared rule"                fix-typo "$REPO/.agents/rules/common.md" agents/common AGENTS.md
+run block "shared linter settings"     fix-typo "$REPO/.golangci.yml" tooling/golangci-lint //nolint
+run block "shared ruff settings"       fix-typo "$REPO/server/ruff.shared.toml" tooling/ruff .ruff.toml
 run block "skill through its link"     fix-typo "$REPO/.claude/skills/tdd/SKILL.md"
 run block "this hook"                  fix-typo "$REPO/.claude/hooks/check-shared-files.sh"
 run block "no branch"                  "" "$REPO/mk/python.mk"
 run block "frip elsewhere in the name" fix-frip "$REPO/mk/python.mk"
 
 # --- the repository's own -------------------------------------------------------
-for file in Makefile mk/release.mk mk/python.mk.bak infra/main.tf infra/imports.tf AGENTS.md .claude/settings.json \
+for file in Makefile mk/release.mk mk/python.mk.bak infra/main.tf infra/imports.tf AGENTS.md .claude/settings.json server/.ruff.toml \
   .agents/skills/ours/SKILL.md .agents/skills/python/SKILL.md .fripouille.yml .github/workflows/ci.yml; do
   run allow "own $file" fix-typo "$REPO/$file"
 done
