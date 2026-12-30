@@ -16,6 +16,9 @@ type Place struct {
 	MacOSJob bool
 	// NotNeeded are the keys of the units it does without on purpose.
 	NotNeeded []string
+	// Repository is whether it is component ".", which has the units of the
+	// whole repository. Missing sets it.
+	Repository bool
 }
 
 // Missing lists, by component path, the units of s that a component should
@@ -41,6 +44,7 @@ func Missing(s Strand, places map[string]Place, languages []string, versioned fu
 		}
 	}
 	for comp, p := range places {
+		p.Repository = comp == "."
 		for _, name := range uz.Expected(p) {
 			key := UnitKey(s, name)
 			if versioned(key) && !contains(p.NotNeeded, key) && !held(comp, name) {

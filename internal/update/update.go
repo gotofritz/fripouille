@@ -213,7 +213,7 @@ func planInstance(ctx context.Context, opts Options, w *gitx.Writer, h hub.Hub, 
 // the conflicts, or a reason to skip the unit.
 func planUnit(ctx context.Context, opts Options, w *gitx.Writer, h hub.Hub, dir, rev, comp, key string, s instance.Synced) (map[string][]byte, []Conflict, string) {
 	strandName, unitName, _ := strings.Cut(key, "/")
-	uz := unitizer(strandName)
+	st, uz := unitizer(strandName)
 	if uz == nil {
 		return nil, nil, "no strand has this unit"
 	}
@@ -235,10 +235,20 @@ func planUnit(ctx context.Context, opts Options, w *gitx.Writer, h hub.Hub, dir,
 		rel = append(rel, strings.TrimPrefix(f, comp+"/"))
 	}
 	var unit *strand.Unit
-	for _, u := range uz.Units(rel, stack.Languages()) {
+	read := func(f string) string {
+		data, err := opts.Git.FileAt(ctx, dir, rev, path.Join(comp, f))
+		if err != nil {
+			return ""
+		}
+		return string(data)
+	}
+	for _, u := range uz.Units(strand.Held(st, comp, rel, read), stack.Languages()) {
 		if u.Name == unitName {
 			unit = &u
 		}
+	}
+	if b, ok := strand.BlockOf(st, unitName); ok && unit == nil {
+		return nil, nil, fmt.Sprintf("the block in %s is gone", b.File)
 	}
 	if unit == nil {
 		return nil, nil, fmt.Sprintf("%s is gone", path.Join(comp, uz.Main(unitName)))
@@ -249,7 +259,9 @@ func planUnit(ctx context.Context, opts Options, w *gitx.Writer, h hub.Hub, dir,
 		if err != nil {
 			return nil, nil, err.Error()
 		}
-		ours[unit.Rel(f)] = content
+		if ours[unit.Rel(f)], err = unit.Of(content); err != nil {
+			return nil, nil, err.Error()
+		}
 	}
 	folder := path.Join(comp, unit.Base)
 	writes, conflicts, err := mergeUnit(ctx, w, base, theirs, ours)
@@ -258,21 +270,29 @@ func planUnit(ctx context.Context, opts Options, w *gitx.Writer, h hub.Hub, dir,
 	}
 	out := map[string][]byte{}
 	for p, c := range writes {
+		if unit.Block != "" {
+			c = unit.In([]byte(read(p)), c)
+		}
 		out[path.Join(folder, p)] = c
 	}
 	for i := range conflicts {
+		for j := range conflicts[i].Lines {
+			above := unit.Line([]byte(read(unit.Main)))
+			conflicts[i].Lines[j].Start += above
+			conflicts[i].Lines[j].End += above
+		}
 		conflicts[i].Path = path.Join(folder, conflicts[i].Path)
 	}
 	return out, conflicts, ""
 }
 
-func unitizer(name string) strand.Unitizer {
+func unitizer(name string) (strand.Strand, strand.Unitizer) {
 	for _, s := range strand.All() {
 		if u, ok := s.(strand.Unitizer); ok && s.Name() == name {
-			return u
+			return s, u
 		}
 	}
-	return nil
+	return nil, nil
 }
 
 // mergeUnit merges each file of a unit, by its path in the unit. Writes

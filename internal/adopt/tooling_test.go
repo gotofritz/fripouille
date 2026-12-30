@@ -33,3 +33,20 @@ func TestTooling_componentFolder(t *testing.T) {
 		t.Errorf("synced = %+v", got)
 	}
 }
+
+func TestTooling_severalFiles(t *testing.T) {
+	e := newEnv(t)
+	dir := filepath.Join(e.root, "luthor")
+	write(t, filepath.Join(dir, "Package.swift"), "x\n")
+	write(t, filepath.Join(dir, "swiftlint.shared.yml"), "opt_in_rules: []\n")
+	write(t, filepath.Join(dir, ".swiftlint.yml"), "parent_config: swiftlint.shared.yml\n")
+	write(t, filepath.Join(dir, "Tests", ".swiftlint.yml"), "disabled_rules: []\n")
+	goCLI(t, dir)
+	if _, err := e.adoptFrom(t, "tooling", dir, "swiftlint", ""); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][]byte{"swiftlint.shared.yml": []byte("opt_in_rules: []\n"), "Tests/.swiftlint.yml": []byte("disabled_rules: []\n")}
+	if got, err := e.store.Version("tooling/swiftlint", 1); err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("version = %q, %v", got, err)
+	}
+}

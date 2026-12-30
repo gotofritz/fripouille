@@ -103,7 +103,9 @@ type InstanceStrand struct {
 	NotNeeded map[string][]string `yaml:"not_needed,omitempty" json:"not_needed,omitempty"`
 	// Lacks lists, by file, what the repository's own files lack for the
 	// units it has to be used, such as an import.
-	Lacks      map[string][]string  `yaml:"lacks,omitempty" json:"lacks,omitempty"`
+	Lacks map[string][]string `yaml:"lacks,omitempty" json:"lacks,omitempty"`
+	// Broken says, by file, what is wrong with the markers of a block.
+	Broken     map[string]string    `yaml:"broken,omitempty" json:"broken,omitempty"`
 	Components map[string]Component `yaml:"components" json:"components"`
 }
 
@@ -415,6 +417,11 @@ func (b *builder) instanceStrand(name string, p report.Project, files []string, 
 			byComp["."] = []string{} // every file is a component's, the unit is not
 		}
 	}
+	readTop := func(f string) string { return readIn(p.Path, ".", f) }
+	broken := strand.Broken(s, owned["."], readTop)
+	for comp := range owned {
+		owned[comp] = strand.Held(s, comp, owned[comp], readTop)
+	}
 	dates := map[string]string{}
 	if hasGit && len(all) > 0 {
 		d, err := b.git.LastCommits(b.ctx, p.Path, all)
@@ -424,7 +431,7 @@ func (b *builder) instanceStrand(name string, p report.Project, files []string, 
 			dates = d
 		}
 	}
-	out := &InstanceStrand{Components: map[string]Component{}}
+	out := &InstanceStrand{Components: map[string]Component{}, Broken: broken}
 	for comp, paths := range byComp {
 		sort.Strings(paths)
 		info, ok := p.Components[comp]
@@ -446,7 +453,7 @@ func (b *builder) instanceStrand(name string, p report.Project, files []string, 
 		}
 	} else {
 		for comp, info := range p.Components {
-			places[comp] = strand.Place{Languages: info.Languages}
+			places[comp] = strand.Place{Languages: info.Languages, Functions: []string{info.Function}}
 		}
 	}
 	if w, ok := s.(strand.Wirer); ok {
@@ -492,15 +499,18 @@ func (b *builder) notNeeded(inst string, s strand.Strand, have map[string]Compon
 // addLacks adds to out, by path in dir, what the files of the component comp
 // lack for units to be used.
 func addLacks(out map[string][]string, dir, comp string, w strand.Wirer, units []string) {
-	for _, g := range w.Gaps(units, func(file string) string {
-		data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(comp), filepath.FromSlash(file)))
-		if err != nil {
-			return "" // not there, or the warning about it is there already
-		}
-		return string(data)
-	}) {
+	for _, g := range w.Gaps(units, func(file string) string { return readIn(dir, comp, file) }) {
 		out[path.Join(comp, g.File)] = g.Missing
 	}
+}
+
+// readIn is the text of file, a path in the component comp of dir.
+func readIn(dir, comp, file string) string {
+	data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(comp), filepath.FromSlash(file)))
+	if err != nil {
+		return "" // not there, or the warning about it is there already
+	}
+	return string(data)
 }
 
 // missingUnits lists, for each component in places, the units it should have
@@ -518,12 +528,19 @@ func (b *builder) unitsOf(dir, comp string, s strand.Strand, uz strand.Unitizer,
 	out := map[string]Unit{}
 	for _, u := range uz.Units(files, stack.Languages()) {
 		content := map[string][]byte{}
+		broken := false
 		for _, f := range u.Files {
 			data, err := gitx.ReadFile(filepath.Join(dir, filepath.FromSlash(comp), filepath.FromSlash(f)))
 			if err != nil {
 				continue // deleted: the fingerprint shows the unit without it
 			}
+			if data, err = u.Of(data); err != nil {
+				broken = true
+			}
 			content[u.Rel(f)] = data
+		}
+		if broken {
+			continue // reported by file
 		}
 		key, fp := strand.UnitKey(s, u.Name), fingerprint.OfFiles(content)
 		sy, has := b.inst.Synced[comp][key]

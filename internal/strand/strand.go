@@ -147,6 +147,9 @@ type Unit struct {
 	// Scope lists the files and folders that hold every file the unit can
 	// have, including deleted and new ones. See Holds.
 	Scope []string
+	// Block is the unit's key when it is only the lines between two markers in
+	// Main, "" when its files are its own. See Of and In.
+	Block string
 }
 
 // Rel is file's path in the unit's versions: relative to Base.
@@ -227,6 +230,8 @@ type Gap struct {
 	Text    string
 	// Hides says what would stop counting if File were made now, "" for nothing.
 	Hides string
+	// Ask introduces Text when it is not simply to be added to File.
+	Ask string
 }
 
 // Wirer is a strand with units that only work when files of the repository's

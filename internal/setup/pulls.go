@@ -10,8 +10,8 @@ import (
 
 // description is what a setup's pull request says it does.
 type description struct {
-	// adds are units, and first are starters.
-	adds, first, replaced, removed []string
+	// adds are units, first are starters, and blocks are files that get one.
+	adds, first, blocks, replaced, removed []string
 	// leave is what the user has to add on the branch.
 	leave []Manual
 	// applies is true when merging it changes live settings.
@@ -55,6 +55,9 @@ func (d description) text(strandName, comp string) string {
 	if len(d.first) > 0 {
 		fmt.Fprintf(&b, "- adds a first %s, which is yours to change\n", and(d.first))
 	}
+	if len(d.blocks) > 0 {
+		fmt.Fprintf(&b, "- puts a block in %s, and changes no other line: take out of the rest what the block repeats\n", and(d.blocks))
+	}
 	for _, c := range d.changes() {
 		fmt.Fprintf(&b, "- %s\n", c)
 	}
@@ -94,6 +97,9 @@ func (d description) leaveOpen() string {
 	}
 	if len(d.first) > 0 {
 		why = append(why, "look at the first "+and(d.first))
+	}
+	if len(d.blocks) > 0 {
+		why = append(why, "it puts a block in "+and(d.blocks)+", so take out what that repeats")
 	}
 	for _, c := range d.changes() {
 		why = append(why, "it "+c)
