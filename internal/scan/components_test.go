@@ -97,6 +97,24 @@ func TestRun_djangoAppDeclaredAsSomethingElse(t *testing.T) {
 	}
 }
 
+func TestRun_fastAPIAppDeclared(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "music-tools")
+	yarkie(t, dir)
+	write(t, filepath.Join(dir, "pyproject.toml"), "[project]\n")
+	write(t, filepath.Join(dir, "uv.lock"), "")
+	write(t, filepath.Join(dir, ".fripouille.yml"), "components:\n  .: { function: fastapi-app }\n")
+
+	res := run(t, scan.Options{Root: root, Config: config.Config{MaxDepth: 2}})
+
+	if c := components(t, res, "music-tools")["."]; c.Function != "fastapi-app" || c.FunctionDetected != "unknown" {
+		t.Errorf("music-tools = %+v, want declared fastapi-app over detected unknown", c)
+	}
+	if len(res.Warnings) != 0 {
+		t.Errorf("warnings = %v", res.Warnings)
+	}
+}
+
 func TestRun_instanceFileProblems(t *testing.T) {
 	root := t.TempDir()
 	yarkie(t, filepath.Join(root, "a"))

@@ -92,6 +92,8 @@ func agentsUnits() []agentsUnit {
 		{name: "typescript", rule: true, languages: []string{"typescript"}},
 		{name: "cli", rule: true, functions: []string{"cli"}},
 		{name: "django", rule: true, functions: []string{"django-app"}},
+		{name: "fastapi", rule: true, functions: []string{"fastapi-app"}},
+		{name: "browser-extension", rule: true, functions: []string{"browser-extension"}},
 	}
 }
 
