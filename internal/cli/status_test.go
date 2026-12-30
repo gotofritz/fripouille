@@ -98,6 +98,19 @@ func TestStatus_agentsOnly(t *testing.T) {
 	}
 }
 
+func TestStatus_toolingOnly(t *testing.T) {
+	e := newEnv(t)
+	instanceRepo(t, filepath.Join(e.root, "api"), "test:\n\tgo test ./...\n")
+	stdout, _, err := runStatus(t, e.root, "--root", e.root, "--tooling", "--format", "json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got struct{ Strands []string }
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil || !reflect.DeepEqual(got.Strands, []string{"tooling"}) {
+		t.Errorf("strands = %v, %v; want tooling only", got.Strands, err)
+	}
+}
+
 func TestStatus_errors(t *testing.T) {
 	e := newEnv(t)
 	for name, args := range map[string][]string{

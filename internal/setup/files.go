@@ -99,10 +99,15 @@ func (f *filesPlanner) plan(ctx context.Context, p *Plan, settings *strand.Setti
 	settingsUnit := func(n string) bool { return needsOutside(f.opts.Strand, n) }
 	wirer, isWirer := f.opts.Strand.(strand.Wirer)
 	switch {
-	case !wide:
+	case f.includes():
 		leave = f.makefileStarter(ctx, owned, units)
 	case isWirer:
-		leave = f.wiringStarters(ctx, wirer, strand.Used(f.opts.Strand, f.places(ctx)["."], sortedKeys(units)))
+		used := strand.Used(f.opts.Strand, f.places(ctx)[f.comp], sortedKeys(units))
+		starting := used
+		if !wide {
+			starting = slices.DeleteFunc(slices.Clone(names), func(n string) bool { return slices.Contains(unrecorded, n) })
+		}
+		leave = f.wiringStarters(ctx, wirer, used, starting)
 	case settings != nil && !slices.ContainsFunc(unrecorded, settingsUnit):
 		leave = f.settingsStarter(ctx, *settings, slices.ContainsFunc(names, settingsUnit))
 	}
@@ -175,6 +180,13 @@ func (f *filesPlanner) keys(names []string) []string {
 	return keys
 }
 
+// includes reports whether the units are ones that a Makefile includes. What
+// is there and not recorded may then hold targets of the component's own.
+func (f *filesPlanner) includes() bool {
+	_, ok := f.opts.Strand.(strand.Includer)
+	return ok
+}
+
 // places are the components, as far as missing units go.
 func (f *filesPlanner) places(ctx context.Context) map[string]strand.Place {
 	places := map[string]strand.Place{".": {Languages: report.Languages(f.in.Components), Files: f.in.Files, MacOSJob: strand.HasMacOSJob(f.workflows(ctx)), Functions: report.Functions(f.in.Components)}}
@@ -185,7 +197,7 @@ func (f *filesPlanner) places(ctx context.Context) map[string]strand.Place {
 		}
 	}
 	place := places[f.comp]
-	if strand.MakefileAmong(place.Files) == "" {
+	if f.includes() && strand.MakefileAmong(place.Files) == "" {
 		place.Files = append(slices.Clone(place.Files), "Makefile") // it is about to have one
 	}
 	places[f.comp] = place
@@ -219,7 +231,7 @@ func (f *filesPlanner) missing(ctx context.Context, p *Plan, owned []string) (na
 		wanted := slices.Contains(f.names, u.Name)
 		switch {
 		case recorded || !wanted && !slices.Contains(f.notStored, u.Name):
-		case wanted && strand.RepositoryWide(f.opts.Strand):
+		case wanted && !f.includes():
 			names, unrecorded = append(names, u.Name), append(unrecorded, u.Name)
 		default:
 			p.Notes = append(p.Notes, fmt.Sprintf("%s is there but not recorded: left alone; %s records it", key, adoptCommand(f.opts.Strand, u.Name, f.comp)))
@@ -272,23 +284,31 @@ func (f *filesPlanner) makefileStarter(ctx context.Context, owned []string, unit
 	}}
 }
 
-// wiringStarters adds the files that name the units, those that are not there,
-// and returns what the user's own lack.
-func (f *filesPlanner) wiringStarters(ctx context.Context, w strand.Wirer, units []string) []Manual {
-	starters := w.Starters(units, func(p string) string { return f.read(ctx, p) })
+// wiringStarters adds the files that name the units called starting, those that
+// are not there, and returns what is left to add for all of units to be used.
+func (f *filesPlanner) wiringStarters(ctx context.Context, w strand.Wirer, units, starting []string) []Manual {
+	read := func(p string) string { return f.read(ctx, path.Join(f.comp, p)) }
+	starters := w.Starters(starting, read)
 	for _, p := range sortedKeys(starters) {
-		if !slices.Contains(f.in.Files, p) {
-			f.start(p, starters[p])
+		if file := path.Join(f.comp, p); !slices.Contains(f.in.Files, file) {
+			f.start(file, starters[p])
 		}
 	}
 	var out []Manual
-	for _, g := range w.Gaps(units, func(p string) string { return f.read(ctx, p) }) {
-		if slices.Contains(f.in.Files, g.File) {
-			out = append(out, Manual{
-				Title: fmt.Sprintf("%s is yours, so frip leaves it alone. Add this to it, and take out what the shared files now say or do:", g.File),
-				Text:  g.Text,
-			})
+	for _, g := range w.Gaps(units, read) {
+		file := path.Join(f.comp, g.File)
+		if slices.Contains(f.first, file) {
+			continue
 		}
+		title := fmt.Sprintf("%s is yours, so frip leaves it alone. Add this to it, and take out what the shared files now say or do:", file)
+		switch {
+		case slices.Contains(f.in.Files, file):
+		case g.Hides != "":
+			title = fmt.Sprintf("Move %s to a new %s, which would hide them where they are. Add this to it, and take out what the shared files now say:", g.Hides, file)
+		default:
+			title = fmt.Sprintf("There is no %s. Add it, with this in it:", file)
+		}
+		out = append(out, Manual{Title: title, Text: g.Text})
 	}
 	return out
 }

@@ -15,14 +15,14 @@ Test first (see the `tdd` skill).
 
 ## 3. Setup, adopt and update
 
-- [ ] 3.1 `frip setup tooling` in one component, with the starter or the line to add, also in the pull request's text; tests for each scenario, and the make tests unchanged
-- [ ] 3.2 Replace and record a tooling unit that is there and not recorded; a test with another `.golangci.yml`
-- [ ] 3.3 Adopt and update a unit in a component's folder; tests that the store has `units/tooling/ruff/1/ruff.shared.toml` and that `server/ruff.shared.toml` is updated
-- [ ] 3.4 User guide: the strand, what goes in `.ruff.toml`, moving a repository over; glossary: strand, unit and starter; Architecture in `AGENTS.md`. Check each command shown against the built `frip`
+- [x] 3.1 `frip setup tooling` in one component, with the starter or the line to add, also in the pull request's text; tests for each scenario, and the make tests unchanged
+- [x] 3.2 Replace and record a tooling unit that is there and not recorded; a test with another `.golangci.yml`
+- [x] 3.3 Adopt and update a unit in a component's folder; tests that the store has `units/tooling/ruff/1/ruff.shared.toml` and that `server/ruff.shared.toml` is updated
+- [x] 3.4 User guide: the strand, what goes in `.ruff.toml`, moving a repository over; glossary: strand, unit and starter; Architecture in `AGENTS.md`. Check each command shown against the built `frip`
 
 ## 4. The first files
 
-- [ ] 4.1 `.golangci.yml` with the linters in the design, naming no repository; `make lint` passes
+- [x] 4.1 `.golangci.yml` with the linters in the design, naming no repository; `make lint` passes
 - [ ] 4.2 `check-shared-files.sh` says where a repository's own tool settings go; its test and `TestSharedFilesHook_knowsEveryUnit` cover both units
 
 ## 5. Integration

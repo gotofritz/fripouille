@@ -53,7 +53,7 @@ The tooling units SHALL be `ruff`, made of the file `ruff.shared.toml`, and `gol
 - **THEN** `ruff` is not listed as missing for `tools`
 
 ### Requirement: Shared ruff settings that are not used
-For each component that has `tooling/ruff`, `frip status` SHALL report an issue when the file ruff reads there does not have the line `extend = "ruff.shared.toml"`. That file is the first there is of `.ruff.toml` and `ruff.toml`. The issue SHALL name the file, or `.ruff.toml` when there is neither, and the line. frip SHALL NOT change the file.
+For each component in Python that has `tooling/ruff`, `frip status` SHALL report an issue when the file ruff reads there does not have the line `extend = "ruff.shared.toml"`. That file is the first there is of `.ruff.toml` and `ruff.toml`. The issue SHALL name the file, or `.ruff.toml` when there is neither, and the line. frip SHALL NOT change the file.
 
 #### Scenario: Line missing
 - **WHEN** `server` has `ruff.shared.toml`, and a `.ruff.toml` without that line
