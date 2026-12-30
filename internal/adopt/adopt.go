@@ -142,8 +142,8 @@ func Make(ctx context.Context, opts Options) (Plan, error) {
 // plan plans ref's version, and adds it to what the store gets.
 func (p *Plan) plan(ctx context.Context, opts Options, src source, ref Ref) (UnitPlan, error) {
 	key := strand.UnitKey(ref.Strand, ref.Name)
-	comp, files := ".", src.Files
-	if strand.RepositoryWide(ref.Strand) {
+	comp := "."
+	if strand.OfRepository(ref.Strand, ref.Name) {
 		if opts.Component != "" && path.Clean(filepath.ToSlash(opts.Component)) != comp {
 			return UnitPlan{}, fmt.Errorf("%s belongs to the whole repository: leave --component out", key)
 		}
@@ -152,8 +152,14 @@ func (p *Plan) plan(ctx context.Context, opts Options, src source, ref Ref) (Uni
 		if comp, err = src.Component(opts.Component, opts.Cwd); err != nil {
 			return UnitPlan{}, err
 		}
-		files = src.Owned(comp)
 	}
+	files := src.files(ref.Strand, comp, func(f string) string {
+		data, err := opts.Git.FileAt(ctx, src.Dir, src.rev, path.Join(comp, f))
+		if err != nil {
+			return "" // not committed
+		}
+		return string(data)
+	})
 	u, err := findUnit(ref.Strand, ref.Name, comp, src.Name, files)
 	if opts.Pulls != nil {
 		if differs := src.sameHere(ctx, opts, ref, comp, u); differs != nil {
@@ -254,7 +260,18 @@ func findUnit(s strand.Strand, name, comp, inst string, files []string) (strand.
 			return u, nil
 		}
 	}
+	if b, ok := strand.BlockOf(s, name); ok {
+		return strand.Unit{}, fmt.Errorf("%s has no block %s in %s", inst, strand.UnitKey(s, name), b.File)
+	}
 	return strand.Unit{}, fmt.Errorf("component %s of %s has no %s", comp, inst, uz.Main(name))
+}
+
+// files are those that s's units in comp are looked for in, relative to comp.
+func (src source) files(s strand.Strand, comp string, read func(file string) string) []string {
+	if strand.RepositoryWide(s) {
+		return src.Files
+	}
+	return strand.Held(s, comp, src.Owned(comp), read)
 }
 
 // checkCommitted fails when the working tree differs from HEAD in any of the
@@ -286,7 +303,9 @@ func contentAt(ctx context.Context, git *gitx.Runner, dir, rev, comp string, u s
 		if target, ok := gitx.LinkTarget(content); ok && gitx.LinkLeaves(p, target) {
 			return nil, fmt.Errorf("%s is a link to %s, which another copy of the repository does not have: link to a file of the repository, by a relative path", p, target)
 		}
-		files[u.Rel(f)] = content
+		if files[u.Rel(f)], err = u.Of(content); err != nil {
+			return nil, err
+		}
 	}
 	return files, nil
 }

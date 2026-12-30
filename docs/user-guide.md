@@ -390,8 +390,10 @@ Do one repository first, and look at how your agent works in it before the other
 
 ### Bring a repository onto the shared tool settings
 
-`frip setup tooling` gives a component the [linter settings](#tool-settings) it is
-missing.
+`frip setup tooling` gives a component the [tool settings](#tool-settings) it is
+missing. In the top folder that includes the shared lines of `.gitignore` and
+`.pre-commit-config.yaml`; run `frip setup tooling --pr` in the root to do the top folders of
+all repositories together.
 
 1. **Open the pull request**, in the component's folder:
 
@@ -535,8 +537,8 @@ If the new version removed helper files, delete them by hand: `cp` does not.
 5. If you work with coding agents, run `frip setup agents` for the
    [shared rules, skills and hooks](#agent-setup).
 
-6. For Python, Go, Swift or TypeScript, run `frip setup tooling` for the
-   [linter settings](#tool-settings). In Python you also get a first `pytest.toml`,
+6. Run `frip setup tooling` for the [tool settings](#tool-settings): those of its language, and
+   the shared lines of `.gitignore` and `.pre-commit-config.yaml`. In Python you also get a first `pytest.toml`,
    `.coveragerc.toml` and `ty.toml`.
 
 From then on `frip update` keeps it current, like the others.
@@ -925,7 +927,8 @@ agents .: AGENTS.md lacks @.agents/rules/tdd.md
 
 The tooling strand reads the shared files under [Tool settings](#tool-settings), and your
 own files that use them. Its units belong to a
-component, and one is missing even from a component with none of these files, such as a
+component, except the blocks in `.gitignore` and `.pre-commit-config.yaml`, which belong to
+the repository and are under `.`. A unit is missing even from a component with none of these files, such as a
 Python one with its settings in `pyproject.toml`. When your own file does not use
 the shared one, there is an issue:
 
@@ -983,7 +986,8 @@ frip setup make --component ui         # another component
 frip setup github                      # shared workflows, and the settings with what they need
 frip setup github pr-title             # only that unit
 frip setup agents                      # rules, skills and hooks for coding agents
-frip setup tooling                     # linter settings, for the component you are in
+frip setup tooling                     # tool settings, for the component you are in
+frip setup tooling gitignore           # the shared lines of .gitignore
 frip setup make --pr                   # open a pull request instead
 frip setup github --pr                 # in the root: every repository that lacks something
 ```
@@ -1020,9 +1024,10 @@ leaves your copy as it is, asks once, and needs `gh`, signed in.
   stays open when the default branch requires no checks.
 - **What is left for you is in its description**, such as the lines for your
   `Makefile` or `AGENTS.md`. Add them on its branch before you merge.
-- **`frip setup github --pr` and `frip setup agents --pr` cover every repository** when you run it outside one, or
-  with `--all`. It asks one question for all of them. `frip setup make` and
-  `frip setup tooling` work on one repository at a time.
+- **For github, agents and tooling it covers every repository** when you run it outside one,
+  or with `--all`. It asks one question for all of them. For tooling that is component `.` of
+  each: run it again inside a component that has its own folder. `frip setup make` works on
+  one repository at a time.
 - **You choose the repositories from a list first**, unless you pass `--all` or `--yes`;
   see [below](#choosing-the-repositories).
 - **A repository that needs you is skipped**, with the command to run in it: one that
@@ -1089,7 +1094,8 @@ latest version is recorded, not added again. A single target cannot be
 adopted: move it into an include.
 
 `frip adopt github <name>` and `frip adopt agents <name>` work from any folder of the
-repository, and take no `--component`.
+repository, and take no `--component`. So does the adoption of a [block](#tool-settings), as
+in `frip adopt tooling gitignore`: only the lines of the block become the version.
 
 A symbolic link in a unit stays a link. One that points outside the repository, or to
 an absolute path, is refused: it would lead nowhere in the other repositories.
@@ -1602,6 +1608,8 @@ in the repository:
 | `tooling/typescript` | `tsconfig.shared.json` | a component in TypeScript | `tsconfig.json`, which extends it |
 | `tooling/eslint` | `eslint.shared.js` | a component in TypeScript | `eslint.config.js`, which imports it |
 | `tooling/browser-extension` | `eslint.extension.js`, `vitest.extension.js` with its types, `svelte.config.js`, `.prettierrc.json`, and two files in `tests/setup/` | a browser extension | `eslint.config.js` and `vitest.config.ts`, which import them |
+| `tooling/gitignore` | a block in `.gitignore` | every repository | the other lines of the file |
+| `tooling/pre-commit` | a block in `.pre-commit-config.yaml` | every repository | the other lines of the file |
 
 When a file of your own is missing, `frip setup tooling` writes a first one that uses the
 shared files. One that is there it leaves alone, and says what to add.
@@ -1681,11 +1689,39 @@ export default [...first, ...extension, domain(["src/core/**/*.ts"]), ...last];
 - **The shared files need packages, and `"type": "module"`.** frip installs nothing: `frip
   setup tooling` and `frip status` name what `package.json` lacks.
 
+**`.gitignore` and pre-commit** settings are one file each, at the top of the repository,
+and neither can start from another. So only a block in it is shared:
+
+```gitignore
+# frip:begin tooling/gitignore
+.DS_Store
+.env
+# frip:end tooling/gitignore
+
+# this repository's own
+output/
+```
+
+- **The lines between the markers are frip's, and all others are yours.** `frip update` changes
+  the block only, and `frip adopt` takes the block only. An edit inside it makes the unit
+  `modified`, and so does `pre-commit autoupdate`.
+- **`frip setup tooling` puts the block in**, at the top of `.gitignore` and first under
+  `repos:`, or makes the file. It changes none of your lines, and names those that the block
+  repeats: take them out on the branch.
+- **Your lines win.** `!.env` below the block makes git see `.env` again. To keep hooks off a
+  file, use `exclude:` at the top of the pre-commit settings: it holds for every hook.
+- **Both belong to the whole repository** and are recorded under component `.`. For one that
+  should do without pre-commit, put `tooling/pre-commit` under `not_needed`.
+- **Keep the markers in pairs.** When one is missing or a block is there twice, `frip status`
+  has an issue, and frip leaves the file alone.
+- **The `.gitignore` block is the same for every language**: a pattern for another one matches
+  nothing. It has only names that no project uses for its own files, so not `build/` or `dist/`.
+
 When you write shared settings, name no repository or path of one. If a hook formats
 such files, run it on them before you adopt: a file that a hook changes is `modified`
 from then on.
 
-[TBD] Rust, `.gitignore` and pre-commit
+[TBD] Rust
 ([#47](https://github.com/gotofritz/fripouille/issues/47)).
 
 ## Glossary

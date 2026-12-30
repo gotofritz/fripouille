@@ -40,6 +40,9 @@ type filesPlanner struct {
 
 	files map[string][]byte // what the branch changes; nil deletes
 	first []string          // starters among them
+	// blocks are the files among them that are the repository's own and that
+	// get a block of shared lines.
+	blocks []string
 }
 
 // plan adds to p the step that makes the branch, when there is something to
@@ -49,7 +52,7 @@ func (f *filesPlanner) plan(ctx context.Context, p *Plan, settings *strand.Setti
 	wide := strand.RepositoryWide(f.opts.Strand)
 	owned := f.in.Files
 	if !wide {
-		owned = f.in.Owned(f.comp)
+		owned = f.owned(ctx, f.comp)
 	}
 	names, unrecorded := f.missing(ctx, p, owned)
 	branch := "frip/setup-" + f.opts.Strand.Name()
@@ -76,6 +79,10 @@ func (f *filesPlanner) plan(ctx context.Context, p *Plan, settings *strand.Setti
 		return err
 	}
 	without, adds := yml, make([]string, 0, len(names))
+	names, blocks, leave, err := f.addBlocks(ctx, names)
+	if err != nil {
+		return err
+	}
 	for _, name := range names {
 		key := strand.UnitKey(f.opts.Strand, name)
 		n := f.hub.Units[key].Latest()
@@ -89,27 +96,28 @@ func (f *filesPlanner) plan(ctx context.Context, p *Plan, settings *strand.Setti
 		if without, err = instance.WithNotNeeded(without, f.comp, key); err != nil {
 			return err
 		}
-		units[name] = f.add(name, version, committed)
+		if units[name] = ""; !blocks[name] {
+			units[name] = f.add(name, version, committed)
+		}
 		adds = append(adds, fmt.Sprintf("%s version %d", key, n))
 	}
 	if len(names) > 0 {
 		f.files[instance.FileName] = yml
 	}
-	var leave []Manual
 	settingsUnit := func(n string) bool { return needsOutside(f.opts.Strand, n) }
 	wirer, isWirer := f.opts.Strand.(strand.Wirer)
 	switch {
 	case f.includes():
-		leave = f.makefileStarter(ctx, owned, units)
+		leave = append(leave, f.makefileStarter(ctx, owned, units)...)
 	case isWirer:
 		used := strand.Used(f.opts.Strand, f.places(ctx)[f.comp], sortedKeys(units))
 		starting := used
 		if !wide {
 			starting = slices.DeleteFunc(slices.Clone(names), func(n string) bool { return slices.Contains(unrecorded, n) })
 		}
-		leave = f.wiringStarters(ctx, wirer, used, starting)
+		leave = append(leave, f.wiringStarters(ctx, wirer, used, starting)...)
 	case settings != nil && !slices.ContainsFunc(unrecorded, settingsUnit):
-		leave = f.settingsStarter(ctx, *settings, slices.ContainsFunc(names, settingsUnit))
+		leave = append(leave, f.settingsStarter(ctx, *settings, slices.ContainsFunc(names, settingsUnit))...)
 	}
 	switch {
 	case branchExists && len(f.files) > 0:
@@ -191,9 +199,9 @@ func (f *filesPlanner) includes() bool {
 func (f *filesPlanner) places(ctx context.Context) map[string]strand.Place {
 	places := map[string]strand.Place{".": {Languages: report.Languages(f.in.Components), Files: f.in.Files, MacOSJob: strand.HasMacOSJob(f.workflows(ctx)), Functions: report.Functions(f.in.Components)}}
 	if !strand.RepositoryWide(f.opts.Strand) {
-		places = map[string]strand.Place{".": {Files: f.in.Owned(".")}}
+		places = map[string]strand.Place{".": {Files: f.owned(ctx, ".")}}
 		for comp, c := range f.in.Components {
-			places[comp] = strand.Place{Languages: c.Languages, Functions: []string{c.Function}, Files: f.in.Owned(comp)}
+			places[comp] = strand.Place{Languages: c.Languages, Functions: []string{c.Function}, Files: f.owned(ctx, comp)}
 		}
 	}
 	place := places[f.comp]
@@ -230,6 +238,10 @@ func (f *filesPlanner) missing(ctx context.Context, p *Plan, owned []string) (na
 		_, recorded := f.inst.Synced[f.comp][key]
 		wanted := slices.Contains(f.names, u.Name)
 		switch {
+		case u.Block != "" && f.broken(ctx, u) != nil:
+			if wanted {
+				p.Notes = append(p.Notes, fmt.Sprintf("%v: left alone", f.broken(ctx, u)))
+			}
 		case recorded || !wanted && !slices.Contains(f.notStored, u.Name):
 		case wanted && !f.includes():
 			names, unrecorded = append(names, u.Name), append(unrecorded, u.Name)
@@ -260,6 +272,60 @@ func (f *filesPlanner) add(name string, version map[string][]byte, committed []s
 		}
 	}
 	return string(version[unit.Rel(unit.Main)])
+}
+
+// owned are comp's files, without those that lack the block of a unit.
+func (f *filesPlanner) owned(ctx context.Context, comp string) []string {
+	return strand.Held(f.opts.Strand, comp, f.in.Owned(comp), func(p string) string { return f.committed(ctx, path.Join(comp, p)) })
+}
+
+// broken is what is wrong with the markers of the block u.
+func (f *filesPlanner) broken(ctx context.Context, u strand.Unit) error {
+	_, err := u.Of([]byte(f.committed(ctx, u.Main)))
+	return err
+}
+
+// addBlocks puts the blocks among names on the branch, each in the file as it
+// is in the commit the branch starts from. It returns names without those that
+// have no place in their file, which ones are blocks, and what is left to the
+// user.
+func (f *filesPlanner) addBlocks(ctx context.Context, names []string) (added []string, blocks map[string]bool, leave []Manual, err error) {
+	blocks = map[string]bool{}
+	for _, name := range names {
+		b, ok := strand.BlockOf(f.opts.Strand, name)
+		if !ok {
+			added = append(added, name)
+			continue
+		}
+		key := strand.UnitKey(f.opts.Strand, name)
+		version, err := f.opts.Store.Verified(f.hub, key, f.hub.Units[key].Latest())
+		if err != nil {
+			return nil, nil, nil, fmt.Errorf("%s: %w", key, err)
+		}
+		text, old := string(version[b.File]), f.committed(ctx, b.File)
+		content, placed := b.Put(old, text)
+		if unit := f.uz.Units([]string{b.File}, stack.Languages())[0]; len(strand.Held(f.opts.Strand, ".", unit.Files, func(string) string { return old })) > 0 {
+			content, placed = string(unit.In([]byte(old), []byte(text))), true
+		}
+		if !placed {
+			leave = append(leave, Manual{
+				Title: fmt.Sprintf("There is no place for the block in %s, so frip leaves it alone. Put this in it, then run frip setup %s %s again:", b.File, f.opts.Strand.Name(), name),
+				Text:  b.Lines("  ", text),
+			})
+			continue
+		}
+		added, blocks[name] = append(added, name), true
+		if old == "" {
+			f.start(b.File, content)
+			continue
+		}
+		f.files[b.File] = []byte(content)
+		f.blocks = append(f.blocks, b.File)
+		if both := b.Repeats(content); len(both) > 0 {
+			leave = append(leave, Manual{Title: b.File + " has these outside the block too. Take them out:", Text: strings.Join(both, "\n") + "\n"})
+		}
+	}
+	return added, blocks, leave, nil
 }
 
 // makefileStarter adds a Makefile when there is none, else returns the lines
@@ -391,13 +457,19 @@ func (f *filesPlanner) rev() string {
 // commit it starts from, "" when it cannot be read.
 func (f *filesPlanner) read(ctx context.Context, p string) string {
 	if f.from != nil {
-		data, err := f.opts.Git.FileAt(ctx, f.in.Dir, f.rev(), p)
-		if err != nil {
-			return ""
-		}
-		return string(data)
+		return f.committed(ctx, p)
 	}
 	data, err := os.ReadFile(filepath.Join(f.in.Dir, filepath.FromSlash(p)))
+	if err != nil {
+		return ""
+	}
+	return string(data)
+}
+
+// committed is a file as it is in the commit the branch starts from, "" when it
+// is not there.
+func (f *filesPlanner) committed(ctx context.Context, p string) string {
+	data, err := f.opts.Git.FileAt(ctx, f.in.Dir, f.rev(), p)
 	if err != nil {
 		return ""
 	}
@@ -415,7 +487,7 @@ func (f *filesPlanner) step(ctx context.Context, branch string, adds []string, l
 			if f.from == nil && slices.Contains(f.in.Files, p) {
 				untracked = append(untracked, p)
 			}
-		case p == instance.FileName:
+		case p == instance.FileName || slices.Contains(f.blocks, p):
 		case f.files[p] == nil:
 			removed = append(removed, p)
 		case !bytes.Equal(old, f.files[p]):
@@ -441,6 +513,9 @@ func (f *filesPlanner) step(ctx context.Context, branch string, adds []string, l
 	if len(adds) > 0 && len(f.first) > 0 {
 		s.Details = append(s.Details, "with a first "+and(f.first))
 	}
+	if len(f.blocks) > 0 {
+		s.Details = append(s.Details, "putting a block in "+and(f.blocks))
+	}
 	if len(replaced) > 0 {
 		s.Details = append(s.Details, "replacing "+and(replaced))
 	}
@@ -453,7 +528,7 @@ func (f *filesPlanner) step(ctx context.Context, branch string, adds []string, l
 	}
 
 	if f.from != nil {
-		c := f.change(branch+"-", msg, description{adds: adds, first: f.first, replaced: replaced, removed: removed, leave: leave, applies: f.applies()})
+		c := f.change(branch+"-", msg, description{adds: adds, first: f.first, blocks: f.blocks, replaced: replaced, removed: removed, leave: leave, applies: f.applies()})
 		if c.LeaveOpen == "" {
 			s.Details = append(s.Details, mergesItself)
 		} else {

@@ -91,7 +91,12 @@ work only when a file of the repository's own names them implement `Wirer` (agen
 `AGENTS.md`, hooks in `.claude/settings.json`; tooling: the files in `tooling_own.go`): `Gaps` says which lines are missing, for `status`
 (`lacks`) and `setup`, and `Starters` gives the first of such files (tooling: also those in
 `tooling_python.go`, which use no unit). The tooling units (`internal/strand/tooling.go`, one row each)
-belong to components, so a `Wirer` is asked about each component, with paths from its folder. frip looks for the text,
+belong to components, so a `Wirer` is asked about each component, with paths from its folder.
+Two of them are blocks (`strand.Block`, in `block.go`): lines between two markers in a file of the
+repository's own, which belong to component `.` (`strand.OfRepository`). A version holds those lines only:
+`Unit.Of` takes them out of a file and `Unit.In` puts them back, wherever `status`, `adopt`, `update` and `setup`
+read or write a unit's files. A file without the block does not have the unit, so callers pass file lists through
+`strand.Held` first; one with broken markers is reported (`strand.Broken`) and left alone. frip looks for the text,
 does not interpret the file, and never changes one that is there. A link in a unit is stored,
 compared and written as a link (`gitx.Link`), never followed, and one to a place outside the
 repository is refused. Strands whose units need

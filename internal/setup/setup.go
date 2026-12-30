@@ -173,16 +173,25 @@ func Make(ctx context.Context, opts Options) (Plan, error) {
 	return makeIn(ctx, opts, h, in, nil)
 }
 
-// MakeAll plans the setup of a strand that belongs to the whole repository in
-// every instance under opts.Root, with pull requests. It skips an instance
-// that needs the user for more than an answer to the plan.
+// CoversAll reports whether MakeAll can set s up: it has units that belong to
+// the whole repository.
+func CoversAll(s strand.Strand) bool {
+	return strand.RepositoryWide(s) || len(strand.Blocks(s)) > 0
+}
+
+// MakeAll plans the setup of component "." for a strand with units that belong
+// to the whole repository, in every instance under opts.Root, with pull
+// requests. It skips an instance that needs the user for more than an answer
+// to the plan.
 func MakeAll(ctx context.Context, opts Options) ([]Plan, error) {
 	name := opts.Strand.Name()
 	switch {
-	case !strand.RepositoryWide(opts.Strand):
+	case !CoversAll(opts.Strand):
 		return nil, fmt.Errorf("the %s strand is set up in one repository at a time: run frip setup %s --pr in it", name, name)
+	case opts.Component != "" && !strand.RepositoryWide(opts.Strand):
+		return nil, errors.New("--component is for one repository: run it there, without --all")
 	case opts.Component != "":
-		return nil, wholeRepository(opts.Strand)
+		return nil, wholeRepository(opts.Strand.Name() + " strand")
 	}
 	h, err := opts.Store.Hub()
 	if err != nil {
@@ -286,13 +295,18 @@ func makeIn(ctx context.Context, opts Options, h hub.Hub, in scan.Located, start
 	f := filesPlanner{opts: opts, uz: opts.Strand.(strand.Unitizer), hub: h, in: in, from: start, comp: "."}
 	f.inst, _ = instance.Parse([]byte(f.read(ctx, instance.FileName)))
 	wide := strand.RepositoryWide(opts.Strand)
+	named := path.Clean(filepath.ToSlash(opts.Component)) // "." also when empty
 	switch {
+	case opts.Unit != "" && !wide && strand.OfRepository(opts.Strand, opts.Unit):
+		if named != "." {
+			return Plan{}, wholeRepository(strand.UnitKey(opts.Strand, opts.Unit))
+		}
 	case !wide:
 		if f.comp, err = in.Component(opts.Component, opts.Cwd); err != nil {
 			return Plan{}, err
 		}
-	case opts.Component != "" && path.Clean(filepath.ToSlash(opts.Component)) != ".":
-		return Plan{}, wholeRepository(opts.Strand)
+	case named != ".":
+		return Plan{}, wholeRepository(opts.Strand.Name() + " strand")
 	}
 
 	p := Plan{Subject: in.Name}
@@ -378,8 +392,8 @@ func needsOutside(s strand.Strand, name string) bool {
 	return needs
 }
 
-func wholeRepository(s strand.Strand) error {
-	return fmt.Errorf("the %s strand belongs to the whole repository: leave --component out", s.Name())
+func wholeRepository(what string) error {
+	return fmt.Errorf("the %s belongs to the whole repository: leave --component out", what)
 }
 
 func adoptCommand(s strand.Strand, unit, comp string) string {

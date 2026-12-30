@@ -79,7 +79,14 @@ holds() {
 
 remind() {
   local own
+  local what="$REL is shared between repositories by frip ($1)."
+  local change="Change the shared file only if"
   case "$1" in
+    tooling/gitignore | tooling/pre-commit)
+      what="Some lines of $REL are shared between repositories by frip ($1): those between \"# frip:begin $1\" and \"# frip:end $1\"."
+      own="The other lines are this repository's own, to change freely."
+      change="Change a line between the markers, or a marker, only if"
+      ;;
     make/*) own="A target or setting of this repository's own goes in the Makefile beside the mk folder: settings above the include lines, targets below them." ;;
     github/settings) own="This repository's own settings go in infra/main.tf." ;;
     tooling/ruff) own="This repository's own ruff settings go in the .ruff.toml or ruff.toml beside it, which extends it." ;;
@@ -92,10 +99,10 @@ remind() {
     github/*) own="What only this repository needs goes in another workflow." ;;
     *) own="What only this repository needs goes in its AGENTS.md, which wins over the shared rules, or in a skill or hook with another name." ;;
   esac
-  jq -nc --arg file "$REL" --arg unit "$1" --arg own "$own" '{
+  jq -nc --arg what "$what" --arg own "$own" --arg change "$change" '{
     hookSpecificOutput: {
       hookEventName: "PreToolUse",
-      additionalContext: ("\($file) is shared between repositories by frip (\($unit)). \($own) Change the shared file only if the user agreed to a change for every repository. If they did not, undo this edit. See \"Files shared through frip\" in .agents/rules/common.md.")
+      additionalContext: ("\($what) \($own) \($change) the user agreed to a change for every repository. If they did not, undo this edit. See \"Files shared through frip\" in .agents/rules/common.md.")
     }
   }'
   exit 0

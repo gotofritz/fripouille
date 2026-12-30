@@ -122,7 +122,7 @@ func TestMake_toolingOfAnotherLanguage(t *testing.T) {
 	e := newEnv(t)
 	e.toolingUnits(t)
 	opts := e.options(t, "tooling", e.repo(t, "griot", map[string]string{"Cargo.toml": "[package]\nname = \"x\"\n", "src/main.rs": "fn main() {}\n"}))
-	if p := plan(t, opts); len(p.Steps)+len(p.Leave)+len(p.Notes) != 0 {
+	if p := plan(t, opts); len(p.Steps)+len(p.Leave) != 0 || strings.Contains(describe(p), "ruff") {
 		t.Errorf("plan = %s", describe(p))
 	}
 }
@@ -200,7 +200,7 @@ func TestMake_toolingNewPythonProject(t *testing.T) {
 
 	git(t, dir, "rm", "-q", "ty.toml")
 	git(t, dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "chore: use ty as it is")
-	if p := plan(t, e.options(t, "tooling", dir)); len(p.Steps)+len(p.Leave)+len(p.Notes) != 0 {
+	if p := plan(t, e.options(t, "tooling", dir)); len(p.Steps)+len(p.Leave) != 0 || strings.Contains(describe(p), "ruff") {
 		t.Errorf("a file deleted later: %s", describe(p))
 	}
 }
