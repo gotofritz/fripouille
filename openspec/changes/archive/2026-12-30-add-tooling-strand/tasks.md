@@ -23,11 +23,11 @@ Test first (see the `tdd` skill).
 ## 4. The first files
 
 - [x] 4.1 `.golangci.yml` with the linters in the design, naming no repository; `make lint` passes
-- [ ] 4.2 `check-shared-files.sh` says where a repository's own tool settings go; its test and `TestSharedFilesHook_knowsEveryUnit` cover both units
+- [x] 4.2 `check-shared-files.sh` says where a repository's own tool settings go; its test and `TestSharedFilesHook_knowsEveryUnit` cover both units. The hook is part of `agents/common`, so its text changes in a pull request of its own, #93
 
 ## 5. Integration
 
-- [ ] 5.1 `make qa`, and `frip status --tooling` on a copy of the repositories gives the units listed in the design as missing or not recorded
+- [x] 5.1 `make qa`, and `frip status --tooling` on a copy of the repositories gives the units listed in the design as missing or not recorded
 
 ## Workflow follow-up
 
