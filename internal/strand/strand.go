@@ -227,6 +227,8 @@ type Gap struct {
 	Text    string
 	// Hides says what would stop counting if File were made now, "" for nothing.
 	Hides string
+	// Ask introduces Text when it is not simply to be added to File.
+	Ask string
 }
 
 // Wirer is a strand with units that only work when files of the repository's

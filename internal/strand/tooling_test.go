@@ -46,6 +46,24 @@ func TestTooling_includes(t *testing.T) {
 		"docs/ruff.toml.md":       false,
 		"ruff.toml/x":             false,
 		".golangci.yml.bak":       false,
+
+		"swiftlint.shared.yml":                   true,
+		".swiftlint.yml":                         true,
+		"Tests/.swiftlint.yml":                   true,
+		".swift-format":                          true,
+		"extension/tsconfig.shared.json":         true,
+		"extension/tsconfig.json":                true,
+		"extension/eslint.shared.js":             true,
+		"extension/eslint.config.js":             true,
+		"eslint.config.mjs":                      true,
+		"eslint.extension.js":                    true,
+		"vitest.config.ts":                       true,
+		".prettierrc.json":                       true,
+		"tests/setup/fake-browser.setup.ts":      true,
+		"extension/tests/setup/other.setup.ts":   false,
+		"extension/src/fake-browser.setup.ts":    false,
+		"extension/package.json":                 false,
+		".agents/skills/x/scripts/tsconfig.json": false,
 	} {
 		if got := s.Includes(path); got != want {
 			t.Errorf("Includes(%q) = %v, want %v", path, got, want)
@@ -66,13 +84,13 @@ func TestTooling_units(t *testing.T) {
 	if got := uz.Units([]string{".ruff.toml", "ruff.toml"}, known); len(got) != 0 {
 		t.Errorf("own files make the units %+v", got)
 	}
-	if got := uz.UnitNames(known); !reflect.DeepEqual(got, []string{"golangci-lint", "ruff"}) {
+	if got := uz.UnitNames(known); !reflect.DeepEqual(got, []string{"browser-extension", "eslint", "golangci-lint", "ruff", "swift-format", "swiftlint", "typescript"}) {
 		t.Errorf("UnitNames() = %v", got)
 	}
-	if uz.Main("ruff") != "ruff.shared.toml" || uz.Main("golangci-lint") != ".golangci.yml" || uz.Main("eslint") != "" {
+	if uz.Main("ruff") != "ruff.shared.toml" || uz.Main("golangci-lint") != ".golangci.yml" || uz.Main("prettier") != "" {
 		t.Error("want the main file of each unit, and none for another name")
 	}
-	if got := uz.NotUnit("eslint", known); got != "eslint is not a unit of the tooling strand: its units are golangci-lint and ruff" {
+	if got := uz.NotUnit("prettier", known); got != "prettier is not a unit of the tooling strand: its units are browser-extension, eslint, golangci-lint, ruff, swift-format, swiftlint and typescript" {
 		t.Errorf("NotUnit() = %q", got)
 	}
 	if strand.RepositoryWide(byName(t, "tooling")) || !strand.IsUnitKey("tooling/ruff", known) {
@@ -80,16 +98,42 @@ func TestTooling_units(t *testing.T) {
 	}
 }
 
-func TestTooling_expected(t *testing.T) {
-	for _, tt := range []struct{ languages, want []string }{
-		{[]string{"python"}, []string{"ruff"}},
-		{[]string{"go"}, []string{"golangci-lint"}},
-		{[]string{"python", "go"}, []string{"golangci-lint", "ruff"}},
-		{[]string{"swift"}, nil},
-		{nil, nil},
+func TestTooling_unitOfSeveralFiles(t *testing.T) {
+	uz := toolingUnits(t)
+	units := uz.Units([]string{"eslint.config.js", "eslint.extension.js", "svelte.config.js"}, known)
+	if len(units) != 1 || units[0].Name != "browser-extension" || units[0].Main != "eslint.extension.js" || !slices.Equal(units[0].Files, []string{"eslint.extension.js", "svelte.config.js"}) {
+		t.Fatalf("Units() = %+v", units)
+	}
+	for file, want := range map[string]bool{
+		"tests/setup/testing-library.setup.ts": true, "vitest.extension.js": true, "vitest.extension.d.ts": true, ".prettierrc.json": true,
+		"tests/setup/ours.setup.ts": false, "eslint.config.js": false, "eslint.shared.js": false,
 	} {
-		if got := toolingUnits(t).Expected(strand.Place{Languages: tt.languages}); !slices.Equal(got, tt.want) {
-			t.Errorf("Expected(%v) = %v, want %v", tt.languages, got, tt.want)
+		if got := units[0].Holds(file); got != want {
+			t.Errorf("Holds(%q) = %v, want %v", file, got, want)
+		}
+	}
+	if got := uz.Units([]string{"svelte.config.js", ".prettierrc.json", "Tests/.swiftlint.yml"}, known); len(got) != 0 {
+		t.Errorf("without its first file there is %+v", got)
+	}
+	got := uz.Units([]string{"Tests/.swiftlint.yml", ".swiftlint.yml", "swiftlint.shared.yml"}, known)
+	if len(got) != 1 || !slices.Equal(got[0].Files, []string{"Tests/.swiftlint.yml", "swiftlint.shared.yml"}) {
+		t.Errorf("Units() = %+v", got)
+	}
+}
+
+func TestTooling_expected(t *testing.T) {
+	for name, tt := range map[string]struct{ languages, functions, want []string }{
+		"python":            {[]string{"python"}, nil, []string{"ruff"}},
+		"go":                {[]string{"go"}, nil, []string{"golangci-lint"}},
+		"python and go":     {[]string{"python", "go"}, nil, []string{"golangci-lint", "ruff"}},
+		"swift":             {[]string{"swift"}, []string{"app"}, []string{"swift-format", "swiftlint"}},
+		"web page":          {[]string{"typescript"}, []string{"spa"}, []string{"eslint", "typescript"}},
+		"browser extension": {[]string{"typescript"}, []string{"browser-extension"}, []string{"browser-extension", "eslint", "typescript"}},
+		"rust":              {[]string{"rust"}, []string{"cli"}, nil},
+		"no language":       {nil, nil, nil},
+	} {
+		if got := toolingUnits(t).Expected(strand.Place{Languages: tt.languages, Functions: tt.functions}); !slices.Equal(got, tt.want) {
+			t.Errorf("%s: Expected() = %v, want %v", name, got, tt.want)
 		}
 	}
 }

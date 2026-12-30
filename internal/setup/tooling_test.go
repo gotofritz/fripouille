@@ -121,9 +121,67 @@ func TestPull_toolingSharedFileThere(t *testing.T) {
 func TestMake_toolingOfAnotherLanguage(t *testing.T) {
 	e := newEnv(t)
 	e.toolingUnits(t)
-	opts := e.options(t, "tooling", e.repo(t, "events", twoComponents()))
-	opts.Component = "ui"
+	opts := e.options(t, "tooling", e.repo(t, "griot", map[string]string{"Cargo.toml": "[package]\nname = \"x\"\n", "src/main.rs": "fn main() {}\n"}))
 	if p := plan(t, opts); len(p.Steps)+len(p.Leave)+len(p.Notes) != 0 {
 		t.Errorf("plan = %s", describe(p))
 	}
+}
+
+const sharedESLint = "export const first = [];\n"
+
+// extensionRepo is a browser extension in the folder extension, with files.
+func extensionRepo(files map[string]string) map[string]string {
+	out := map[string]string{
+		".fripouille.yml":         "components:\n  extension: { function: browser-extension }\n",
+		"extension/package.json":  `{"name": "x", "devDependencies": {"eslint": "1"}}` + "\n",
+		"extension/tsconfig.json": "{\"extends\": \"./tsconfig.shared.json\"}\n", "extension/wxt.config.ts": "export default {};\n",
+	}
+	for p, c := range files {
+		out["extension/"+p] = c
+	}
+	return out
+}
+
+func (e *env) extensionUnits(t *testing.T) {
+	t.Helper()
+	e.version(t, "tooling/typescript", 1, map[string]string{"tsconfig.shared.json": "{}\n"})
+	e.version(t, "tooling/eslint", 1, map[string]string{"eslint.shared.js": sharedESLint})
+	e.version(t, "tooling/browser-extension", 1, map[string]string{
+		"eslint.extension.js": "export const extension = [];\n", "vitest.extension.js": "export default {};\n",
+		"tests/setup/fake-browser.setup.ts": "// shared\n",
+	})
+}
+
+func TestMake_toolingNewExtension(t *testing.T) {
+	e := newEnv(t)
+	e.extensionUnits(t)
+	dir := e.repo(t, "nutrisho", extensionRepo(nil))
+	p := plan(t, e.options(t, "tooling", filepath.Join(dir, "extension")))
+	wants(t, describe(p), "tooling/browser-extension version 1, tooling/eslint version 1 and tooling/typescript version 1", "with a first extension/eslint.config.js and extension/vitest.config.ts",
+		"installs nothing", `"type": "module"`, "eslint-config-prettier", "eslint-plugin-svelte")
+	if got := describe(p); strings.Contains(got, "tsconfig.json is yours") || strings.Contains(got, "add -D eslint ") {
+		t.Errorf("plan asks for what is there: %s", got)
+	}
+	apply(t, p)
+	const branch = "frip/setup-tooling-extension"
+	wants(t, git(t, dir, "show", branch+":extension/eslint.config.js"), "./eslint.shared.js", "./eslint.extension.js", "...last]")
+	wants(t, git(t, dir, "show", branch+":extension/tests/setup/fake-browser.setup.ts"), "// shared")
+	wants(t, git(t, dir, "show", branch+":.fripouille.yml"), "tooling/browser-extension: {version: 1, path: extension/eslint.extension.js}")
+}
+
+func TestPull_toolingOwnESLintFile(t *testing.T) {
+	const own = "export default [];\n"
+	o := newOnline(t)
+	o.extensionUnits(t)
+	opts := o.options(t, "tooling", o.repo(t, "anklipper", extensionRepo(map[string]string{"eslint.config.js": own, "tests/setup/fake-browser.setup.ts": "// ours\n"})))
+	opts.Component = "extension"
+	p := plan(t, opts)
+	wants(t, describe(p), "replacing extension/tests/setup/fake-browser.setup.ts")
+	if pull := open(t, p); pull.LeaveOpen == "" {
+		t.Error("the pull request merges by itself")
+	}
+	if got := o.show(t, "anklipper", "extension/eslint.config.js"); got != own {
+		t.Errorf("eslint.config.js = %q, want it unchanged", got)
+	}
+	wants(t, o.gh.pulls["me/anklipper"].Body, "extension/eslint.config.js is yours", `from "./eslint.shared.js"`, `from "./eslint.extension.js"`, "pnpm add -D")
 }

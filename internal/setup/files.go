@@ -193,7 +193,7 @@ func (f *filesPlanner) places(ctx context.Context) map[string]strand.Place {
 	if !strand.RepositoryWide(f.opts.Strand) {
 		places = map[string]strand.Place{".": {Files: f.in.Owned(".")}}
 		for comp, c := range f.in.Components {
-			places[comp] = strand.Place{Languages: c.Languages, Files: f.in.Owned(comp)}
+			places[comp] = strand.Place{Languages: c.Languages, Functions: []string{c.Function}, Files: f.in.Owned(comp)}
 		}
 	}
 	place := places[f.comp]
@@ -302,6 +302,8 @@ func (f *filesPlanner) wiringStarters(ctx context.Context, w strand.Wirer, units
 		}
 		title := fmt.Sprintf("%s is yours, so frip leaves it alone. Add this to it, and take out what the shared files now say or do:", file)
 		switch {
+		case g.Ask != "":
+			title = g.Ask
 		case slices.Contains(f.in.Files, file):
 		case g.Hides != "":
 			title = fmt.Sprintf("Move %s to a new %s, which would hide them where they are. Add this to it, and take out what the shared files now say:", g.Hides, file)

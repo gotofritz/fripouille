@@ -90,3 +90,32 @@ func TestRun_makeWithoutFiles(t *testing.T) {
 		t.Errorf("make = %+v, want nothing", is)
 	}
 }
+
+func TestRun_toolingSwiftAndTypeScript(t *testing.T) {
+	root := t.TempDir()
+	const functions = "components:\n  extension: { function: browser-extension }\n"
+	repoWith(t, filepath.Join(root, "nutrisho"), functions, map[string][]byte{
+		"extension/package.json": []byte("{}\n"), "extension/tsconfig.json": []byte("{}\n"), "extension/wxt.config.ts": []byte("x\n"),
+	})
+	repoWith(t, filepath.Join(root, "luthor"), "components: {}\n", map[string][]byte{
+		"Package.swift": []byte("x\n"), ".swiftlint.yml": []byte("included: [Sources]\n"),
+		"swiftlint.shared.yml": []byte("x\n"), "Tests/.swiftlint.yml": []byte("x\n"),
+	})
+	units := map[string]hub.Unit{}
+	for _, name := range []string{"browser-extension", "eslint", "typescript", "swiftlint", "swift-format", "ruff"} {
+		units["tooling/"+name] = hub.Unit{Versions: map[int]hub.Version{1: {Fingerprint: "x"}}}
+	}
+	res := run(t, status.Options{Root: root, Units: units, Strands: strandsNamed("tooling")})
+	for name, want := range map[string]map[string][]string{
+		"nutrisho": {"extension": {"browser-extension", "eslint", "typescript"}},
+		"luthor":   {".": {"swift-format"}},
+	} {
+		if got := res.Report.ByInstance[name].Strands["tooling"].MissingUnits; !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: missing = %v, want %v", name, got, want)
+		}
+	}
+	got := strings.Join(status.Summarize(res.Report).ByInstance["luthor"].Issues, "\n")
+	if !strings.Contains(got, ".swiftlint.yml lacks parent_config: swiftlint.shared.yml") {
+		t.Errorf("issues = %s", got)
+	}
+}
