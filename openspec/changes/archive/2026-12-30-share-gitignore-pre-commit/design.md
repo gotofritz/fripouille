@@ -65,5 +65,5 @@ The two files belong to the whole repository, and the tooling strand to componen
 
 ## Migration Plan
 
-1. In this pull request, fripouille's own two files get their blocks. After the merge: `frip adopt tooling gitignore pre-commit --pr`.
-2. `frip setup tooling --pr` from the root. Each pull request then needs its duplicates taken out.
+1. In this pull request, fripouille's own two files get their blocks. After the merge: `frip adopt tooling/gitignore tooling/pre-commit --pr`.
+2. `frip setup tooling --pr` from the root. It covers component `.` of every repository; a component in a folder of its own is set up from there. Each pull request then needs its duplicates taken out.

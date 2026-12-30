@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Tooling files
-The tooling strand SHALL include every `ruff.shared.toml`, `.ruff.toml`, `ruff.toml` and `.golangci.yml` in the instance, outside the folders `frip status` skips, and the `.gitignore` and `.pre-commit-config.yaml` in its top folder.
+The tooling strand SHALL include the files of every tooling unit, and the files of a repository's own that use them (`.ruff.toml`, `ruff.toml`, `.swiftlint.yml`, `tsconfig.json`, `eslint.config.js` and `vitest.config.ts`, the last two under any ending the tool reads), outside the folders `frip status` skips. Of the files that hold a block, `.gitignore` and `.pre-commit-config.yaml`, it SHALL include the one in the instance's top folder only.
 
 #### Scenario: Files of a component
 - **WHEN** `nutrisho` has a Python component `server` with `.ruff.toml` and `ruff.shared.toml`
@@ -18,30 +18,26 @@ The tooling strand SHALL include every `ruff.shared.toml`, `.ruff.toml`, `ruff.t
 - **THEN** the `tooling` strand lists the first only
 
 ### Requirement: Tooling units
-The tooling units SHALL be `ruff`, made of the file `ruff.shared.toml`, and `golangci-lint`, made of the file `.golangci.yml`, each held by the component whose folder has the file; and `gitignore` and `pre-commit`, each made of a block in `.gitignore` and `.pre-commit-config.yaml`, held by component `.` whatever components the instance has.
+The tooling units SHALL be `browser-extension`, `eslint`, `gitignore`, `golangci-lint`, `pre-commit`, `ruff`, `swift-format`, `swiftlint` and `typescript`. `ruff` SHALL be made of the file `ruff.shared.toml` and `golangci-lint` of `.golangci.yml`; "Files of the Swift and TypeScript units" says what those are made of, and "Units that are blocks" the other two. Each SHALL be held by the component whose folder has its first file, unless it is a block.
 
 #### Scenario: Shared file and own file
 - **WHEN** a component has `ruff.shared.toml` and `.ruff.toml`
 - **THEN** the unit `tooling/ruff` is made of `ruff.shared.toml` only
 
-#### Scenario: File without a block
-- **WHEN** an instance has a `.gitignore` with no markers
-- **THEN** it does not have the unit `tooling/gitignore`
-
 #### Scenario: Not a unit
-- **WHEN** the user runs `frip adopt tooling eslint`
-- **THEN** frip exits with a non-zero status naming the four units, and nothing changes
+- **WHEN** the user runs `frip adopt tooling prettier`
+- **THEN** frip exits with a non-zero status naming the nine units, and nothing changes
 
 ### Requirement: Missing tooling units
-`frip status` SHALL list a tooling unit as missing from every component that should have it, when neither the component nor a component folder above it has it, the component does not declare it under `not_needed`, and the hub has a version of it. A component in Python should have `ruff`, and one in Go `golangci-lint`, whether or not it has any file of the strand. Every instance should have `gitignore` and `pre-commit`, under component `.`.
+`frip status` SHALL list a tooling unit as missing from every component that should have it, when neither the component nor a component folder above it has it, the component does not declare it under `not_needed`, and the hub has a version of it. It does not matter whether the component has any file of the strand. "Who should have which tooling unit" says which units a component should have. Every instance should have `gitignore` and `pre-commit`, under component `.`.
 
 #### Scenario: Settings in pyproject.toml only
 - **WHEN** the hub has a version of `tooling/ruff`, and `music-tools` is in Python and has its ruff settings in `pyproject.toml`
 - **THEN** `ruff` is listed as missing for `music-tools`
 
 #### Scenario: Another language
-- **WHEN** the hub has versions of `ruff` and `golangci-lint`, and `luthor` is in Swift
-- **THEN** neither is listed as missing for `luthor`
+- **WHEN** the hub has versions of every tooling unit, and `griot` is in Rust and has both blocks
+- **THEN** no tooling unit is listed as missing for `griot`
 
 #### Scenario: No code yet
 - **WHEN** the hub has a version of `tooling/gitignore`, and an instance has no component in any language and no block
@@ -52,6 +48,13 @@ The tooling units SHALL be `ruff`, made of the file `ruff.shared.toml`, and `gol
 - **THEN** `ruff` is not listed as missing for `tools`
 
 ## ADDED Requirements
+
+### Requirement: Units that are blocks
+The unit `gitignore` SHALL be made of a block in `.gitignore`, and `pre-commit` of one in `.pre-commit-config.yaml`. Both SHALL be held by component `.`, whatever components the instance has.
+
+#### Scenario: File without a block
+- **WHEN** an instance has a `.gitignore` with no markers
+- **THEN** it does not have the unit `tooling/gitignore`
 
 ### Requirement: Blocks
 A block SHALL be the lines between a line `# frip:begin <unit key>` and the next line `# frip:end <unit key>` with the same key, each alone on its line, with any indentation. frip SHALL change nothing outside a block when it updates one.

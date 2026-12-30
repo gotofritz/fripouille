@@ -44,6 +44,7 @@ None.
 ### Modified Capabilities
 
 - `strand-tooling`: block units, the two units, where a block goes, and markers that are broken.
+- `setup`: setting up tooling in every repository at once, and a block from inside a component.
 - `versions`: what the store keeps of a block unit, and its fingerprint.
 
 ## Impact

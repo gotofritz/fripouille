@@ -52,6 +52,7 @@ vocabulary.
 | **required target** | a target every component of some languages and functions should have: `help`, `qa`, `lint`, `test` everywhere; `install` for go, rust, swift |
 | **local target** | a target that is neither shared nor required: listed, never compared |
 | **unit** | the piece of a strand that is versioned as a whole, keyed `<strand>/<name>`; for make, a shared include with its helper files (`make/go`); for github, the **settings unit** and each shared workflow, such as `github/pr-title`; for agents, a rule, a skill and hooks that belong together; for tooling, one tool's shared settings (`tooling/ruff`), such as `agents/tdd`. A single target, a `Makefile` and other `.mk` files are never units |
+| **block** | a unit that is some lines in a file of the repository's own, between `# frip:begin <unit>` and `# frip:end <unit>`: `tooling/gitignore`, `tooling/pre-commit`. It belongs to the whole repository and is recorded under component `.` |
 | **rule** | a file `.agents/rules/<name>.md` with instructions for coding agents that hold in every repository, or in every one of a language or function. A repository's `AGENTS.md` imports it with a line `@.agents/rules/<name>.md` |
 | **skill** | a folder `.agents/skills/<name>/` with a `SKILL.md`, which a coding agent reads when it needs it. `.claude/skills/<name>` is a link to it |
 | **hook** | a script in `.claude/hooks/` that Claude Code runs at set moments, as `.claude/settings.json` says |

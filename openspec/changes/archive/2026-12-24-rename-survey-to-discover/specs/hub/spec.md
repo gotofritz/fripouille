@@ -44,4 +44,3 @@ frip SHALL write the hub atomically (a complete file or the previous one, never 
 #### Scenario: Hand edit kept
 - **WHEN** the user adds `~/work/archive` to `ignored` by hand and `frip discover` registers project `a`
 - **THEN** `hub.yml` lists `a` and still has `~/work/archive` in `ignored`
-

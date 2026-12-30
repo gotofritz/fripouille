@@ -28,6 +28,8 @@ type toolingUnit struct {
 	files []string
 	// languages and functions are those it is for; nil when any will do.
 	languages, functions []string
+	// block is set for a unit that is a block in its file.
+	block *Block
 	// packages are those its files need, by the names in package.json.
 	packages []string
 }
@@ -52,7 +54,9 @@ func toolingUnits() []toolingUnit {
 			name: "eslint", files: []string{eslintShared}, languages: typescript,
 			packages: []string{"@eslint/js", "eslint", "eslint-config-prettier", "typescript-eslint"},
 		},
+		{name: "gitignore", block: &Block{File: ".gitignore", place: atTop, entry: ignorePattern}},
 		{name: "golangci-lint", files: []string{".golangci.yml"}, languages: []string{"go"}},
+		{name: "pre-commit", block: &Block{File: ".pre-commit-config.yaml", empty: "repos:\n", place: belowRepos, entry: hookID}},
 		{name: "ruff", files: []string{ruffShared}, languages: []string{"python"}},
 		{name: "swift-format", files: []string{".swift-format"}, languages: []string{"swift"}},
 		{name: "swiftlint", files: []string{swiftlintShared, "Tests/.swiftlint.yml"}, languages: []string{"swift"}},
@@ -61,6 +65,18 @@ func toolingUnits() []toolingUnit {
 }
 
 func (toolingStrand) Name() string { return "tooling" }
+
+func (s toolingStrand) Blocks() []Block {
+	var out []Block
+	for _, u := range toolingUnits() {
+		if u.block != nil {
+			b := *u.block
+			b.Name, b.key = u.name, UnitKey(s, u.name)
+			out = append(out, b)
+		}
+	}
+	return out
+}
 
 func (toolingStrand) Includes(rel string) bool {
 	if inAgentFolder(rel) {
@@ -71,6 +87,9 @@ func (toolingStrand) Includes(rel string) bool {
 		files = append(files, o.names...)
 	}
 	for _, u := range toolingUnits() {
+		if u.block != nil && rel == u.block.File {
+			return true
+		}
 		files = append(files, u.files...)
 	}
 	return slices.ContainsFunc(files, func(f string) bool { return rel == f || strings.HasSuffix(rel, "/"+f) })
@@ -90,9 +109,16 @@ func toolingNames(keep func(toolingUnit) bool) []string {
 	return names
 }
 
-func (toolingStrand) Units(files, _ []string) []Unit {
+// Units takes files that Held has been through.
+func (s toolingStrand) Units(files, _ []string) []Unit {
 	var out []Unit
 	for _, u := range toolingUnits() {
+		if u.block != nil {
+			if f := u.block.File; contains(files, f) {
+				out = append(out, Unit{Name: u.name, Main: f, Files: []string{f}, Scope: []string{f}, Block: UnitKey(s, u.name)})
+			}
+			continue
+		}
 		if !contains(files, u.files[0]) {
 			continue
 		}
@@ -105,12 +131,18 @@ func (toolingStrand) Units(files, _ []string) []Unit {
 
 func (toolingStrand) Expected(p Place) []string {
 	return toolingNames(func(u toolingUnit) bool {
+		if u.block != nil {
+			return p.Repository
+		}
 		return (u.languages == nil || overlaps(u.languages, p.Languages)) && (u.functions == nil || overlaps(u.functions, p.Functions))
 	})
 }
 
 func (toolingStrand) Main(name string) string {
 	for _, u := range toolingUnits() {
+		if u.name == name && u.block != nil {
+			return u.block.File
+		}
 		if u.name == name {
 			return u.files[0]
 		}
