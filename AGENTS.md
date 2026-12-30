@@ -178,8 +178,7 @@ unit: they name no repository either. What only fripouille needs goes in
 `github/retry`; the script's test is not part of it. The units for Python and JavaScript start in miyagi and
 anklipper.
 
-To change a shared file, use a branch named `[<issue>-]<type>-frip-<slug>`, here as in
-any repository: on others, `check-shared-files.sh` refuses the edit. That hook has its own
+At an edit to a shared file, `check-shared-files.sh` reminds the agent that it is one. It has its own
 table of the files each unit holds. A new unit, or a file added to one, goes in both.
 
 The agent files in `.agents/` and `.claude/` are the `agents` units, listed in

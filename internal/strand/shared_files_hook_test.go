@@ -75,8 +75,11 @@ func TestSharedFilesHook_knowsEveryUnit(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if refused := strings.Contains(string(out), `"deny"`); refused != shared {
-				t.Errorf("refused = %v, want %v: the table in the hook and the units' Scope differ", refused, shared)
+			if strings.Contains(string(out), "permissionDecision") {
+				t.Errorf("the hook decides about the edit: %s", out)
+			}
+			if reminded := strings.Contains(string(out), `"additionalContext"`); reminded != shared {
+				t.Errorf("reminded = %v, want %v: the table in the hook and the units' Scope differ", reminded, shared)
 			}
 		})
 	}

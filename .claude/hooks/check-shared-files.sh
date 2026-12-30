@@ -1,15 +1,13 @@
 #!/usr/bin/env bash
-# Refuse an edit to a file that frip shares between repositories.
+# Remind the agent, at an edit to a file that frip shares between repositories.
 #
 # The section "Files shared through frip" of .agents/rules/common.md says how to
 # work with them. This looks at the units under `synced` in the .fripouille.yml
 # of the repository that holds the file, whatever folder the session is in.
 #
-# An edit goes through on a branch made for it, [<issue>-]<type>-frip-<slug>,
-# and on frip's own frip/… branches. It also goes through when this cannot tell:
-# without jq, git or a .fripouille.yml.
-#
-# It is a guard rail: it does not see a file written through Bash.
+# The edit goes through, on any branch. This says nothing when it cannot tell:
+# without jq, git or a .fripouille.yml. It does not see a file written through
+# Bash.
 #
 # It runs on macOS's bash 3.2.
 set -o pipefail
@@ -28,10 +26,6 @@ ROOT=$(git -C "$DIR" rev-parse --show-toplevel 2>/dev/null) || exit 0
 [[ -f "$ROOT/.fripouille.yml" ]] || exit 0
 REL="$(cd "$DIR" && pwd -P)/$REST" # as git has ROOT, with no links
 REL="${REL#"$ROOT"/}"
-
-BRANCH=$(git -C "$ROOT" symbolic-ref --short -q HEAD)
-OWN_BRANCH='^([0-9]+-)?[a-z]+-frip-.'
-[[ "$BRANCH" == frip/* || "$BRANCH" =~ $OWN_BRANCH ]] && exit 0
 
 # in_skill <name>: is it in the skill, or in the link to it?
 in_skill() {
@@ -74,7 +68,7 @@ holds() {
   return 1
 }
 
-deny() {
+remind() {
   local own
   case "$1" in
     make/*) own="A target or setting of this repository's own goes in the Makefile beside the mk folder: settings above the include lines, targets below them." ;;
@@ -84,11 +78,10 @@ deny() {
     github/*) own="What only this repository needs goes in another workflow." ;;
     *) own="What only this repository needs goes in its AGENTS.md, which wins over the shared rules, or in a skill or hook with another name." ;;
   esac
-  jq -nc --arg file "$REL" --arg unit "$1" --arg own "$own" --arg branch "chore-frip-${1/\//-}" '{
+  jq -nc --arg file "$REL" --arg unit "$1" --arg own "$own" '{
     hookSpecificOutput: {
       hookEventName: "PreToolUse",
-      permissionDecision: "deny",
-      permissionDecisionReason: ("\($file) is shared between repositories by frip (\($unit)), so it is not changed as part of other work. \($own) If every repository should get the change, propose it to the user. Only once they agree, make it in a pull request of its own, on a branch such as \($branch), where this edit is allowed. See \"Files shared through frip\" in .agents/rules/common.md.")
+      additionalContext: ("\($file) is shared between repositories by frip (\($unit)). \($own) Change the shared file only if the user agreed to a change for every repository. If they did not, undo this edit. See \"Files shared through frip\" in .agents/rules/common.md.")
     }
   }'
   exit 0
@@ -107,7 +100,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
   $synced || continue
   [[ "$line" =~ $KEY ]] && unit="${BASH_REMATCH[1]}"
   if [[ -n "$unit" && "$line" =~ $MAIN ]]; then
-    holds "$unit" "${BASH_REMATCH[1]}" && deny "$unit"
+    holds "$unit" "${BASH_REMATCH[1]}" && remind "$unit"
     unit=""
   fi
 done <"$ROOT/.fripouille.yml"
