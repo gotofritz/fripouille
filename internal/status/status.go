@@ -450,9 +450,13 @@ func (b *builder) instanceStrand(name string, p report.Project, files []string, 
 		}
 	}
 	if w, ok := s.(strand.Wirer); ok {
-		out.Lacks = lacks(p.Path, w, strand.Used(s, places["."], sortedKeys(out.Components["."].Units)))
+		out.Lacks = map[string][]string{}
+		for comp, place := range places {
+			addLacks(out.Lacks, p.Path, comp, w, strand.Used(s, place, sortedKeys(out.Components[comp].Units)))
+		}
 	}
-	if wide || len(all) > 0 {
+	// Includes are of use only to a component whose files can name them.
+	if _, includes := s.(strand.Includer); !includes || len(all) > 0 {
 		out.MissingUnits = b.missingUnits(s, places, owned)
 	}
 	if len(all) == 0 && len(out.MissingUnits) == 0 && len(out.NotNeeded) == 0 {
@@ -485,19 +489,18 @@ func (b *builder) notNeeded(inst string, s strand.Strand, have map[string]Compon
 	return out
 }
 
-// lacks lists, by file, what the files in dir lack for units to be used.
-func lacks(dir string, w strand.Wirer, units []string) map[string][]string {
-	out := map[string][]string{}
+// addLacks adds to out, by path in dir, what the files of the component comp
+// lack for units to be used.
+func addLacks(out map[string][]string, dir, comp string, w strand.Wirer, units []string) {
 	for _, g := range w.Gaps(units, func(file string) string {
-		data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(file)))
+		data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(comp), filepath.FromSlash(file)))
 		if err != nil {
 			return "" // not there, or the warning about it is there already
 		}
 		return string(data)
 	}) {
-		out[g.File] = g.Missing
+		out[path.Join(comp, g.File)] = g.Missing
 	}
-	return out
 }
 
 // missingUnits lists, for each component in places, the units it should have

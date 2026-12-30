@@ -41,7 +41,7 @@ vocabulary.
 
 | Term | Meaning |
 |---|---|
-| **strand** | one kind of engineering config frip understands. make, github and agents |
+| **strand** | one kind of engineering config frip understands. make, github, agents and tooling |
 | **fingerprint** | a hash of a file's, target's or unit's content, with line endings normalised, so equal content compares equal across repositories |
 | **variant** | one distinct fingerprint of the same file path or target across the components of a group |
 | **group** | the components that share languages and function, keyed `<languages>/<function>` (`go/cli`, `typescript/browser-extension`); only components in the same group are compared |
@@ -51,7 +51,7 @@ vocabulary.
 | **override** | a repository's own definition of a target its shared include also has. A line with only prerequisites (`qa: scenarios`) adds to the shared target and is not an override |
 | **required target** | a target every component of some languages and functions should have: `help`, `qa`, `lint`, `test` everywhere; `install` for go, rust, swift |
 | **local target** | a target that is neither shared nor required: listed, never compared |
-| **unit** | the piece of a strand that is versioned as a whole, keyed `<strand>/<name>`; for make, a shared include with its helper files (`make/go`); for github, the **settings unit** and each shared workflow, such as `github/pr-title`; for agents, a rule, a skill and hooks that belong together, such as `agents/tdd`. A single target, a `Makefile` and other `.mk` files are never units |
+| **unit** | the piece of a strand that is versioned as a whole, keyed `<strand>/<name>`; for make, a shared include with its helper files (`make/go`); for github, the **settings unit** and each shared workflow, such as `github/pr-title`; for agents, a rule, a skill and hooks that belong together; for tooling, one tool's shared settings (`tooling/ruff`), such as `agents/tdd`. A single target, a `Makefile` and other `.mk` files are never units |
 | **rule** | a file `.agents/rules/<name>.md` with instructions for coding agents that hold in every repository, or in every one of a language or function. A repository's `AGENTS.md` imports it with a line `@.agents/rules/<name>.md` |
 | **skill** | a folder `.agents/skills/<name>/` with a `SKILL.md`, which a coding agent reads when it needs it. `.claude/skills/<name>` is a link to it |
 | **hook** | a script in `.claude/hooks/` that Claude Code runs at set moments, as `.claude/settings.json` says |
@@ -66,5 +66,5 @@ vocabulary.
 | **doctor** | `frip doctor`: print the config, store, root and supported strands; runs without a store |
 | **adopt** | `frip adopt <strand> <name>`: make a repository's committed unit the next version of it. With `--pr`, the unit as on GitHub's default branch, recorded in a pull request |
 | **set up** | `frip setup <strand>`: give a repository the units of a strand it is missing, on a new branch `frip/setup-<strand>`, and for github also what the **setup** of the settings unit needs. With `--pr`, in a pull request on GitHub |
-| **starter** | the first version of a file that is the repository's own, which `frip setup` writes when there is none: a `Makefile`, `infra/main.tf` and `infra/imports.tf`, or `AGENTS.md`, `CLAUDE.md` and `.claude/settings.json`. Never recorded or updated |
+| **starter** | the first version of a file that is the repository's own, which `frip setup` writes when there is none: a `Makefile`, `infra/main.tf` and `infra/imports.tf`, `AGENTS.md`, `CLAUDE.md` and `.claude/settings.json`, or `.ruff.toml`. Never recorded or updated |
 | **update** | `frip update`: bring a repository's managed units to the latest versions with a 3-way merge of each file, committed on a new branch `frip/update-<date>-<n>`, or with `--pr` in a pull request on GitHub |

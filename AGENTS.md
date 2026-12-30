@@ -39,7 +39,7 @@ internal/hub/       load / save hub.yml: the root, known and ignored repositorie
 internal/store/     the git repository frip owns: holds the hub and unit version content
 internal/report/    discover report model, YAML / JSON rendering
 internal/scan/      orchestration: config + discover + git + stack + instance -> report
-internal/strand/    strands (kinds of config frip compares): make, its targets and shared includes; github, its files and settings unit; agents, the skills, rules and hooks of coding agents
+internal/strand/    strands (kinds of config frip compares): make, its targets and shared includes; github, its files and settings unit; agents, the skills, rules and hooks of coding agents; tooling, the settings of linters
 internal/fingerprint/ content hash with line endings normalised
 internal/status/    orchestration: scan + strand + fingerprint + git dates + ghx -> status report
 internal/refresh/   the copies status found behind GitHub: which to pull, and why not the others; gitx puller
@@ -89,7 +89,8 @@ component search does not look there. The agents units are one row each in the t
 `internal/strand/agents.go`, with the languages or functions they are for. Strands whose units
 work only when a file of the repository's own names them implement `Wirer` (agents: imports in
 `AGENTS.md`, hooks in `.claude/settings.json`): `Gaps` says which lines are missing, for `status`
-(`lacks`) and `setup`, and `Starters` gives the first of such files. frip looks for the text,
+(`lacks`) and `setup`, and `Starters` gives the first of such files. The tooling units (`internal/strand/tooling.go`, one row each)
+belong to components, so a `Wirer` is asked about each component, with paths from its folder. frip looks for the text,
 does not interpret the file, and never changes one that is there. A link in a unit is stored,
 compared and written as a link (`gitx.Link`), never followed, and one to a place outside the
 repository is refused. Strands whose units need
@@ -180,6 +181,9 @@ anklipper.
 
 At an edit to a shared file, `check-shared-files.sh` reminds the agent that it is one. It has its own
 table of the files each unit holds. A new unit, or a file added to one, goes in both.
+
+`.golangci.yml` is the `tooling/golangci-lint` unit and names no repository: an exception goes in the code,
+as `//nolint`. The `tooling/ruff` unit starts in miyagi.
 
 The agent files in `.agents/` and `.claude/` are the `agents` units, listed in
 `internal/strand/agents.go`, and name no repository. What is only about fripouille

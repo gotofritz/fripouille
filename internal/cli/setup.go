@@ -103,7 +103,7 @@ func newSetupCmd(deps setupDeps) *cobra.Command {
 			"it first lists them for you to choose from; --all skips the list.\n\n" +
 			"It shows everything first and asks once. What is there already is left alone, so\n" +
 			"it can be run again.",
-		Example: "  frip setup make\n  frip setup make --component ui\n  frip setup github\n  frip setup github --renew\n  frip setup github --pr\n  frip setup github pr-title --pr\n  frip setup agents --pr",
+		Example: "  frip setup make\n  frip setup make --component ui\n  frip setup github\n  frip setup github --renew\n  frip setup github --pr\n  frip setup github pr-title --pr\n  frip setup agents --pr\n  frip setup tooling --pr",
 		Args:    cobra.RangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := findStrand(args[0])
@@ -166,7 +166,7 @@ func newSetupCmd(deps setupDeps) *cobra.Command {
 			return setupEverywhere(cmd, opts, env, ask, yes, all)
 		},
 	}
-	cmd.Flags().StringVar(&component, "component", "", "component path in the repository, for make (default: the component holding the current folder)")
+	cmd.Flags().StringVar(&component, "component", "", "component path in the repository, for make and tooling (default: the component holding the current folder)")
 	cmd.Flags().BoolVar(&pr, "pr", false, "open a pull request on GitHub, and merge it when its checks pass if there is nothing for you to look at")
 	cmd.Flags().BoolVar(&all, "all", false, "github: set up every repository under the root without choosing from a list, with --pr")
 	cmd.Flags().BoolVar(&yes, "yes", false, "go ahead without asking")

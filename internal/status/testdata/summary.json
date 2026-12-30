@@ -4,7 +4,8 @@
   "strands": [
     "agents",
     "github",
-    "make"
+    "make",
+    "tooling"
   ],
   "by_instance": {
     "api": {
@@ -83,6 +84,9 @@
           "worker/."
         ]
       }
+    },
+    "tooling": {
+      "files": {}
     }
   }
 }

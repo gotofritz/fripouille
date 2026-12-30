@@ -66,7 +66,7 @@ func (r Required) Matches(languages []string, function string) bool {
 
 // All returns every strand, sorted by name, as a new slice on each call.
 func All() []Strand {
-	all := []Strand{agentsStrand{}, githubStrand{}, makeStrand{}}
+	all := []Strand{agentsStrand{}, githubStrand{}, makeStrand{}, toolingStrand{}}
 	sort.Slice(all, func(i, j int) bool { return all[i].Name() < all[j].Name() })
 	return all
 }
@@ -225,16 +225,19 @@ type Gap struct {
 	// Missing names what it lacks, such as an import, and Text is what to add.
 	Missing []string
 	Text    string
+	// Hides says what would stop counting if File were made now, "" for nothing.
+	Hides string
 }
 
 // Wirer is a strand with units that only work when files of the repository's
-// own name them. units are the names of those the repository has.
+// own name them. units are the names of those a component has, and paths are
+// relative to it. read returns "" for a file that is not there.
 type Wirer interface {
-	// Gaps lists what those files lack. read returns "" for one that is not
-	// there.
+	// Gaps lists what those files lack.
 	Gaps(units []string, read func(file string) string) []Gap
-	// Starters are a first version of each of those files, by path.
-	Starters(units []string) map[string]string
+	// Starters are a first version of each of those files, by path. One that
+	// would hide settings the component has is left out.
+	Starters(units []string, read func(file string) string) map[string]string
 }
 
 // Needs is what a unit needs on GitHub to work, besides its files.

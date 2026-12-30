@@ -212,7 +212,7 @@ func (agentsStrand) Gaps(units []string, read func(file string) string) []Gap {
 	return out
 }
 
-func (a agentsStrand) Starters(units []string) map[string]string {
+func (a agentsStrand) Starters(units []string, _ func(string) string) map[string]string {
 	out := map[string]string{}
 	for _, g := range a.Gaps(units, func(string) string { return "" }) {
 		out[g.File] = g.Text
