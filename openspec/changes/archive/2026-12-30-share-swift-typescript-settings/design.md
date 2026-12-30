@@ -60,8 +60,7 @@ The shared files import packages. frip runs nothing from a project, so `setup` l
 
 ### The files end in `.js`
 
-They need `"type": "module"` in `package.json`, as both repositories have. `vitest.extension` is JavaScript too: Vite warns about an import of a TypeScript file without its extension, and TypeScript complains about one with it.
-
+They need `"type": "module"` in `package.json`, as both repositories have. `vitest.extension` is JavaScript too: Vite warns about an import of a TypeScript file without its extension, and TypeScript complains about one with it. `vitest.extension.d.ts` gives its type: without it, `tsc` refuses the import in a strict project.
 ## Risks / Trade-offs
 
 - [A shared file needs a newer version of a plugin than a repository has] → the checks of its pull request fail.

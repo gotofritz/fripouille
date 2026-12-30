@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Tooling files
-The tooling strand SHALL include the files of every tooling unit, and the files of a repository's own that use them (`.ruff.toml`, `ruff.toml`, `.swiftlint.yml`, `tsconfig.json`, `eslint.config.js` and `vitest.config.ts`), outside the folders `frip status` skips.
+The tooling strand SHALL include the files of every tooling unit, and the files of a repository's own that use them (`.ruff.toml`, `ruff.toml`, `.swiftlint.yml`, `tsconfig.json`, `eslint.config.js` and `vitest.config.ts`, the last two under any ending the tool reads), outside the folders `frip status` skips.
 
 #### Scenario: Files of a component
 - **WHEN** `nutrisho` has a Python component `server` with `.ruff.toml` and `ruff.shared.toml`
@@ -59,7 +59,7 @@ These units SHALL be made of these files, the first of which makes the unit exis
 - `swift-format`: `.swift-format`
 - `typescript`: `tsconfig.shared.json`
 - `eslint`: `eslint.shared.js`
-- `browser-extension`: `eslint.extension.js`, `vitest.extension.js`, `svelte.config.js`, `.prettierrc.json`, and `fake-browser.setup.ts` and `testing-library.setup.ts` in `tests/setup/`
+- `browser-extension`: `eslint.extension.js`, `vitest.extension.js`, `vitest.extension.d.ts`, `svelte.config.js`, `.prettierrc.json`, and `fake-browser.setup.ts` and `testing-library.setup.ts` in `tests/setup/`
 
 #### Scenario: Unit of several files
 - **WHEN** a component has `eslint.extension.js`, `svelte.config.js` and `eslint.config.js`
@@ -107,7 +107,7 @@ When `frip setup tooling` adds one of these units to a component that lacks the 
 - **THEN** its `eslint.config.js` is unchanged, and the pull request's text has the import to add
 
 ### Requirement: Packages the shared settings import
-When `frip setup tooling` adds `eslint` or `browser-extension`, it SHALL list the packages that the unit's files import and the component's `package.json` does not name, and say when `package.json` lacks `"type": "module"`. It SHALL NOT change `package.json` or install anything.
+When `frip setup tooling` adds `eslint` or `browser-extension`, it SHALL list the packages that the unit's files need and the component's `package.json` does not name, and say when `package.json` lacks `"type": "module"`. `frip status` SHALL report the same as an issue of a component that has the unit. frip SHALL NOT change `package.json` or install anything.
 
 #### Scenario: Package missing
 - **WHEN** `package.json` does not name `eslint-config-prettier`, and the user runs `frip setup tooling eslint --pr`

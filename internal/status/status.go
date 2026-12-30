@@ -446,7 +446,7 @@ func (b *builder) instanceStrand(name string, p report.Project, files []string, 
 		}
 	} else {
 		for comp, info := range p.Components {
-			places[comp] = strand.Place{Languages: info.Languages}
+			places[comp] = strand.Place{Languages: info.Languages, Functions: []string{info.Function}}
 		}
 	}
 	if w, ok := s.(strand.Wirer); ok {

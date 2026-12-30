@@ -38,7 +38,8 @@ func TestSharedFilesHook_knowsEveryUnit(t *testing.T) {
 		"Makefile", "mk/release.mk", "infra/main.tf", "infra/imports.tf", ".github/workflows/ci.yml", "AGENTS.md",
 		".claude/settings.json", ".claude/hooks/troglodyte-statusline.sh", ".claude/hooks/test-check-tdd.sh",
 		".agents/rules/ours.md", ".agents/rules/deai.md", ".agents/skills/python/SKILL.md", ".agents/skills/tdd-ours/SKILL.md",
-		".ruff.toml", "ruff.toml", "pyproject.toml",
+		".ruff.toml", "ruff.toml", "pyproject.toml", ".swiftlint.yml", "tsconfig.json", "eslint.config.js", "vitest.config.ts",
+		"tests/setup/ours.setup.ts", "package.json",
 	}
 	for _, s := range strand.All() {
 		uz, ok := s.(strand.Unitizer)

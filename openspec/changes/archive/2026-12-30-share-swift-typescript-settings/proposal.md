@@ -14,7 +14,7 @@ Five units:
 | `tooling/swift-format` | `.swift-format` | Swift | nothing: the file is the same everywhere |
 | `tooling/typescript` | `tsconfig.shared.json` | TypeScript | `tsconfig.json`, which extends it |
 | `tooling/eslint` | `eslint.shared.js` | TypeScript | `eslint.config.js`, which imports it |
-| `tooling/browser-extension` | `eslint.extension.js`, `vitest.extension.js`, `svelte.config.js`, `.prettierrc.json`, two files in `tests/setup/` | browser extensions | `eslint.config.js` and `vitest.config.ts`, which import them |
+| `tooling/browser-extension` | `eslint.extension.js`, `vitest.extension.js` with its types, `svelte.config.js`, `.prettierrc.json`, two files in `tests/setup/` | browser extensions | `eslint.config.js` and `vitest.config.ts`, which import them |
 
 - `frip setup tooling` writes a first version of the repository's own files where there is none, so a new project works from its first commit.
 - `frip status` says when a repository's own file does not use the shared one.
