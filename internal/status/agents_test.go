@@ -27,8 +27,12 @@ func TestRun_agents(t *testing.T) {
 	repoWith(t, filepath.Join(root, "miyagi"), "components:\n  .: { function: unknown }\n", map[string][]byte{"pyproject.toml": []byte("[project]\n")})
 	repoWith(t, filepath.Join(root, "crm-jobs"), "components: {}\n", map[string][]byte{"pyproject.toml": []byte("[project]\n"), "manage.py": []byte("x\n")})
 
+	repoWith(t, filepath.Join(root, "music-tools"), "components:\n  .: { function: fastapi-app }\n", map[string][]byte{"pyproject.toml": []byte("[project]\n")})
+	repoWith(t, filepath.Join(root, "anklipper"), "components: {}\n", map[string][]byte{"package.json": []byte("{}"), "tsconfig.json": []byte("{}"), "wxt.config.ts": []byte("x\n")})
+	repoWith(t, filepath.Join(root, "site"), "components: {}\n", map[string][]byte{"package.json": []byte("{}"), "tsconfig.json": []byte("{}"), "vite.config.ts": []byte("x\n")})
+
 	units := map[string]hub.Unit{}
-	for _, name := range []string{"common", "go", "python", "cli", "django", "tdd"} {
+	for _, name := range []string{"common", "go", "python", "cli", "django", "fastapi", "browser-extension", "typescript", "tdd"} {
 		units["agents/"+name] = hub.Unit{Versions: map[int]hub.Version{1: {Fingerprint: "x"}}}
 	}
 	res := run(t, status.Options{Root: root, Units: units, Strands: strandsNamed("agents")})
@@ -45,11 +49,14 @@ func TestRun_agents(t *testing.T) {
 		t.Errorf("wired has %v, want four files and no local settings", files)
 	}
 	for name, want := range map[string][]string{
-		"wired":    {"common", "go"},
-		"unwired":  nil,
-		"timbuktu": {"cli", "common", "go", "tdd"},
-		"miyagi":   {"common", "python", "tdd"},
-		"crm-jobs": {"common", "django", "python", "tdd"},
+		"wired":       {"common", "go"},
+		"unwired":     nil,
+		"timbuktu":    {"cli", "common", "go", "tdd"},
+		"miyagi":      {"common", "python", "tdd"},
+		"crm-jobs":    {"common", "django", "python", "tdd"},
+		"music-tools": {"common", "fastapi", "python", "tdd"},
+		"anklipper":   {"browser-extension", "common", "tdd", "typescript"},
+		"site":        {"common", "tdd", "typescript"},
 	} {
 		if got := res.Report.ByInstance[name].Strands["agents"].MissingUnits["."]; !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: missing = %v, want %v", name, got, want)
