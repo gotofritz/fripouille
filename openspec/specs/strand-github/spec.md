@@ -196,7 +196,7 @@ An instance SHALL have a macOS job when a job in one of its workflows has a `run
 - **THEN** the unit's version is reported as before, with no issue about the job
 
 ### Requirement: What the retry workflow does
-The unit's workflow SHALL start when a run of the workflow `CI` or `Release` fails. When a job of it was cancelled without ever having had a runner, and no job failed, it SHALL run the failed jobs again, three times at most, waiting for each to end. It SHALL leave alone a run that a newer one of the same branch replaced. It SHALL name no repository.
+The unit's workflow SHALL start when a run of the workflow `CI` or `Release` fails. When a job of it was cancelled without ever having had a runner, and no job failed but those that GitHub made only after that one had ended, it SHALL run the failed jobs again, three times at most, waiting for each to end. It SHALL leave alone a run that a newer one of the same branch replaced. It SHALL name no repository.
 
 #### Scenario: Runner on the second try
 - **WHEN** the macOS job of `CI` got no runner, and gets one after the first retry
@@ -205,6 +205,10 @@ The unit's workflow SHALL start when a run of the workflow `CI` or `Release` fai
 #### Scenario: A check that failed
 - **WHEN** one job of the run failed, and another got no runner
 - **THEN** nothing is run again
+
+#### Scenario: A last job that sums up the others
+- **WHEN** the macOS job got no runner, and the last job of `CI`, which waits for the others, failed because of it
+- **THEN** the failed jobs are run again
 
 #### Scenario: Stopped by hand
 - **WHEN** a job was cancelled while it was on its runner
