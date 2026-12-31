@@ -288,7 +288,6 @@ func TestMake_component(t *testing.T) {
 	wants(t, git(t, dir, "show", branch+":ui/Makefile"), "include mk/common.mk\ninclude mk/typescript.mk")
 	wants(t, git(t, dir, "show", branch+":.fripouille.yml"), "path: ui/mk/typescript.mk")
 
-	wants(t, describe(plan(t, e.options(t, "make", filepath.Join(dir, "tools")))), "make/python version 1", "frip/setup-make-tools")
 	opts.Component = "nope"
 	if _, err := setup.Make(context.Background(), opts); err == nil {
 		t.Error("an unknown component was accepted")
@@ -317,7 +316,7 @@ func TestMake_whatIsThereStays(t *testing.T) {
 func TestMake_notInTheStoreOrNotNeeded(t *testing.T) {
 	e := newEnv(t)
 	e.version(t, "make/common", 1, map[string]string{"common.mk": commonMK})
-	dir := e.repo(t, "api", goRepo(map[string]string{".fripouille.yml": "components: {}\nnot_needed:\n  .: [make/common]\n"}))
+	dir := e.repo(t, "api", goRepo(map[string]string{".fripouille.yml": "components: {}\nnot_needed:\n  .: [make/common]\n", "Makefile": "x:\n"}))
 	p := plan(t, e.options(t, "make", dir))
 	if len(p.Steps) != 0 {
 		t.Errorf("steps = %s", describe(p))

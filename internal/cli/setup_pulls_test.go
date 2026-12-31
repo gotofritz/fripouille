@@ -123,6 +123,35 @@ func TestSetupPR_toolingEverywhere(t *testing.T) {
 	}
 }
 
+func TestSetupPR_componentsEverywhere(t *testing.T) {
+	e := newSetupPullsEnv(t)
+	put(t, e.inst, ".fripouille.yml", "components: {}\nsynced:\n  .:\n    make/go: { version: 1, path: mk/go.mk }\nnot_needed:\n  .: [make/common]\n")
+	put(t, e.inst, "tools/Makefile", "x:\n")
+	put(t, e.inst, "tools/go.mod", "module tools\n")
+	put(t, e.inst, "tools/main.go", "package main\n")
+	gitT(t, e.inst, "add", ".")
+	gitT(t, e.inst, "commit", "-q", "-m", "tools")
+	gitT(t, e.inst, "push", "-q", "origin", "HEAD:main")
+	stdout, stderr, err := e.run(t, "\ny\n", "make", "--pr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantLines(t, stderr, "me/a  adds make/common in tools", "Open a pull request in me/a")
+	wantLines(t, stdout, "tools/Makefile is yours", "include mk/common.mk")
+}
+
+func TestSetup_helpSaysWhichComponents(t *testing.T) {
+	e := newSetupEnv(t)
+	stdout, _, err := e.run(t, "", "--help")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantLines(t, stdout, "For make and tooling it covers every component", "of the only component to set up, for make and tooling (default: all of them)", "frip setup make --pr")
+	if strings.Contains(stdout, "the top folder of each") {
+		t.Errorf("help = %s", stdout)
+	}
+}
+
 func TestSetupPR_failures(t *testing.T) {
 	e := newSetupPullsEnv(t)
 	e.ready(t)
@@ -175,11 +204,10 @@ func TestSetupPR_misuse(t *testing.T) {
 	e := newSetupPullsEnv(t)
 	for want, args := range map[string][]string{
 		"--all needs --pr":               {"github", "--all"},
-		"one repository at a time":       {"make", "--all", "--pr"},
+		"--component is for one repo":    {"make", "--pr", "--component", "x"}, // in the root
 		"--component is for one":         {"tooling", "--all", "--pr", "--component", "x"},
 		"--renew is for one repository":  {"github", "--all", "--pr", "--renew"},
 		"--org is for one repository":    {"github", "--pr", "--org", "x"}, // in the root
-		"not inside an instance":         {"make", "--pr"},
 		"not inside an instance (a repo": {"github"},
 	} {
 		if _, _, err := e.run(t, "", args...); err == nil || !strings.Contains(err.Error(), want) {

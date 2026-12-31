@@ -162,7 +162,9 @@ func TestPull_leftOpen(t *testing.T) {
 func TestPull_component(t *testing.T) {
 	o := newOnline(t)
 	o.makeUnits(t)
-	open(t, plan(t, o.options(t, "make", filepath.Join(o.repo(t, "events", twoComponents()), "tools"))))
+	opts := o.options(t, "make", o.repo(t, "events", twoComponents()))
+	opts.Component = "tools"
+	open(t, plan(t, opts))
 	if pr := o.gh.pulls["me/events"]; pr.Head != "frip/setup-make-tools-2026-12-25-1" {
 		t.Errorf("pull request = %+v", pr)
 	}
@@ -315,8 +317,7 @@ func TestMakeAll_choice(t *testing.T) {
 // What concerns every repository stops the command.
 func TestMakeAll_refusals(t *testing.T) {
 	for want, change := range map[string]func(*online, *setup.Options){
-		"one repository": func(_ *online, opts *setup.Options) { opts.Strand = strandNamed(t, "make") },
-		"gh auth login":  func(o *online, _ *setup.Options) { o.gh.signedOut = errors.New("run gh auth login") },
+		"gh auth login": func(o *online, _ *setup.Options) { o.gh.signedOut = errors.New("run gh auth login") },
 		"terraform login": func(_ *online, opts *setup.Options) {
 			opts.Outside.HCP = func() (setup.HCP, error) { return nil, errors.New("run terraform login") }
 		},

@@ -4,26 +4,34 @@ import (
 	"fmt"
 	"path"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 )
 
+// Include is a shared include that a component's Makefile uses.
+type Include struct {
+	// Name is the unit's.
+	Name string
+	// Folder is where it is, from the component's folder: "" there, or "..".
+	Folder string
+	// Text is what it says. Only Makefile reads it.
+	Text string
+}
+
+func (i Include) path() string { return path.Join(i.Folder, makeStrand{}.Main(i.Name)) }
+
+func (i Include) line() string { return "include " + i.path() }
+
 // Makefile is a first Makefile for a component with the given shared
-// includes, the text of each by its name. A setting an include cannot do
-// without gets a commented line, with the include's own message, rather than
-// a guess.
-func Makefile(includes map[string]string) string {
-	names := make([]string, 0, len(includes))
-	for n := range includes {
-		names = append(names, n)
-	}
-	sortIncludes(names)
+// includes. A setting an include cannot do without gets a commented line, with
+// the include's own message, rather than a guess.
+func Makefile(includes []Include) string {
 	var settings, lines strings.Builder
-	for _, n := range names {
-		for _, m := range neededSetting.FindAllStringSubmatch(includes[n], -1) {
+	for _, i := range sorted(includes) {
+		for _, m := range neededSetting.FindAllStringSubmatch(i.Text, -1) {
 			fmt.Fprintf(&settings, "# %s\n# %s :=\n\n", m[2], m[1])
 		}
-		lines.WriteString(includeLine(n) + "\n")
+		lines.WriteString(i.line() + "\n")
 	}
 	return settings.String() + lines.String()
 }
@@ -32,27 +40,27 @@ func Makefile(includes map[string]string) string {
 // "BIN ?= $(error BIN is not set)".
 var neededSetting = regexp.MustCompile(`(?m)^([A-Za-z_][A-Za-z0-9_]*)[ \t]*\?=[ \t]*\$\(error[ \t]+(.*)\)[ \t]*\r?$`)
 
-func includeLine(name string) string { return "include " + makeStrand{}.Main(name) }
-
-// sortIncludes puts the one for every repository first.
-func sortIncludes(names []string) {
-	sort.Slice(names, func(i, j int) bool {
-		if (names[i] == commonInclude) != (names[j] == commonInclude) {
-			return names[i] == commonInclude
+// sorted puts the one for every repository first.
+func sorted(includes []Include) []Include {
+	out := slices.Clone(includes)
+	slices.SortFunc(out, func(a, b Include) int {
+		if (a.Name == commonInclude) != (b.Name == commonInclude) {
+			if a.Name == commonInclude {
+				return -1
+			}
+			return 1
 		}
-		return names[i] < names[j]
+		return strings.Compare(a.Name, b.Name)
 	})
+	return out
 }
 
-// MissingIncludes are the lines a Makefile lacks to include the shared
-// includes of these names.
-func MissingIncludes(makefile string, names []string) []string {
-	names = append([]string(nil), names...)
-	sortIncludes(names)
+// MissingIncludes are the lines a Makefile lacks to use includes.
+func MissingIncludes(makefile string, includes []Include) []string {
 	var out []string
-	for _, n := range names {
-		if !(makeStrand{}).Included(makefile, makeStrand{}.Main(n)) {
-			out = append(out, includeLine(n))
+	for _, i := range sorted(includes) {
+		if !(makeStrand{}).Included(makefile, i.path()) {
+			out = append(out, i.line())
 		}
 	}
 	return out

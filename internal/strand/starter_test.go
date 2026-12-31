@@ -30,18 +30,18 @@ func golden(t *testing.T, name, got string) {
 }
 
 func TestMakefile(t *testing.T) {
-	golden(t, "Makefile.golden", strand.Makefile(map[string]string{
-		"go": "# go\nBIN ?= $(error BIN is not set: give the binary's name in the Makefile, above \"include mk/go.mk\")\n" +
-			"CMD ?= ./cmd/$(BIN)\nVERSION ?= $(shell git describe)\n",
-		"common": "help:\n\t@echo help\n",
+	golden(t, "Makefile.golden", strand.Makefile([]strand.Include{
+		{Name: "go", Text: "# go\nBIN ?= $(error BIN is not set: give the binary's name in the Makefile, above \"include mk/go.mk\")\n" +
+			"CMD ?= ./cmd/$(BIN)\nVERSION ?= $(shell git describe)\n"},
+		{Name: "common", Text: "help:\n\t@echo help\n"},
 	}))
-	if got := strand.Makefile(map[string]string{"common": "help:\n"}); got != "include mk/common.mk\n" {
+	if got := strand.Makefile([]strand.Include{{Name: "common", Text: "help:\n"}}); got != "include mk/common.mk\n" {
 		t.Errorf("Makefile() without settings = %q", got)
 	}
 }
 
 func TestMissingIncludes(t *testing.T) {
-	units := []string{"common", "go"}
+	units := []strand.Include{{Name: "go"}, {Name: "common"}}
 	for makefile, want := range map[string][]string{
 		"help:\n\techo\n": {"include mk/common.mk", "include mk/go.mk"},
 		"include mk/go.mk\n# include mk/common.mk\n":     {"include mk/common.mk"},

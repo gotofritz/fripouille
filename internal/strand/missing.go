@@ -31,28 +31,35 @@ func Missing(s Strand, places map[string]Place, languages []string, versioned fu
 	if !ok {
 		return out
 	}
-	held := func(comp, name string) bool {
-		for d := comp; ; d = path.Dir(d) {
-			for _, u := range uz.Units(places[d].Files, languages) {
-				if u.Name == name {
-					return true
-				}
-			}
-			if d == "." {
-				return false
-			}
-		}
-	}
 	for comp, p := range places {
 		p.Repository = comp == "."
 		for _, name := range uz.Expected(p) {
 			key := UnitKey(s, name)
-			if versioned(key) && !contains(p.NotNeeded, key) && !held(comp, name) {
-				out[comp] = append(out[comp], name)
+			if versioned(key) && !contains(p.NotNeeded, key) {
+				if _, held := Holder(s, places, comp, name, languages); !held {
+					out[comp] = append(out[comp], name)
+				}
 			}
 		}
 	}
 	return out
+}
+
+// Holder is the component that has s's unit called name for comp: comp itself,
+// or the nearest one in a folder above it.
+func Holder(s Strand, places map[string]Place, comp, name string, languages []string) (string, bool) {
+	uz, ok := s.(Unitizer)
+	if !ok {
+		return "", false
+	}
+	for d := comp; ; d = path.Dir(d) {
+		if slices.ContainsFunc(uz.Units(places[d].Files, languages), func(u Unit) bool { return u.Name == name }) {
+			return d, true
+		}
+		if d == "." {
+			return "", false
+		}
+	}
 }
 
 // Used are the units among names that a component should have: a repository can

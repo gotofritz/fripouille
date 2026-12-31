@@ -40,8 +40,10 @@ func TestMake_toolingComponent(t *testing.T) {
 	dir := e.repo(t, "nutrisho", files)
 	head := strings.Fields(git(t, dir, "ls-tree", "-r", "--name-only", "HEAD"))
 
-	p := plan(t, e.options(t, "tooling", filepath.Join(dir, "tools")))
-	wants(t, describe(p), "add tooling/ruff version 1 to tools on the new branch frip/setup-tooling-tools", "with a first tools/.coveragerc.toml, tools/.ruff.toml, tools/pytest.toml and tools/ty.toml")
+	opts := e.options(t, "tooling", dir)
+	opts.Component = "tools"
+	p := plan(t, opts)
+	wants(t, describe(p), "add tooling/ruff version 1 in tools on the new branch frip/setup-tooling-tools", "with a first tools/.coveragerc.toml, tools/.ruff.toml, tools/pytest.toml and tools/ty.toml")
 	apply(t, p)
 	const branch = "frip/setup-tooling-tools"
 	want := append(slices.Clone(head), "tools/.coveragerc.toml", "tools/.ruff.toml", "tools/pytest.toml", "tools/ruff.shared.toml", "tools/ty.toml")
@@ -56,7 +58,7 @@ func TestMake_toolingComponent(t *testing.T) {
 	wants(t, git(t, dir, "show", branch+":tools/.ruff.toml"), extend)
 
 	git(t, dir, "merge", "-q", "--ff-only", branch)
-	if p := plan(t, e.options(t, "tooling", filepath.Join(dir, "tools"))); len(p.Steps)+len(p.Leave)+len(p.Notes) != 0 {
+	if p := plan(t, opts); len(p.Steps)+len(p.Leave)+len(p.Notes) != 0 {
 		t.Errorf("again: %s", describe(p))
 	}
 }
@@ -156,7 +158,9 @@ func TestMake_toolingNewExtension(t *testing.T) {
 	e := newEnv(t)
 	e.extensionUnits(t)
 	dir := e.repo(t, "nutrisho", extensionRepo(nil))
-	p := plan(t, e.options(t, "tooling", filepath.Join(dir, "extension")))
+	opts := e.options(t, "tooling", dir)
+	opts.Component = "extension"
+	p := plan(t, opts)
 	wants(t, describe(p), "tooling/browser-extension version 1, tooling/eslint version 1 and tooling/typescript version 1", "with a first extension/eslint.config.js and extension/vitest.config.ts",
 		"installs nothing", `"type": "module"`, "eslint-config-prettier", "eslint-plugin-svelte")
 	if got := describe(p); strings.Contains(got, "tsconfig.json is yours") || strings.Contains(got, "add -D eslint ") {

@@ -16,7 +16,9 @@ func TestMake_dependabot(t *testing.T) {
 	e := newEnv(t)
 	e.blockUnits(t)
 	dir := e.repo(t, "yarkie", map[string]string{yml: noCode, "tools/pyproject.toml": "[project]\nname = \"x\"\n", "tools/uv.lock": "x\n", ".pre-commit-config.yaml": "repos:\n  - repo: https://example.com/own\n"})
-	p := plan(t, e.options(t, "tooling", dir))
+	opts := e.options(t, "tooling", dir)
+	opts.Component = "."
+	p := plan(t, opts)
 	wants(t, describe(p), "tooling/pre-commit version 1 and tooling/dependabot on the new branch", dependabotFile)
 	apply(t, p)
 	got := git(t, dir, "show", "frip/setup-tooling:"+dependabotFile)
@@ -25,7 +27,7 @@ func TestMake_dependabot(t *testing.T) {
 		t.Errorf("recorded: %s", got)
 	}
 	git(t, dir, "merge", "-q", "--ff-only", "frip/setup-tooling")
-	if p := plan(t, e.options(t, "tooling", dir)); len(p.Steps)+len(p.Leave)+len(p.Notes) != 0 {
+	if p := plan(t, opts); len(p.Steps)+len(p.Leave)+len(p.Notes) != 0 {
 		t.Errorf("again: %s", describe(p))
 	}
 }

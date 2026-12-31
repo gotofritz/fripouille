@@ -331,8 +331,10 @@ gives it the ones it is missing.
    created branch frip/setup-make: look at it, then push it and open a pull request
    ```
 
-   A repository without a `Makefile` gets one too, with those lines and a
-   commented line for each setting an include cannot do without.
+   It does every component of the repository, such as `server` and `ui`, in one go.
+   Where a component has code and no `Makefile`, it gets one too, with those lines and a
+   commented line for each setting an include cannot do without. When the top folder has
+   `mk/common.mk`, the line in `server/Makefile` is `include ../mk/common.mk`.
 
 2. **Trim the Makefile**, on that branch. Add the settings and `include` lines,
    and delete the targets that now come from the includes. Keep the ones that are
@@ -352,7 +354,8 @@ gives it the ones it is missing.
    recorded already.
 
 `frip setup make --pr` does steps 1 and 4 on GitHub: it opens the pull request, with
-the lines to add in its description. Fetch its branch to trim the `Makefile`.
+the lines to add in its description. Fetch its branch to trim the `Makefile`. In the
+root, it does this for every repository that lacks something.
 
 If the repository already has a `mk/go.mk`, frip leaves it alone and says so. When
 it is the same as the store's latest version, `frip adopt make go` records it.
@@ -393,12 +396,12 @@ Do one repository first, and look at how your agent works in it before the other
 
 ### Bring a repository onto the shared tool settings
 
-`frip setup tooling` gives a component the [tool settings](#tool-settings) it is
-missing. In the top folder that includes the lines frip shares or writes in `.gitignore`,
-`.pre-commit-config.yaml` and `.github/dependabot.yml`; run `frip setup tooling --pr` in the root to do the top folders of
-all repositories together.
+`frip setup tooling` gives every component of a repository the [tool settings](#tool-settings)
+it is missing. In the top folder that includes the lines frip shares or writes in `.gitignore`,
+`.pre-commit-config.yaml` and `.github/dependabot.yml`. Run `frip setup tooling --pr` in the root
+to do all repositories together.
 
-1. **Open the pull request**, in the component's folder:
+1. **Open the pull request**, in the repository:
 
    ```bash
    cd ~/work/worker && frip setup tooling --pr
@@ -426,7 +429,7 @@ all repositories together.
 4. **Run `make lint`** (for a browser extension, `make qa`), and correct what it finds. If that is too much for one pull
    request, keep `select` for now with the rules you had, and add the others later.
 
-5. **Merge.** `frip status --tooling` then has no issue left for the component.
+5. **Merge.** `frip status --tooling` then has no issue left for the repository.
 
 ### Give a repository its documents
 
@@ -1017,17 +1020,24 @@ not run the repository's git hooks.
 `frip setup <strand>` gives the repository you are in a strand:
 
 ```bash
-cd ~/work/worker && frip setup make    # the component you are in
-frip setup make --component ui         # another component
+cd ~/work/worker && frip setup make    # every component of it
+frip setup make --component ui         # only one component
 frip setup github                      # shared workflows, and the settings with what they need
 frip setup github pr-title             # only that unit
 frip setup agents                      # rules, skills and hooks for coding agents
 frip setup docs                        # CONTRIBUTING.md, a licence, and the first README and guides
-frip setup tooling                     # tool settings, for the component you are in
+frip setup tooling                     # tool settings, in every component
 frip setup tooling gitignore           # the shared lines of .gitignore
 frip setup make --pr                   # open a pull request instead
 frip setup github --pr                 # in the root: every repository that lacks something
 ```
+
+For make and tooling it looks at every component of the repository, whatever folder you
+are in, so it offers what `frip status` lists as missing. `--component server` does only
+that one, and `--component .` only the top folder. A component that has a shared include or
+setting from a folder above does not get a second copy. frip starts a `Makefile` only for
+code that a shared include is for: in a repository without any, `frip setup make --component .`
+starts one.
 
 It adds the units the repository is missing, in the store's latest version, and a
 first version of the files that are its own when there are none: the `Makefile`,
@@ -1063,10 +1073,9 @@ leaves your copy as it is, asks once, and needs `gh`, signed in.
   stays open when the default branch requires no checks.
 - **What is left for you is in its description**, such as the lines for your
   `Makefile` or `AGENTS.md`. Add them on its branch before you merge.
-- **For agents, docs, github and tooling it covers every repository** when you run it outside one,
-  or with `--all`. It asks one question for all of them. For tooling that is component `.` of
-  each: run it again inside a component that has its own folder. `frip setup make` works on
-  one repository at a time.
+- **It covers every repository** when you run it outside one, or with `--all`, with one pull
+  request for each and one question for all of them. For make and tooling, the list says which
+  component a unit is for: `adds tooling/ruff in tools`.
 - **You choose the repositories from a list first**, unless you pass `--all` or `--yes`;
   see [below](#choosing-the-repositories).
 - **A repository that needs you is skipped**, with the command to run in it: one that
