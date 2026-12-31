@@ -56,7 +56,7 @@ func TestSharedFilesHook_knowsEveryUnit(t *testing.T) {
 				for _, entry := range u.Scope {
 					entry = strings.Replace(entry, "*", "x", 1)
 					files = append(files, entry)
-					if filepath.Ext(entry) == "" { // a folder
+					if filepath.Ext(entry) == "" && entry != "LICENSE" { // a folder
 						files = append(files, entry+"/more/new.md")
 					}
 				}

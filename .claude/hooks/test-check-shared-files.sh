@@ -34,6 +34,8 @@ synced:
     tooling/golangci-lint: {version: 1, path: .golangci.yml}
     tooling/gitignore: {version: 1, path: .gitignore}
     tooling/swiftlint: {version: 1, path: swiftlint.shared.yml}
+    docs/contributing: {version: 1, path: CONTRIBUTING.md}
+    docs/license: {version: 1, path: LICENSE}
   extension:
     tooling/browser-extension: {version: 1, path: extension/eslint.extension.js}
     tooling/eslint: {version: 1, path: extension/eslint.shared.js}
@@ -99,6 +101,8 @@ printf 'updates:\n# frip:begin tooling/dependabot\n# frip:end tooling/dependabot
 run remind "a block frip works out"     fix-typo "$REPO/.github/dependabot.yml" "Some lines of .github/dependabot.yml" "# frip:begin tooling/dependabot" "same ecosystem and directory" "frip update"
 printf 'updates:\n' >"$REPO/.github/dependabot.yml"
 run silent "the same file without it"   fix-typo "$REPO/.github/dependabot.yml"
+run remind "shared contributing guide"  fix-typo "$REPO/CONTRIBUTING.md" docs/contributing docs/developer-guide.md
+run remind "shared licence"             fix-typo "$REPO/LICENSE" docs/license "changes the terms"
 run remind "shared SwiftLint settings"  fix-typo "$REPO/swiftlint.shared.yml" tooling/swiftlint .swiftlint.yml
 run remind "SwiftLint in tests"         fix-typo "$REPO/Tests/.swiftlint.yml" tooling/swiftlint
 run remind "shared ESLint settings"     fix-typo "$REPO/extension/eslint.shared.js" tooling/eslint eslint.config.js
@@ -109,7 +113,7 @@ run remind "this hook"                  fix-typo "$REPO/.claude/hooks/check-shar
 run remind "no branch"                  "" "$REPO/mk/python.mk"
 
 # --- the repository's own -------------------------------------------------------
-for file in Makefile mk/release.mk mk/python.mk.bak infra/main.tf infra/imports.tf AGENTS.md .claude/settings.json server/.ruff.toml \
+for file in README.md docs/developer-guide.md Makefile mk/release.mk mk/python.mk.bak infra/main.tf infra/imports.tf AGENTS.md .claude/settings.json server/.ruff.toml \
   .pre-commit-config.yaml extension/.gitignore .swiftlint.yml extension/eslint.config.js extension/vitest.config.ts svelte.config.js extension/tests/setup/ours.setup.ts \
   .agents/skills/ours/SKILL.md .agents/skills/python/SKILL.md .fripouille.yml .github/workflows/ci.yml .github/scripts/ours.sh .github/workflows/release.yml; do
   run silent "own $file" fix-typo "$REPO/$file"

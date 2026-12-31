@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/gotofritz/fripouille/internal/fingerprint"
 	"github.com/gotofritz/fripouille/internal/gitx"
 	"github.com/gotofritz/fripouille/internal/hub"
 	"github.com/gotofritz/fripouille/internal/instance"
@@ -114,6 +115,7 @@ func (f *filesPlanner) plan(ctx context.Context, p *Plan, settings *strand.Setti
 	}
 	settingsUnit := func(n string) bool { return needsOutside(f.opts.Strand, n) }
 	wirer, isWirer := f.opts.Strand.(strand.Wirer)
+	docs, isDocumenter := f.opts.Strand.(strand.Documenter)
 	switch {
 	case f.includes():
 		leave = append(leave, f.makefileStarter(ctx, owned, units)...)
@@ -124,6 +126,8 @@ func (f *filesPlanner) plan(ctx context.Context, p *Plan, settings *strand.Setti
 			starting = slices.DeleteFunc(slices.Clone(names), func(n string) bool { return slices.Contains(unrecorded, n) })
 		}
 		leave = append(leave, f.wiringStarters(ctx, wirer, used, starting)...)
+	case isDocumenter:
+		leave = append(leave, f.documents(ctx, docs, unrecorded)...)
 	case settings != nil && !slices.ContainsFunc(unrecorded, settingsUnit):
 		leave = append(leave, f.settingsStarter(ctx, *settings, slices.ContainsFunc(names, settingsUnit))...)
 	}
@@ -264,6 +268,10 @@ func (f *filesPlanner) missing(ctx context.Context, p *Plan, owned []string) (na
 				p.Notes = append(p.Notes, fmt.Sprintf("%v: left alone", f.broken(ctx, u)))
 			}
 		case strand.Computed(f.opts.Strand, u.Name): // frip update keeps it right
+		case !recorded && strand.KeepsOwn(f.opts.Strand, u.Name):
+			if f.opts.Unit == u.Name {
+				p.Notes = append(p.Notes, fmt.Sprintf("%s is the repository's own: left alone, frip never replaces a licence", u.Main))
+			}
 		case recorded || !wanted && !slices.Contains(f.notStored, u.Name):
 		case wanted && !f.includes():
 			names, unrecorded = append(names, u.Name), append(unrecorded, u.Name)
@@ -460,6 +468,45 @@ func (f *filesPlanner) wiringStarters(ctx context.Context, w strand.Wirer, units
 			title = fmt.Sprintf("There is no %s. Add it, with this in it:", file)
 		}
 		out = append(out, Manual{Title: title, Text: g.Text})
+	}
+	return out
+}
+
+// documents adds a first version of the documents that are not there. It
+// returns the links that a README lacks, and where the text goes that only
+// this repository needs, from the shared files called replaced.
+func (f *filesPlanner) documents(ctx context.Context, d strand.Documenter, replaced []string) []Manual {
+	place := f.places(ctx)["."]
+	place.NotNeeded = f.inst.NotNeeded["."]
+	place.Files = slices.Clone(place.Files)
+	for _, p := range sortedKeys(f.files) {
+		if !slices.Contains(place.Files, p) {
+			place.Files = append(place.Files, p)
+		}
+	}
+	first := d.FirstDocuments(f.in.Name, place)
+	for _, p := range sortedKeys(first) {
+		f.start(p, first[p])
+		place.Files = append(place.Files, p)
+	}
+	var out []Manual
+	for _, name := range replaced {
+		file := f.uz.Main(name)
+		if old := f.committed(ctx, file); fingerprint.Of([]byte(old)) != fingerprint.Of(f.files[file]) {
+			out = append(out, Manual{
+				Title: file + " is now the same in every repository. Move what only this one needs, such as how to set it up, to docs/developer-guide.md. On this branch, this shows the old text:",
+				Text:  "git show HEAD~1:" + file + "\n",
+			})
+		}
+	}
+	read := func(p string) string {
+		if data, there := f.files[p]; there {
+			return string(data)
+		}
+		return f.read(ctx, p)
+	}
+	if links := d.Documents(place, read).Links; links != "" {
+		out = append(out, Manual{Title: "README.md is yours, so frip leaves it alone. Add these links to it:", Text: links})
 	}
 	return out
 }
