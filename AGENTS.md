@@ -229,5 +229,3 @@ shell snippets, must work with the versions that ship with macOS: GNU make
 - `check-tdd.sh` exempts `cmd/`
 - Nothing checks yet that every scenario has a test: check it yourself
 - The `blocked branches` ruleset in `infra/` refuses a `claude/…` branch on GitHub too
-- `ci.yml` and `quality-check.yml` repeat what `ci-go.yml` checks. They go in the pull request after
-  the one that brought it, since `main` waits for them until then

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # code-changed.sh <base commit> [go]: prints `code=false` when the commits since
 # <base> touch only files that no Go check reads, else `code=true`. The
-# shared ci-go.yml calls it, and ci.yml and quality-check.yml until they go.
+# shared ci-go.yml calls it.
 #
 # The list below is what is safe to skip: a path that is not on it runs
 # everything. So does a base that is missing or unknown.
