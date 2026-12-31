@@ -55,7 +55,7 @@ type HCP interface {
 type Options struct {
 	// Cwd is the working folder. For Make it must be inside an instance.
 	Cwd string
-	// Component is the component's path; "" means the one holding Cwd.
+	// Component is the path of the only component to set up; "" means all.
 	Component string
 	Strand    strand.Strand
 	// Unit is the only unit to set up; "" means all of the strand's.
@@ -173,25 +173,16 @@ func Make(ctx context.Context, opts Options) (Plan, error) {
 	return makeIn(ctx, opts, h, in, nil)
 }
 
-// CoversAll reports whether MakeAll can set s up: it has units that belong to
-// the whole repository.
-func CoversAll(s strand.Strand) bool {
-	return strand.RepositoryWide(s) || len(strand.Blocks(s)) > 0
-}
-
-// MakeAll plans the setup of component "." for a strand with units that belong
-// to the whole repository, in every instance under opts.Root, with pull
-// requests. It skips an instance that needs the user for more than an answer
-// to the plan.
+// MakeAll plans the setup of opts.Strand in every instance under opts.Root, with
+// pull requests. It skips an instance that needs the user for more than an
+// answer to the plan.
 func MakeAll(ctx context.Context, opts Options) ([]Plan, error) {
 	name := opts.Strand.Name()
 	switch {
-	case !CoversAll(opts.Strand):
-		return nil, fmt.Errorf("the %s strand is set up in one repository at a time: run frip setup %s --pr in it", name, name)
 	case opts.Component != "" && !strand.RepositoryWide(opts.Strand):
 		return nil, errors.New("--component is for one repository: run it there, without --all")
 	case opts.Component != "":
-		return nil, wholeRepository(opts.Strand.Name() + " strand")
+		return nil, wholeRepository(name + " strand")
 	}
 	h, err := opts.Store.Hub()
 	if err != nil {
@@ -292,7 +283,7 @@ func makeIn(ctx context.Context, opts Options, h hub.Hub, in scan.Located, start
 	if err != nil {
 		return Plan{}, err
 	}
-	f := filesPlanner{opts: opts, uz: opts.Strand.(strand.Unitizer), hub: h, in: in, from: start, comp: "."}
+	f := filesPlanner{opts: opts, uz: opts.Strand.(strand.Unitizer), hub: h, in: in, from: start, comps: []string{"."}}
 	f.inst, _ = instance.Parse([]byte(f.read(ctx, instance.FileName)))
 	wide := strand.RepositoryWide(opts.Strand)
 	named := path.Clean(filepath.ToSlash(opts.Component)) // "." also when empty
@@ -301,39 +292,44 @@ func makeIn(ctx context.Context, opts Options, h hub.Hub, in scan.Located, start
 		if named != "." {
 			return Plan{}, wholeRepository(strand.UnitKey(opts.Strand, opts.Unit))
 		}
-	case !wide:
-		if f.comp, err = in.Component(opts.Component, opts.Cwd); err != nil {
+	case !wide && opts.Component != "":
+		comp, err := in.Component(opts.Component, in.Dir)
+		if err != nil {
 			return Plan{}, err
+		}
+		f.comps = []string{comp}
+	case !wide:
+		// A folder comes before those in it.
+		for _, comp := range sortedKeys(in.Components) {
+			if comp != "." {
+				f.comps = append(f.comps, comp)
+			}
 		}
 	case named != ".":
 		return Plan{}, wholeRepository(opts.Strand.Name() + " strand")
 	}
 
 	p := Plan{Subject: in.Name}
-	var without []string // the units in the store that it does without
 	for _, name := range names {
-		key := strand.UnitKey(opts.Strand, name)
-		switch {
-		case !stored(opts.Strand, name, h):
-			f.notStored = append(f.notStored, name)
-		case slices.Contains(f.inst.NotNeeded[f.comp], key):
-			without = append(without, key)
-		default:
+		if stored(opts.Strand, name, h) {
 			f.names = append(f.names, name)
+		} else {
+			f.notStored = append(f.notStored, name)
 		}
 	}
-	if len(f.names) == 0 && len(without) > 0 && (wide || opts.Unit != "") {
-		return Plan{}, refuse("%s is under not_needed in %s: take it out first", and(without), instance.FileName)
-	}
-	for _, key := range without {
-		if wide || f.expects(ctx, key) {
-			p.Notes = append(p.Notes, key+" is declared as not needed: left out")
+	if (wide || opts.Unit != "") && !slices.ContainsFunc(f.comps, func(comp string) bool {
+		return slices.ContainsFunc(f.names, func(n string) bool { return !f.notNeeded(comp, n) })
+	}) && len(f.names) > 0 {
+		keys := make([]string, 0, len(f.names))
+		for _, n := range f.names {
+			keys = append(keys, strand.UnitKey(opts.Strand, n))
 		}
+		return Plan{}, refuse("%s is under not_needed in %s: take it out first", and(keys), instance.FileName)
 	}
 
 	var settings *strand.Settings
 	switch out := opts.Outside; {
-	case slices.ContainsFunc(f.names, func(n string) bool { return needsOutside(opts.Strand, n) }):
+	case slices.ContainsFunc(f.names, func(n string) bool { return needsOutside(opts.Strand, n) && !f.notNeeded(".", n) }):
 		if in.GitHub == "" {
 			return Plan{}, fmt.Errorf("%s has no origin on GitHub", in.Name)
 		}

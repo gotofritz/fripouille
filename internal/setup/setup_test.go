@@ -288,7 +288,6 @@ func TestMake_component(t *testing.T) {
 	wants(t, git(t, dir, "show", branch+":ui/Makefile"), "include mk/common.mk\ninclude mk/typescript.mk")
 	wants(t, git(t, dir, "show", branch+":.fripouille.yml"), "path: ui/mk/typescript.mk")
 
-	wants(t, describe(plan(t, e.options(t, "make", filepath.Join(dir, "tools")))), "make/python version 1", "frip/setup-make-tools")
 	opts.Component = "nope"
 	if _, err := setup.Make(context.Background(), opts); err == nil {
 		t.Error("an unknown component was accepted")

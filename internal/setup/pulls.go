@@ -10,8 +10,9 @@ import (
 
 // description is what a setup's pull request says it does.
 type description struct {
-	// adds are units, first are starters, and blocks are files that get one.
-	adds, first, blocks, replaced, removed []string
+	adds []placed
+	// first are starters, and blocks are files that get one.
+	first, blocks, replaced, removed []string
 	// leave is what the user has to add on the branch.
 	leave []Manual
 	// applies is true when merging it changes live settings.
@@ -22,7 +23,7 @@ type description struct {
 func (f *filesPlanner) change(branch, title string, d description) pulls.Change {
 	return pulls.Change{
 		Start: *f.from, Name: f.from.Repo, Dir: f.in.Dir, Files: f.files,
-		Branch: branch, Title: title, Body: d.text(f.opts.Strand.Name(), f.comp), LeaveOpen: d.leaveOpen(),
+		Branch: branch, Title: title, Body: d.text(f.opts.Strand.Name()), LeaveOpen: d.leaveOpen(),
 	}
 }
 
@@ -42,13 +43,9 @@ func (f *filesPlanner) applies() bool {
 	return false
 }
 
-func (d description) text(strandName, comp string) string {
+func (d description) text(strandName string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "From `frip setup %s`", strandName)
-	if comp != "." {
-		fmt.Fprintf(&b, ", in `%s`", comp)
-	}
-	b.WriteString(":\n\n")
+	fmt.Fprintf(&b, "From `frip setup %s`:\n\n", strandName)
 	for _, a := range d.adds {
 		fmt.Fprintf(&b, "- adds %s\n", a)
 	}

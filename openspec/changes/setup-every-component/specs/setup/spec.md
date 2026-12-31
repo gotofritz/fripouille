@@ -126,7 +126,7 @@ With `--pr`, `frip setup` SHALL cover every instance under the root when it is r
 - **WHEN** ten of 14 instances lack a unit of the github strand and the user runs `frip setup github --pr` in the root, leaves all ten ticked and agrees
 - **THEN** those ten get a pull request, and the others are left alone
 
-#### Scenario: Make everywhere
+#### Scenario: Make
 - **WHEN** `api` lacks `make/go` and `docs` has no code, and the user runs `frip setup make --pr` in the root
 - **THEN** `api` gets a pull request, and there is nothing to add in `docs`
 
