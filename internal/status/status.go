@@ -289,7 +289,7 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 			}
 		}
 	}
-	b := builder{ctx: ctx, git: opts.Git, units: opts.Units, groups: map[string]map[string]*groupAcc{}}
+	b := builder{ctx: ctx, git: opts.Git, units: opts.Units, hub: hub.Hub{Instances: opts.Instances}, groups: map[string]map[string]*groupAcc{}}
 	workflows := map[string]ownWorkflows{}
 	branches := map[string]string{}
 	for _, name := range instances(sc, opts.Cwd) {
@@ -297,6 +297,8 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 		branches[name] = p.Branch
 		inst, _ := instance.Load(p.Path) // scan already reported its warnings
 		b.inst = inst
+		in := scan.Located{Name: b.hub.NameOf(p.Path), Components: p.Components, Files: sc.Files[name]}
+		b.repository = in.Repository(func(f string) string { return readIn(p.Path, ".", f) }, inst.Synced["."], opts.Units)
 		entry := Instance{Path: p.Path, GitHub: p.GitHub, Components: componentInfo(p.Components), Strands: map[string]*InstanceStrand{}}
 		for _, s := range strands {
 			is := b.instanceStrand(name, p, sc.Files[name], sc.HasGit[name], s)
@@ -383,11 +385,14 @@ func within(p, dir string) bool {
 
 // builder gathers per-group variants while instances are read.
 type builder struct {
-	ctx      context.Context
-	git      *gitx.Runner
-	units    map[string]hub.Unit
-	inst     instance.File // the current instance's
-	warnings []string
+	ctx   context.Context
+	git   *gitx.Runner
+	units map[string]hub.Unit
+	hub   hub.Hub       // only its instances
+	inst  instance.File // the current instance's
+	// repository is what the current instance's computed blocks depend on.
+	repository strand.Repository
+	warnings   []string
 	// groups is keyed by strand name, then group key.
 	groups map[string]map[string]*groupAcc
 }
@@ -520,7 +525,12 @@ func (b *builder) missingUnits(s strand.Strand, places map[string]strand.Place, 
 		p.Files, p.NotNeeded = owned[comp], b.inst.NotNeeded[comp]
 		places[comp] = p
 	}
-	return strand.Missing(s, places, stack.Languages(), func(key string) bool { return b.units[key].Latest() > 0 })
+	return strand.Missing(s, places, stack.Languages(), func(key string) bool {
+		if bl, ok := strand.BlockOf(s, strings.TrimPrefix(key, s.Name()+"/")); ok && bl.Computed() {
+			return bl.Text(b.repository) != ""
+		}
+		return b.units[key].Latest() > 0
+	})
 }
 
 // unitsOf reports the units among a component's files.
@@ -544,7 +554,14 @@ func (b *builder) unitsOf(dir, comp string, s strand.Strand, uz strand.Unitizer,
 		}
 		key, fp := strand.UnitKey(s, u.Name), fingerprint.OfFiles(content)
 		sy, has := b.inst.Synced[comp][key]
-		out[u.Name] = Unit{Key: key, Fingerprint: fp, Version: versionState(b.units[key], sy, has, fp)}
+		version := versionState(b.units[key], sy, has, fp)
+		if bl, ok := strand.BlockOf(s, u.Name); ok && bl.Computed() {
+			version = Version{State: StateCurrent}
+			if fingerprint.OfFiles(map[string][]byte{u.Rel(bl.File): []byte(bl.Text(b.repository))}) != fp {
+				version.State = StateBehind
+			}
+		}
+		out[u.Name] = Unit{Key: key, Fingerprint: fp, Version: version}
 	}
 	return out
 }

@@ -12,6 +12,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -21,6 +22,7 @@ import (
 	"github.com/gotofritz/fripouille/internal/hub"
 	"github.com/gotofritz/fripouille/internal/instance"
 	"github.com/gotofritz/fripouille/internal/pulls"
+	"github.com/gotofritz/fripouille/internal/scan"
 	"github.com/gotofritz/fripouille/internal/stack"
 	"github.com/gotofritz/fripouille/internal/store"
 	"github.com/gotofritz/fripouille/internal/strand"
@@ -86,6 +88,8 @@ type InstancePlan struct {
 type UnitPlan struct {
 	Component, Key string
 	From, To       int
+	// Computed is true for a block that frip works out: it has no versions.
+	Computed bool
 	// Conflicts, when any, mean none of the unit's files are in the plan.
 	Conflicts []Conflict
 }
@@ -195,6 +199,9 @@ func planInstance(ctx context.Context, opts Options, w *gitx.Writer, h hub.Hub, 
 	if !bytes.Equal(newYML, yml) {
 		ip.Files[instance.FileName] = newYML
 	}
+	if err := planComputed(ctx, opts, h, &ip, newYML); err != nil {
+		return ip, err
+	}
 	for _, p := range sortedKeys(ip.Files) {
 		if old, err := opts.Git.FileAt(ctx, dir, ip.Head, p); err == nil {
 			ip.Old[p] = old
@@ -207,6 +214,60 @@ func planInstance(ctx context.Context, opts Options, w *gitx.Writer, h hub.Hub, 
 		}
 	}
 	return ip, nil
+}
+
+// planComputed adds to ip the blocks that frip works out and that are not what
+// they should be, once the rest of ip is there. yml is the instance file then.
+func planComputed(ctx context.Context, opts Options, h hub.Hub, ip *InstancePlan, yml []byte) error {
+	read := func(f string) string {
+		if data, planned := ip.Files[f]; planned {
+			return string(data)
+		}
+		data, err := opts.Git.FileAt(ctx, ip.Dir, ip.Head, f)
+		if err != nil {
+			return ""
+		}
+		return string(data)
+	}
+	for _, s := range strand.All() {
+		for _, b := range strand.Blocks(s) {
+			if !b.Computed() || len(strand.Held(s, ".", []string{b.File}, read)) == 0 {
+				continue
+			}
+			key := strand.UnitKey(s, b.Name)
+			unit := s.(strand.Unitizer).Units([]string{b.File}, stack.Languages())[0]
+			old := []byte(read(b.File))
+			ours, err := unit.Of(old)
+			if err != nil {
+				ip.Warnings = append(ip.Warnings, fmt.Sprintf("skipping %s for %s/.: %v", key, ip.Name, err))
+				continue
+			}
+			in, err := scan.LocateAt(ctx, ip.Dir, ip.Head, opts.Config, opts.Git, h)
+			if err != nil {
+				return err
+			}
+			in.Files = withFiles(in.Files, ip.Files)
+			file, _ := instance.Parse(yml)
+			text := []byte(b.Text(in.Repository(read, file.Synced["."], h.Units)))
+			if bytes.Equal(ours, text) {
+				continue
+			}
+			ip.Files[b.File] = unit.In(old, text)
+			ip.Units = append(ip.Units, UnitPlan{Component: ".", Key: key, Computed: true})
+		}
+	}
+	return nil
+}
+
+// withFiles are files once changes, by path, are made: nil deletes.
+func withFiles(files []string, changes map[string][]byte) []string {
+	out := slices.DeleteFunc(slices.Clone(files), func(f string) bool { _, changed := changes[f]; return changed })
+	for _, f := range sortedKeys(changes) {
+		if changes[f] != nil {
+			out = append(out, f)
+		}
+	}
+	return out
 }
 
 // planUnit merges one unit into the files at rev. It returns the writes by repository path, or
@@ -402,6 +463,9 @@ func commitMessage(ip InstancePlan) string {
 			continue
 		}
 		part := fmt.Sprintf("%s to v%d", u.Key, u.To)
+		if u.Computed {
+			part = u.Key
+		}
 		if u.Component != "." {
 			part += " in " + u.Component
 		}

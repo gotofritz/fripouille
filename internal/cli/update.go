@@ -261,6 +261,10 @@ func renderPlan(cmd *cobra.Command, git *gitx.Runner, ip update.InstancePlan) er
 		fmt.Fprintf(&b, "%s: nothing to update\n", ip.Name)
 	}
 	for _, u := range ip.Units {
+		if u.Computed {
+			fmt.Fprintf(&b, "%s/%s: %s: worked out again\n", ip.Name, u.Component, u.Key)
+			continue
+		}
 		state := "merged"
 		if len(u.Conflicts) > 0 {
 			state = "conflict, left at its version"

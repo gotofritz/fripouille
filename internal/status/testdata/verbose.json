@@ -72,7 +72,15 @@
             }
           }
         },
-        "tooling": null
+        "tooling": {
+          "last_commit": "",
+          "missing_units": {
+            ".": [
+              "dependabot"
+            ]
+          },
+          "components": {}
+        }
       }
     },
     "worker": {
@@ -136,7 +144,15 @@
             }
           }
         },
-        "tooling": null
+        "tooling": {
+          "last_commit": "",
+          "missing_units": {
+            ".": [
+              "dependabot"
+            ]
+          },
+          "components": {}
+        }
       }
     }
   },

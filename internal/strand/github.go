@@ -16,7 +16,7 @@ func (githubStrand) Name() string { return "github" }
 
 // githubFile matches the path, from the repository's top folder, of a file
 // GitHub itself reads. Template names can be in any letter case.
-var githubFile = regexp.MustCompile(`^\.github/(workflows/[^/]+\.ya?ml|actions/(.+/)?action\.ya?ml|dependabot\.ya?ml|CODEOWNERS|(?i:(pull_request|issue)_template(\.[^/]+|/[^/]+)))$`)
+var githubFile = regexp.MustCompile(`^\.github/(workflows/[^/]+\.ya?ml|actions/(.+/)?action\.ya?ml|CODEOWNERS|(?i:(pull_request|issue)_template(\.[^/]+|/[^/]+)))$`)
 
 func (githubStrand) Includes(rel string) bool {
 	if inAgentFolder(rel) {

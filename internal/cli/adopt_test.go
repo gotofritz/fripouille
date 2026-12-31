@@ -98,7 +98,7 @@ func TestAdopt_notAToolingUnit(t *testing.T) {
 	dir := filepath.Join(e.root, "api")
 	includeRepo(t, dir)
 	_, err := runAdopt(t, dir, "tooling", "prettier")
-	if err == nil || !strings.Contains(err.Error(), "its units are browser-extension, eslint, gitignore, golangci-lint, pre-commit, ruff, swift-format, swiftlint and typescript") {
+	if err == nil || !strings.Contains(err.Error(), "its units are browser-extension, dependabot, eslint, gitignore, golangci-lint, pre-commit, ruff, swift-format, swiftlint and typescript") {
 		t.Errorf("error = %v, want the units named", err)
 	}
 	e.storeClean(t)

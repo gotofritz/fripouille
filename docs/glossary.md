@@ -53,6 +53,7 @@ vocabulary.
 | **local target** | a target that is neither shared nor required: listed, never compared |
 | **unit** | the piece of a strand that is versioned as a whole, keyed `<strand>/<name>`; for make, a shared include with its helper files (`make/go`); for github, the **settings unit** and each shared workflow, such as `github/pr-title`; for agents, a rule, a skill and hooks that belong together; for tooling, one tool's shared settings (`tooling/ruff`), such as `agents/tdd`. A single target, a `Makefile` and other `.mk` files are never units |
 | **block** | a unit that is some lines in a file of the repository's own, between `# frip:begin <unit>` and `# frip:end <unit>`: `tooling/gitignore`, `tooling/pre-commit`. It belongs to the whole repository and is recorded under component `.` |
+| **computed block** | a block whose lines frip works out for each repository, instead of taking them from a version: `tooling/dependabot`. It is never adopted or recorded, and is `current` or `behind` |
 | **rule** | a file `.agents/rules/<name>.md` with instructions for coding agents that hold in every repository, or in every one of a language or function. A repository's `AGENTS.md` imports it with a line `@.agents/rules/<name>.md` |
 | **skill** | a folder `.agents/skills/<name>/` with a `SKILL.md`, which a coding agent reads when it needs it. `.claude/skills/<name>` is a link to it |
 | **hook** | a script in `.claude/hooks/` that Claude Code runs at set moments, as `.claude/settings.json` says |
@@ -62,7 +63,7 @@ vocabulary.
 | **synced** | in the instance file, the version of each unit the repository last received or adopted |
 | **not needed** | in the instance file (`not_needed`), a unit or a required target (`make/test`) that a component does without on purpose, so it is not reported as missing |
 | **not required** | in the instance file (`not_required`), a workflow that runs on every pull request and that the default branch does not wait for on purpose, so `frip status` does not name it |
-| **missing unit** | a unit a component should have, that the hub has a version of, and that is neither there nor declared as not needed |
+| **missing unit** | a unit a component should have, that the hub has a version of or frip works out, and that is neither there nor declared as not needed |
 | **mode** | how a unit is kept in a repository: `managed` (updated), `seeded` (written once) or `local` (never touched) |
 | **doctor** | `frip doctor`: print the config, store, root and supported strands; runs without a store |
 | **adopt** | `frip adopt <strand> <name>`: make a repository's committed unit the next version of it. With `--pr`, the unit as on GitHub's default branch, recorded in a pull request |

@@ -16,6 +16,7 @@ by_instance:
         strands: [make]
     issues:
       - 'make .: missing unit go'
+      - 'tooling .: missing unit dependabot'
   worker:
     path: /home/me/work/worker
     github: ""
@@ -27,6 +28,7 @@ by_instance:
     issues:
       - 'make .: unit go is unsynced (latest 1)'
       - 'make .: missing targets help, install, qa'
+      - 'tooling .: missing unit dependabot'
 new: {}
 missing: {}
 by_strand:

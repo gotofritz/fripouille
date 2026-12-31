@@ -176,6 +176,18 @@ func TestUpdate_nothingToUpdate(t *testing.T) {
 	}
 }
 
+func TestUpdate_computedBlock(t *testing.T) {
+	e := newUpdateEnv(t)
+	writeFile(t, filepath.Join(e.inst, ".github", "dependabot.yml"), "updates:\n  # frip:begin tooling/dependabot\n  # frip:end tooling/dependabot\n")
+	gitT(t, e.inst, "add", ".")
+	gitT(t, e.inst, "commit", "-q", "-m", "dependabot")
+	out, err := e.run(t, nil, e.inst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantLines(t, out, "a/.: tooling/dependabot: worked out again", "+  - package-ecosystem: gomod")
+}
+
 func TestUpdate_hereAndAllTogether(t *testing.T) {
 	e := newUpdateEnv(t)
 	if _, err := e.run(t, nil, e.inst, "--here", "--all"); err == nil {

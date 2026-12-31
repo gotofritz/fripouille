@@ -84,13 +84,13 @@ func TestTooling_units(t *testing.T) {
 	if got := uz.Units([]string{".ruff.toml", "ruff.toml"}, known); len(got) != 0 {
 		t.Errorf("own files make the units %+v", got)
 	}
-	if got := uz.UnitNames(known); !reflect.DeepEqual(got, []string{"browser-extension", "eslint", "gitignore", "golangci-lint", "pre-commit", "ruff", "swift-format", "swiftlint", "typescript"}) {
+	if got := uz.UnitNames(known); !reflect.DeepEqual(got, []string{"browser-extension", "dependabot", "eslint", "gitignore", "golangci-lint", "pre-commit", "ruff", "swift-format", "swiftlint", "typescript"}) {
 		t.Errorf("UnitNames() = %v", got)
 	}
 	if uz.Main("ruff") != "ruff.shared.toml" || uz.Main("golangci-lint") != ".golangci.yml" || uz.Main("prettier") != "" {
 		t.Error("want the main file of each unit, and none for another name")
 	}
-	if got := uz.NotUnit("prettier", known); got != "prettier is not a unit of the tooling strand: its units are browser-extension, eslint, gitignore, golangci-lint, pre-commit, ruff, swift-format, swiftlint and typescript" {
+	if got := uz.NotUnit("prettier", known); got != "prettier is not a unit of the tooling strand: its units are browser-extension, dependabot, eslint, gitignore, golangci-lint, pre-commit, ruff, swift-format, swiftlint and typescript" {
 		t.Errorf("NotUnit() = %q", got)
 	}
 	if strand.RepositoryWide(byName(t, "tooling")) || !strand.IsUnitKey("tooling/ruff", known) {

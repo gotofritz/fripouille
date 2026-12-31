@@ -23,6 +23,22 @@ type Block struct {
 	// entry is what a line sets, "" for nothing: the block and the rest of the
 	// file need it once.
 	entry func(line string) string
+	// compute is what the block holds in a repository, when frip works that
+	// out. Nil for a block with versions.
+	compute func(r Repository) string
+}
+
+// Computed reports whether frip works out what the block holds. Such a unit has
+// no versions, and is not recorded.
+func (b Block) Computed() bool { return b.compute != nil }
+
+// Text is what the computed block should hold in r, "" when r needs none.
+func (b Block) Text(r Repository) string { return b.compute(r) }
+
+// Computed reports whether the unit of s called name is a computed block.
+func Computed(s Strand, name string) bool {
+	b, ok := BlockOf(s, name)
+	return ok && b.Computed()
 }
 
 // Blocks are the units of s that are blocks, sorted by name.
@@ -264,10 +280,14 @@ func withEnds(text, content string) string {
 // atTop is the place of a block whose lines the repository's own can undo.
 func atTop(string) (int, string, bool) { return 0, "", true }
 
-// belowRepos is the place of the first items of the list in
-// .pre-commit-config.yaml.
-func belowRepos(content string) (int, string, bool) {
-	key := regexp.MustCompile(`(?m)^repos:[ \t]*(#.*)?\r?$`).FindStringIndex(content)
+// below is the place of the first items of the list called name, a key at the
+// margin of a YAML file.
+func below(name string) func(content string) (int, string, bool) {
+	key := regexp.MustCompile(`(?m)^` + name + `:[ \t]*(#.*)?\r?$`)
+	return func(content string) (int, string, bool) { return firstItem(content, key.FindStringIndex(content)) }
+}
+
+func firstItem(content string, key []int) (int, string, bool) {
 	if key == nil {
 		return 0, "", false
 	}

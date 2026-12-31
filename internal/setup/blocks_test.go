@@ -35,8 +35,8 @@ func TestMake_blocks(t *testing.T) {
 	put(t, dir, ".gitignore", own+"\nnot committed\n")
 
 	p := plan(t, e.options(t, "tooling", dir))
-	wants(t, describe(p), "add tooling/gitignore version 1 and tooling/pre-commit version 1 on the new branch frip/setup-tooling",
-		"with a first .pre-commit-config.yaml", "putting a block in .gitignore", ".gitignore has these outside the block too", ".env")
+	wants(t, describe(p), "add tooling/gitignore version 1, tooling/pre-commit version 1 and tooling/dependabot on the new branch frip/setup-tooling",
+		"with a first .pre-commit-config.yaml and .github/dependabot.yml", "putting a block in .gitignore", ".gitignore has these outside the block too", ".env")
 	if got := describe(p); strings.Contains(got, "replacing") || strings.Contains(got, "ruff") {
 		t.Errorf("plan = %s", got)
 	}
@@ -144,7 +144,7 @@ func TestMakeAll_tooling(t *testing.T) {
 	plans := all(t, o.options(t, "tooling", o.root))
 	wants(t, describe(plans["me/docs"]), "add tooling/gitignore version 1 and tooling/pre-commit version 1 in a pull request")
 	wants(t, describe(plans["me/py"]), "tooling/gitignore version 1, tooling/pre-commit version 1 and tooling/ruff version 1")
-	if got := describe(plans["me/nested"]); !strings.Contains(got, "add tooling/gitignore version 1 in a pull request") {
+	if got := describe(plans["me/nested"]); !strings.Contains(got, "add tooling/gitignore version 1 and tooling/dependabot in a pull request") {
 		t.Errorf("nested: %s", got)
 	}
 }

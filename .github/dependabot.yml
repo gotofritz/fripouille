@@ -1,21 +1,44 @@
 version: 2
 updates:
-  # Minor and patch bumps come as one PR per ecosystem; a major bump gets its
-  # own PR, because it may need code changes.
-  - package-ecosystem: gomod
-    directory: "/"
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 10
-    groups:
-      go-minor-patch:
-        update-types: [minor, patch]
-
+  # frip:begin tooling/dependabot
   - package-ecosystem: github-actions
-    directory: "/"
+    directory: /
     schedule:
       interval: weekly
-    open-pull-requests-limit: 10
+    commit-message:
+      prefix: ci
+      include: scope
     groups:
-      actions-minor-patch:
+      github-actions-minor-patch:
         update-types: [minor, patch]
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      gomod-minor-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: pre-commit
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      pre-commit-minor-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: terraform
+    directory: /infra
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      terraform-minor-patch:
+        update-types: [minor, patch]
+  # frip:end tooling/dependabot

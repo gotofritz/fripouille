@@ -158,7 +158,7 @@ func TestRun_setupStates(t *testing.T) {
 		settingsRepo(t, root, name)
 		gh.repos["me/"+name] = tc.repo
 	}
-	res := run(t, status.Options{Root: root, GitHub: gh})
+	res := run(t, status.Options{Root: root, GitHub: gh, Strands: strandsNamed("github")})
 	sum := status.Summarize(res.Report)
 	for name, tc := range cases {
 		if got := setupOf(t, res, name); got == nil || !reflect.DeepEqual(*got, tc.want) {
@@ -239,7 +239,7 @@ func TestRun_setupUnchecked(t *testing.T) {
 			for name := range tc.states {
 				settingsRepo(t, root, name)
 			}
-			res := run(t, status.Options{Root: root, GitHub: &fakeGitHub{repos: tc.repos}})
+			res := run(t, status.Options{Root: root, GitHub: &fakeGitHub{repos: tc.repos}, Strands: strandsNamed("github")})
 			for name, want := range tc.states {
 				if got := setupOf(t, res, name); got == nil || !reflect.DeepEqual(*got, status.Setup{State: want, LastRun: got.LastRun}) {
 					t.Errorf("%s: setup = %+v, want %s", name, got, want)
@@ -331,7 +331,7 @@ func TestRun_workflowsNotRequired(t *testing.T) {
 	// Without the settings, its rules are not frip's business.
 	repoWith(t, filepath.Join(root, "without"), "components: {}\n", map[string][]byte{dir + "ci.yml": []byte(ci), dir + "bad.yml": []byte("on: [\n")})
 
-	res := run(t, status.Options{Root: root, GitHub: gh})
+	res := run(t, status.Options{Root: root, GitHub: gh, Strands: strandsNamed("github")})
 	sum := status.Summarize(res.Report)
 	for name, tc := range cases {
 		state := status.SetupWorking

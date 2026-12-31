@@ -23,7 +23,8 @@
         }
       },
       "issues": [
-        "make .: missing unit go"
+        "make .: missing unit go",
+        "tooling .: missing unit dependabot"
       ]
     },
     "worker": {
@@ -42,7 +43,8 @@
       },
       "issues": [
         "make .: unit go is unsynced (latest 1)",
-        "make .: missing targets help, install, qa"
+        "make .: missing targets help, install, qa",
+        "tooling .: missing unit dependabot"
       ]
     }
   },

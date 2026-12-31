@@ -46,9 +46,10 @@ func TestRun_tooling(t *testing.T) {
 		t.Errorf("server = %+v", server)
 	}
 	for name, want := range map[string]map[string][]string{
-		"nutrisho": {}, "miyagi": {}, "half-moved": {}, "yarkie": {},
+		"nutrisho": {".": {"dependabot"}}, "miyagi": {}, "half-moved": {}, "yarkie": {},
 		"music-tools": {".": {"ruff"}},
-		"timbuktu":    {".": {"golangci-lint"}},
+		"timbuktu":    {".": {"dependabot", "golangci-lint"}},
+		"luthor":      {".": {"dependabot"}},
 	} {
 		is := res.Report.ByInstance[name].Strands["tooling"]
 		if is == nil {
@@ -58,9 +59,6 @@ func TestRun_tooling(t *testing.T) {
 		if len(is.MissingUnits) != len(want) || !reflect.DeepEqual(is.MissingUnits["."], want["."]) {
 			t.Errorf("%s: missing = %v, want %v", name, is.MissingUnits, want)
 		}
-	}
-	if is := res.Report.ByInstance["luthor"].Strands["tooling"]; is != nil {
-		t.Errorf("luthor has %+v, want nothing about tooling", is)
 	}
 	sum := status.Summarize(res.Report).ByInstance
 	for name, want := range map[string]string{
@@ -107,8 +105,8 @@ func TestRun_toolingSwiftAndTypeScript(t *testing.T) {
 	}
 	res := run(t, status.Options{Root: root, Units: units, Strands: strandsNamed("tooling")})
 	for name, want := range map[string]map[string][]string{
-		"nutrisho": {"extension": {"browser-extension", "eslint", "typescript"}},
-		"luthor":   {".": {"swift-format"}},
+		"nutrisho": {".": {"dependabot"}, "extension": {"browser-extension", "eslint", "typescript"}},
+		"luthor":   {".": {"dependabot", "swift-format"}},
 	} {
 		if got := res.Report.ByInstance[name].Strands["tooling"].MissingUnits; !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: missing = %v, want %v", name, got, want)

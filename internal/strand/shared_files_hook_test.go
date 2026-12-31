@@ -47,6 +47,9 @@ func TestSharedFilesHook_knowsEveryUnit(t *testing.T) {
 			continue
 		}
 		for _, name := range uz.UnitNames(known) {
+			if strand.Computed(s, name) {
+				continue // its file is shared only with the block in it
+			}
 			for _, u := range uz.Units([]string{uz.Main(name)}, known) {
 				units = append(units, u)
 				synced += fmt.Sprintf("    %s/%s: {version: 1, path: %s}\n", s.Name(), name, u.Main)
