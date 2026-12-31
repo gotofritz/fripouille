@@ -40,7 +40,7 @@ The list of repositories, the question and the pull request's text SHALL name th
 ## MODIFIED Requirements
 
 ### Requirement: Setup command
-`frip setup <strand> [<unit>]`, run inside an instance (or, with `--pr`, as "Setup of every repository" says), SHALL add the units of that strand, or only the one named, that the instance is missing and the store has, and what `github/settings` needs on GitHub and in HCP Terraform. For make, it SHALL add `make/common` also to a component without a `Makefile` that has code in a language frip knows, or that `--component` names. It SHALL leave alone what exists, except as other requirements say.
+`frip setup <strand> [<unit>]`, run inside an instance (or, with `--pr`, as "Setup of every repository" says), SHALL add the units of that strand, or only the one named, that the instance is missing and the store has, and what `github/settings` needs on GitHub and in HCP Terraform. For make, it SHALL add `make/common` also to a component without a `Makefile` that has code in a language the store has an include for, or that `--component` names. It SHALL leave alone what exists, except as other requirements say.
 
 #### Scenario: Make in a Go repository
 - **WHEN** the user runs `frip setup make` in a Go instance with no `mk/`, and the store has `make/common` and `make/go`
@@ -51,7 +51,7 @@ The list of repositories, the question and the pull request's text SHALL name th
 - **THEN** only files in `ui` are added
 
 #### Scenario: Make without code
-- **WHEN** an instance has no code and no `Makefile`, and the user runs `frip setup make`
+- **WHEN** an instance has no code but Terraform in `infra`, no `Makefile`, and the store has no `make/terraform`, and the user runs `frip setup make`
 - **THEN** there is nothing to add, and `frip setup make --component .` adds `make/common` and a first `Makefile`
 
 #### Scenario: All there

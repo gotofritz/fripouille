@@ -316,7 +316,7 @@ func TestMake_whatIsThereStays(t *testing.T) {
 func TestMake_notInTheStoreOrNotNeeded(t *testing.T) {
 	e := newEnv(t)
 	e.version(t, "make/common", 1, map[string]string{"common.mk": commonMK})
-	dir := e.repo(t, "api", goRepo(map[string]string{".fripouille.yml": "components: {}\nnot_needed:\n  .: [make/common]\n"}))
+	dir := e.repo(t, "api", goRepo(map[string]string{".fripouille.yml": "components: {}\nnot_needed:\n  .: [make/common]\n", "Makefile": "x:\n"}))
 	p := plan(t, e.options(t, "make", dir))
 	if len(p.Steps) != 0 {
 		t.Errorf("steps = %s", describe(p))

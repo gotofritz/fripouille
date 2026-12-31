@@ -24,7 +24,9 @@ A component does not lack a unit that a component folder above it has. So the pl
 
 ### Make only where there is code
 
-`status` counts `make/common` as missing where there is a `Makefile`. `setup` adds it too where it starts one. Named with `--component`, a component always gets one. Without it, only a component with a language does: otherwise every repository of documents would get a pull request that `status` never asked for.
+`status` counts `make/common` as missing where there is a `Makefile`. `setup` adds it too where it starts one. Named with `--component`, a component always gets one. Without it, only a component whose language has a shared include does. Otherwise every repository of documents, and every `infra` folder with its Terraform, would get one that nobody asked for.
+
+For the same reason, frip notes that the store lacks a unit only for the top folder and for a component that `--component` names. Otherwise every repository would say so of `make/terraform`.
 
 ### Includes from above
 

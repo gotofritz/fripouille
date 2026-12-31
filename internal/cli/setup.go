@@ -102,8 +102,8 @@ func newSetupCmd(deps setupDeps) *cobra.Command {
 			"with --all, it covers every one. Outside one, it first lists them for you to choose\n" +
 			"from; --all skips the list.\n\n" +
 			"For make and tooling it covers every component of a repository, whatever folder you\n" +
-			"are in; --component does only one. A component gets a first Makefile if it has code,\n" +
-			"or if --component names it.\n\n" +
+			"are in; --component does only one. A component gets a first Makefile if there is\n" +
+			"a shared include for its code, or if --component names it.\n\n" +
 			"frip setup tooling also puts a block of shared lines in .gitignore and\n" +
 			".pre-commit-config.yaml. It changes none of the lines that are there.\n\n" +
 			"frip setup docs starts a README.md, a user guide and a developer guide where there\n" +

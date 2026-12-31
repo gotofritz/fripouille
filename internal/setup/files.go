@@ -292,11 +292,17 @@ func (f *filesPlanner) places(ctx context.Context, comp string) map[string]stran
 		places[c] = strand.Place{Languages: found.Languages, Functions: []string{found.Function}, Files: f.owned(ctx, c)}
 	}
 	place := places[comp]
-	if f.includes() && strand.MakefileAmong(place.Files) == "" && (f.opts.Component != "" || len(place.Languages) > 0) {
+	if f.includes() && strand.MakefileAmong(place.Files) == "" && f.startsMakefile(place) {
 		place.Files = append(slices.Clone(place.Files), "Makefile") // it is about to have one
 	}
 	places[comp] = place
 	return places
+}
+
+// startsMakefile reports whether a component without a Makefile gets one: the
+// user named it, or the store has an include for its code.
+func (f *filesPlanner) startsMakefile(p strand.Place) bool {
+	return f.opts.Component != "" || slices.ContainsFunc(p.Languages, func(l string) bool { return stored(f.opts.Strand, l, f.hub) })
 }
 
 // lacks lists the units comp should have and does not.
@@ -333,7 +339,7 @@ func (f *filesPlanner) missing(ctx context.Context, p *Plan, comp string, owned 
 		case strand.Computed(f.opts.Strand, name) && !f.needsComputed(ctx, name):
 		case slices.Contains(f.names, name):
 			names = append(names, name)
-		case slices.Contains(f.notStored, name):
+		case slices.Contains(f.notStored, name) && (comp == "." || f.opts.Component != ""):
 			note("%s", notStored(f.opts.Strand, name))
 		}
 	}

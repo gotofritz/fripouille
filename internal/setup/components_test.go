@@ -92,6 +92,7 @@ func TestMake_outerFolderFirst(t *testing.T) {
 		t.Errorf("tools has its own: %v", got)
 	}
 	git(t, dir, "merge", "-q", "--ff-only", "frip/setup-tooling")
+	e.wantNothingMissing(t, "a", "tooling")
 	if got := describe(plan(t, opts)); got != "" {
 		t.Errorf("again: %s", got)
 	}
@@ -157,10 +158,11 @@ func TestMake_includeFromAbove(t *testing.T) {
 	}
 }
 
+// No shared include is about the code in infra, so frip starts nothing there.
 func TestMake_makeWithoutCode(t *testing.T) {
 	e := newEnv(t)
 	e.makeUnits(t)
-	dir := e.repo(t, "blog", map[string]string{yml: noCode, "a.md": "a\n"})
+	dir := e.repo(t, "blog", map[string]string{yml: noCode, "a.md": "a\n", "infra/main.tf": "terraform {}\n"})
 	opts := e.options(t, "make", dir)
 	if got := describe(plan(t, opts)); got != "" {
 		t.Errorf("plan = %s", got)

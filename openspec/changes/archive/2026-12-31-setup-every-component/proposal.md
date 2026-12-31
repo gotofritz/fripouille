@@ -20,7 +20,7 @@
 
 - An unticked repository has each unit recorded as not needed under the component that lacks it.
 - **BREAKING**: run inside a component's folder, they no longer stop at that component. `--component server` does one, and `--component .` the top folder.
-- **BREAKING**: `frip setup make` starts a `Makefile` only where there is code. In a repository without any, `--component .` starts one.
+- **BREAKING**: `frip setup make` starts a `Makefile` only where there is code that a shared include is for. In a repository without any, `--component .` starts one.
 
 A pull request with a first `Makefile`, or with `include` lines for the user to add, stays open and says so, as today.
 

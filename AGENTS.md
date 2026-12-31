@@ -119,7 +119,8 @@ need not be required is marked in the table in `github.go`. Components are compa
 `<languages>/<function>` groups; units do not depend on the group.
 
 `setup` plans everything first, as steps with a text, and `Apply` runs them in order
-and stops at a failure. A step is left out of the plan when its result is there,
+and stops at a failure. The files of all components go in one commit: `filesPlanner` takes the outer folders
+first, and sees each component as the ones before it leave the branch. A step is left out of the plan when its result is there,
 so running it again finishes the rest. One function, `strand.Missing`, says which
 units are missing, for `status` and `setup`. Starters (`strand.Makefile`,
 `strand.SettingsFiles`) are pure functions of plain data. The steps outside the
