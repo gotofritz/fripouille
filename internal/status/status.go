@@ -105,8 +105,12 @@ type InstanceStrand struct {
 	// units it has to be used, such as an import.
 	Lacks map[string][]string `yaml:"lacks,omitempty" json:"lacks,omitempty"`
 	// Broken says, by file, what is wrong with the markers of a block.
-	Broken     map[string]string    `yaml:"broken,omitempty" json:"broken,omitempty"`
-	Components map[string]Component `yaml:"components" json:"components"`
+	Broken map[string]string `yaml:"broken,omitempty" json:"broken,omitempty"`
+	// MissingDocuments are the documents that the repository should have and
+	// lacks, and Unwritten the files that are still as frip started them.
+	MissingDocuments []string             `yaml:"missing_documents,omitempty" json:"missing_documents,omitempty"`
+	Unwritten        []string             `yaml:"unwritten,omitempty" json:"unwritten,omitempty"`
+	Components       map[string]Component `yaml:"components" json:"components"`
 }
 
 // Component is one component's files for a strand, keyed by path relative
@@ -160,6 +164,8 @@ const (
 	StateModified  = "modified"
 	StateUnsynced  = "unsynced"
 	StateUntracked = "untracked"
+	// StateOwn is a file that frip never replaces and that is not recorded.
+	StateOwn = "own"
 )
 
 // versionState compares an include's fingerprint with its unit's versions
@@ -471,10 +477,32 @@ func (b *builder) instanceStrand(name string, p report.Project, files []string, 
 	if _, includes := s.(strand.Includer); !includes || len(all) > 0 {
 		out.MissingUnits = b.missingUnits(s, places, owned)
 	}
-	if len(all) == 0 && len(out.MissingUnits) == 0 && len(out.NotNeeded) == 0 {
+	if d, ok := s.(strand.Documenter); ok {
+		b.addDocuments(out, name, d.Documents(places["."], readTop))
+	}
+	if len(all) == 0 && len(out.MissingUnits) == 0 && len(out.NotNeeded) == 0 && len(out.MissingDocuments) == 0 {
 		return nil
 	}
 	return out
+}
+
+// addDocuments adds to out what is wrong with the documents of inst.
+func (b *builder) addDocuments(out *InstanceStrand, inst string, docs strand.Documents) {
+	out.MissingDocuments, out.Unwritten = docs.Missing, docs.Unwritten
+	if len(docs.Unlinked) > 0 {
+		links := make([]string, 0, len(docs.Unlinked))
+		for _, f := range docs.Unlinked {
+			links = append(links, "a link to "+f)
+		}
+		out.Lacks = map[string][]string{"README.md": links}
+	}
+	for _, name := range docs.NeedLess {
+		b.warnings = append(b.warnings, fmt.Sprintf("%s/.: docs/%s is declared as not needed but is there", inst, name))
+	}
+	out.NotNeeded["."] = slices.DeleteFunc(out.NotNeeded["."], func(n string) bool { return slices.Contains(docs.NeedLess, n) })
+	if len(out.NotNeeded["."]) == 0 {
+		delete(out.NotNeeded, ".")
+	}
 }
 
 // notNeeded lists, by component, the strand's units and required targets the
@@ -555,6 +583,9 @@ func (b *builder) unitsOf(dir, comp string, s strand.Strand, uz strand.Unitizer,
 		key, fp := strand.UnitKey(s, u.Name), fingerprint.OfFiles(content)
 		sy, has := b.inst.Synced[comp][key]
 		version := versionState(b.units[key], sy, has, fp)
+		if !has && strand.KeepsOwn(s, u.Name) {
+			version = Version{State: StateOwn}
+		}
 		if bl, ok := strand.BlockOf(s, u.Name); ok && bl.Computed() {
 			version = Version{State: StateCurrent}
 			if fingerprint.OfFiles(map[string][]byte{u.Rel(bl.File): []byte(bl.Text(b.repository))}) != fp {

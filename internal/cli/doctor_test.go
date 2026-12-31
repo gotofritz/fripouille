@@ -61,7 +61,7 @@ func TestDoctor_setUpMachine(t *testing.T) {
 		"config:  none (defaults)\n",
 		"store:   ~/.local/share/fripouille\n",
 		"root:    ~/work\n",
-		"strands: agents, github, make, tooling\n",
+		"strands: agents, docs, github, make, tooling\n",
 	)
 }
 
@@ -88,7 +88,7 @@ func TestDoctor_notInitialised(t *testing.T) {
 	wantLines(t, out,
 		"store:   no store at ~/.local/share/fripouille: run frip init\n",
 		"root:    unknown (no store)\n",
-		"strands: agents, github, make, tooling\n",
+		"strands: agents, docs, github, make, tooling\n",
 	)
 	if _, statErr := os.Stat(e.data); !os.IsNotExist(statErr) {
 		t.Errorf("doctor created %s", e.data)
@@ -116,5 +116,5 @@ func TestDoctor_badConfig(t *testing.T) {
 	if err == nil {
 		t.Error("doctor with a broken config succeeded, want a non-zero exit")
 	}
-	wantLines(t, out, "config:  ", "store:   ", "root:    ", "strands: agents, github, make, tooling\n")
+	wantLines(t, out, "config:  ", "store:   ", "root:    ", "strands: agents, docs, github, make, tooling\n")
 }

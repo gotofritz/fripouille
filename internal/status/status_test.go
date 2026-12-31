@@ -128,7 +128,7 @@ func TestRun_scope(t *testing.T) {
 func TestRun_strandSelection(t *testing.T) {
 	root := t.TempDir()
 	goCLI(t, filepath.Join(root, "a"), goMakefile)
-	if got := run(t, status.Options{Root: root}).Report.Strands; !reflect.DeepEqual(got, []string{"agents", "github", "make", "tooling"}) {
+	if got := run(t, status.Options{Root: root}).Report.Strands; !reflect.DeepEqual(got, []string{"agents", "docs", "github", "make", "tooling"}) {
 		t.Errorf("no selection: strands = %v, want every strand", got)
 	}
 	sel := strandsNamed("make")
@@ -591,10 +591,10 @@ func TestSummarize(t *testing.T) {
 	if c := api.Components["."]; !reflect.DeepEqual(c.Languages, []string{"go"}) || c.Function != "cli" || !reflect.DeepEqual(c.Strands, []string{"make"}) {
 		t.Errorf("api component = %+v", c)
 	}
-	if want := []string{"make .: missing unit go", "tooling .: missing unit dependabot"}; !reflect.DeepEqual(api.Issues, want) {
+	if want := []string{"docs .: missing documents developer-guide, readme, user-guide", "make .: missing unit go", "tooling .: missing unit dependabot"}; !reflect.DeepEqual(api.Issues, want) {
 		t.Errorf("api issues = %q, want %q", api.Issues, want)
 	}
-	if want := []string{"make .: unit go is unsynced (latest 1)", "make .: missing targets help, install, qa", "tooling .: missing unit dependabot"}; !reflect.DeepEqual(s.ByInstance["worker"].Issues, want) {
+	if want := []string{"docs .: missing documents developer-guide, readme, user-guide", "make .: unit go is unsynced (latest 1)", "make .: missing targets help, install, qa", "tooling .: missing unit dependabot"}; !reflect.DeepEqual(s.ByInstance["worker"].Issues, want) {
 		t.Errorf("worker issues = %q, want %q", s.ByInstance["worker"].Issues, want)
 	}
 	if got := s.ByStrand["make"].Files["Makefile"]; !reflect.DeepEqual(got, []string{"api/.", "worker/."}) {
@@ -718,7 +718,7 @@ func TestRun_requiredTargetNotNeeded(t *testing.T) {
 	if len(res.Warnings) != 0 {
 		t.Errorf("warnings = %q, want none", res.Warnings)
 	}
-	if want, got := []string{"make .: missing target lint", "make tools: missing target test"}, status.Summarize(res.Report).ByInstance["blog"].Issues; !reflect.DeepEqual(got, want) {
+	if want, got := []string{"docs .: missing documents developer-guide, readme, user-guide", "make .: missing target lint", "make tools: missing target test"}, status.Summarize(res.Report).ByInstance["blog"].Issues; !reflect.DeepEqual(got, want) {
 		t.Errorf("issues = %q, want %q", got, want)
 	}
 	if got := res.Report.ByInstance["blog"].Strands["make"].NotNeeded; !reflect.DeepEqual(got, map[string][]string{".": {"test"}}) {

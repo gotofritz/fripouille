@@ -39,7 +39,7 @@ internal/hub/       load / save hub.yml: the root, known and ignored repositorie
 internal/store/     the git repository frip owns: holds the hub and unit version content
 internal/report/    discover report model, YAML / JSON rendering
 internal/scan/      orchestration: config + discover + git + stack + instance -> report
-internal/strand/    strands (kinds of config frip compares): make, its targets and shared includes; github, its files and settings unit; agents, the skills, rules and hooks of coding agents; tooling, the settings of linters
+internal/strand/    strands (kinds of config frip compares): make, its targets and shared includes; github, its files and settings unit; agents, the skills, rules and hooks of coding agents; tooling, the settings of linters; docs, the documents for people
 internal/fingerprint/ content hash with line endings normalised
 internal/status/    orchestration: scan + strand + fingerprint + git dates + ghx -> status report
 internal/refresh/   the copies status found behind GitHub: which to pull, and why not the others; gitx puller
@@ -103,6 +103,9 @@ repository is refused.
 `tooling/dependabot` is a computed block (`Block.Computed`): `dependabot.go`, a pure function of
 `strand.Repository` (from `scan.Located.Repository`), says what it holds. It has no version in the store and
 no `synced` entry, `adopt` refuses it, and `setup` and `update` work it out last, for the files as they will be.
+The docs strand (`internal/strand/docs.go`) also implements `Documenter`: documents that a repository writes itself,
+with keys like required targets, of which frip checks only that they are there and what the README links to.
+A unit for which `strand.KeepsOwn` is true, the licence, never replaces a file that is not recorded.
 Whether a unit started in the repository is in the hub: its version 1 came `from` there. Strands whose units need
 something on GitHub implement `Needer`: the names of variables and secrets, and
 the workflow that applies the unit. `status` asks about them, and whether each copy
@@ -185,7 +188,8 @@ unit: they name no repository either. What only fripouille needs goes in
 `infra/main.tf`. The shared workflows in `.github/workflows/` name no repository:
 `pr-title.yml` is the `github/pr-title` unit and works in one of any language, `ci-go.yml` is `github/ci-go`,
 `audit-go.yml` is `github/audit-go`, and `auto-release.yml` with `release.yml` is
-`github/release-go`. `PULL_REQUEST_TEMPLATE.md` is `github/pr-template`. `retry.yml` with `.github/scripts/retry-without-runner.sh` is
+`github/release-go`. `PULL_REQUEST_TEMPLATE.md` is `github/pr-template`, and `CONTRIBUTING.md` and `LICENSE` are the docs units:
+how to set up fripouille goes in `docs/developer-guide.md`. `retry.yml` with `.github/scripts/retry-without-runner.sh` is
 `github/retry`; the script's test is not part of it. The units for Python and Swift start in miyagi and luthor,
 those for JavaScript and browser extensions in anklipper.
 

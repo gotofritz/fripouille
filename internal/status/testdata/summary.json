@@ -3,6 +3,7 @@
   "status_at": "2026-12-24T09:00:00Z",
   "strands": [
     "agents",
+    "docs",
     "github",
     "make",
     "tooling"
@@ -23,6 +24,7 @@
         }
       },
       "issues": [
+        "docs .: missing documents developer-guide, readme, user-guide",
         "make .: missing unit go",
         "tooling .: missing unit dependabot"
       ]
@@ -42,6 +44,7 @@
         }
       },
       "issues": [
+        "docs .: missing documents developer-guide, readme, user-guide",
         "make .: unit go is unsynced (latest 1)",
         "make .: missing targets help, install, qa",
         "tooling .: missing unit dependabot"
@@ -52,6 +55,9 @@
   "missing": {},
   "by_strand": {
     "agents": {
+      "files": {}
+    },
+    "docs": {
       "files": {}
     },
     "github": {

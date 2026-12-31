@@ -41,7 +41,7 @@ vocabulary.
 
 | Term | Meaning |
 |---|---|
-| **strand** | one kind of engineering config frip understands. make, github, agents and tooling |
+| **strand** | one kind of engineering config frip understands. make, github, agents, tooling and docs |
 | **fingerprint** | a hash of a file's, target's or unit's content, with line endings normalised, so equal content compares equal across repositories |
 | **variant** | one distinct fingerprint of the same file path or target across the components of a group |
 | **group** | the components that share languages and function, keyed `<languages>/<function>` (`go/cli`, `typescript/browser-extension`); only components in the same group are compared |
@@ -50,8 +50,9 @@ vocabulary.
 | **shared target** | a target that comes from a shared include, in the component's folder or in one above it that its Makefile includes |
 | **override** | a repository's own definition of a target its shared include also has. A line with only prerequisites (`qa: scenarios`) adds to the shared target and is not an override |
 | **required target** | a target every component of some languages and functions should have: `help`, `qa`, `lint`, `test` everywhere; `install` for go, rust, swift |
+| **required document** | what a repository writes itself for the people who use it, with a key such as `docs/user-guide`: `README.md`, and for one with code the two guides, and a screenshot and a link to the changelog in the README |
 | **local target** | a target that is neither shared nor required: listed, never compared |
-| **unit** | the piece of a strand that is versioned as a whole, keyed `<strand>/<name>`; for make, a shared include with its helper files (`make/go`); for github, the **settings unit** and each shared workflow, such as `github/pr-title`; for agents, a rule, a skill and hooks that belong together; for tooling, one tool's shared settings (`tooling/ruff`), such as `agents/tdd`. A single target, a `Makefile` and other `.mk` files are never units |
+| **unit** | the piece of a strand that is versioned as a whole, keyed `<strand>/<name>`; for make, a shared include with its helper files (`make/go`); for github, the **settings unit** and each shared workflow, such as `github/pr-title`; for agents, a rule, a skill and hooks that belong together; such as `agents/tdd`; for tooling, one tool's shared settings (`tooling/ruff`); for docs, `docs/contributing` and `docs/license`. A single target, a `Makefile` and other `.mk` files are never units |
 | **block** | a unit that is some lines in a file of the repository's own, between `# frip:begin <unit>` and `# frip:end <unit>`: `tooling/gitignore`, `tooling/pre-commit`. It belongs to the whole repository and is recorded under component `.` |
 | **computed block** | a block whose lines frip works out for each repository, instead of taking them from a version: `tooling/dependabot`. It is never adopted or recorded, and is `current` or `behind` |
 | **rule** | a file `.agents/rules/<name>.md` with instructions for coding agents that hold in every repository, or in every one of a language or function. A repository's `AGENTS.md` imports it with a line `@.agents/rules/<name>.md` |
@@ -61,12 +62,12 @@ vocabulary.
 | **setup** | what a unit needs on GitHub to work, besides its files: for the settings unit, two Actions variables, two secrets and a workflow run that applied it. `frip status` reports it as `working`, `incomplete`, `failing`, `never_applied` or `unchecked` |
 | **version** | a unit's canonical content, numbered 1, 2, 3, ... per unit, kept in the store. Linear: no branches |
 | **synced** | in the instance file, the version of each unit the repository last received or adopted |
-| **not needed** | in the instance file (`not_needed`), a unit or a required target (`make/test`) that a component does without on purpose, so it is not reported as missing |
+| **not needed** | in the instance file (`not_needed`), a unit, a required target (`make/test`) or a required document (`docs/screenshot`) that a component does without on purpose, so it is not reported as missing |
 | **not required** | in the instance file (`not_required`), a workflow that runs on every pull request and that the default branch does not wait for on purpose, so `frip status` does not name it |
 | **missing unit** | a unit a component should have, that the hub has a version of or frip works out, and that is neither there nor declared as not needed |
 | **mode** | how a unit is kept in a repository: `managed` (updated), `seeded` (written once) or `local` (never touched) |
 | **doctor** | `frip doctor`: print the config, store, root and supported strands; runs without a store |
 | **adopt** | `frip adopt <strand> <name>`: make a repository's committed unit the next version of it. With `--pr`, the unit as on GitHub's default branch, recorded in a pull request |
 | **set up** | `frip setup <strand>`: give a repository the units of a strand it is missing, on a new branch `frip/setup-<strand>`, and for github also what the **setup** of the settings unit needs. With `--pr`, in a pull request on GitHub |
-| **starter** | the first version of a file that is the repository's own, which `frip setup` writes when there is none: a `Makefile`, `infra/main.tf` and `infra/imports.tf`, `AGENTS.md`, `CLAUDE.md` and `.claude/settings.json`, or the file that uses shared tool settings, such as `.ruff.toml` or `eslint.config.js`, and `pytest.toml`, `.coveragerc.toml` and `ty.toml` for Python. Never recorded or updated |
+| **starter** | the first version of a file that is the repository's own, which `frip setup` writes when there is none: a `Makefile`, `infra/main.tf` and `infra/imports.tf`, `AGENTS.md`, `CLAUDE.md` and `.claude/settings.json`, or the file that uses shared tool settings, such as `.ruff.toml` or `eslint.config.js`, and `pytest.toml`, `.coveragerc.toml` and `ty.toml` for Python, or `README.md` and the two guides. Never recorded or updated |
 | **update** | `frip update`: bring a repository's managed units to the latest versions with a 3-way merge of each file, committed on a new branch `frip/update-<date>-<n>`, or with `--pr` in a pull request on GitHub |

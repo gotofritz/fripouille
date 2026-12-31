@@ -3,6 +3,7 @@
   "status_at": "2026-12-24T09:00:00Z",
   "strands": [
     "agents",
+    "docs",
     "github",
     "make",
     "tooling"
@@ -21,6 +22,15 @@
       },
       "strands": {
         "agents": null,
+        "docs": {
+          "last_commit": "",
+          "missing_documents": [
+            "developer-guide",
+            "readme",
+            "user-guide"
+          ],
+          "components": {}
+        },
         "github": null,
         "make": {
           "last_commit": "2026-11-28",
@@ -96,6 +106,15 @@
       },
       "strands": {
         "agents": null,
+        "docs": {
+          "last_commit": "",
+          "missing_documents": [
+            "developer-guide",
+            "readme",
+            "user-guide"
+          ],
+          "components": {}
+        },
         "github": null,
         "make": {
           "last_commit": "2026-11-28",
@@ -160,6 +179,13 @@
   "missing": {},
   "by_strand": {
     "agents": {
+      "without": [
+        "api",
+        "worker"
+      ],
+      "groups": {}
+    },
+    "docs": {
       "without": [
         "api",
         "worker"

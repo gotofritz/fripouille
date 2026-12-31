@@ -66,7 +66,7 @@ func (r Required) Matches(languages []string, function string) bool {
 
 // All returns every strand, sorted by name, as a new slice on each call.
 func All() []Strand {
-	all := []Strand{agentsStrand{}, githubStrand{}, makeStrand{}, toolingStrand{}}
+	all := []Strand{agentsStrand{}, docsStrand{}, githubStrand{}, makeStrand{}, toolingStrand{}}
 	sort.Slice(all, func(i, j int) bool { return all[i].Name() < all[j].Name() })
 	return all
 }
@@ -243,6 +243,39 @@ type Wirer interface {
 	// Starters are a first version of each of those files, by path. One that
 	// would hide settings the component has is left out.
 	Starters(units []string, read func(file string) string) map[string]string
+}
+
+// Documents says what is wrong with the documents that a repository writes
+// itself.
+type Documents struct {
+	// Missing are the required ones that are not there, by the names in their
+	// keys, and Unwritten the files that are still as frip started them.
+	Missing, Unwritten []string
+	// NeedLess are those that p does without on purpose and has.
+	NeedLess []string
+	// Unlinked are the files that the README there is does not link to, and
+	// Links the lines to add to it, with one for the changelog.
+	Unlinked []string
+	Links    string
+}
+
+// Documenter is a strand with documents that a repository writes itself, and
+// does without by their keys, like required targets. read returns "" for a file
+// that is not there.
+type Documenter interface {
+	Requirer
+	// Documents looks at those of p, a whole repository.
+	Documents(p Place, read func(file string) string) Documents
+	// FirstDocuments are a first version of each file that p should have and
+	// lacks, by path. title is the repository's name.
+	FirstDocuments(title string, p Place) map[string]string
+}
+
+// KeepsOwn reports whether a repository's own file, one that is not recorded,
+// is never replaced by the unit of s called name.
+func KeepsOwn(s Strand, name string) bool {
+	k, ok := s.(interface{ KeepsOwn(name string) bool })
+	return ok && k.KeepsOwn(name)
 }
 
 // Needs is what a unit needs on GitHub to work, besides its files.

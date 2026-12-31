@@ -98,15 +98,17 @@ func newSetupCmd(deps setupDeps) *cobra.Command {
 			"a workspace in HCP Terraform, and Actions variables and secrets on GitHub.\n\n" +
 			"With --pr it starts from the default branch on GitHub instead, makes no local\n" +
 			"branch, and opens a pull request. GitHub merges it once its required checks pass\n" +
-			"if it only adds shared files; else it stays open for you. For github, agents and\n" +
-			"tooling, it covers every repository when you run it outside one, or with --all:\n" +
+			"if it only adds shared files; else it stays open for you. For agents, docs,\n" +
+			"github and tooling, it covers every repository when you run it outside one, or with --all:\n" +
 			"for tooling, the top folder of each. Outside one, it first lists them for you to\n" +
 			"choose from; --all skips the list.\n\n" +
 			"frip setup tooling also puts a block of shared lines in .gitignore and\n" +
 			".pre-commit-config.yaml. It changes none of the lines that are there.\n\n" +
+			"frip setup docs starts a README.md, a user guide and a developer guide where there\n" +
+			"are none, for you to write. It never replaces a licence.\n\n" +
 			"It shows everything first and asks once. What is there already is left alone, so\n" +
 			"it can be run again.",
-		Example: "  frip setup make\n  frip setup make --component ui\n  frip setup github\n  frip setup github --renew\n  frip setup github --pr\n  frip setup github pr-title --pr\n  frip setup agents --pr\n  frip setup tooling --pr",
+		Example: "  frip setup make\n  frip setup make --component ui\n  frip setup github\n  frip setup github --renew\n  frip setup github --pr\n  frip setup github pr-title --pr\n  frip setup agents --pr\n  frip setup docs --pr\n  frip setup tooling --pr",
 		Args:    cobra.RangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			s, err := findStrand(args[0])
@@ -171,7 +173,7 @@ func newSetupCmd(deps setupDeps) *cobra.Command {
 	}
 	cmd.Flags().StringVar(&component, "component", "", "component path in the repository, for make and tooling (default: the component holding the current folder)")
 	cmd.Flags().BoolVar(&pr, "pr", false, "open a pull request on GitHub, and merge it when its checks pass if there is nothing for you to look at")
-	cmd.Flags().BoolVar(&all, "all", false, "github, agents and tooling: set up every repository under the root without choosing from a list, with --pr")
+	cmd.Flags().BoolVar(&all, "all", false, "agents, docs, github and tooling: set up every repository under the root without choosing from a list, with --pr")
 	cmd.Flags().BoolVar(&yes, "yes", false, "go ahead without asking")
 	cmd.Flags().StringVar(&org, "org", "", "github: the HCP Terraform organization (default: your only one)")
 	cmd.Flags().StringVar(&workspace, "workspace", "", "github: the HCP Terraform workspace (default: <repository>-workspace)")
