@@ -32,3 +32,5 @@ synced:
     agents/browser-extension: {version: 1, path: .agents/rules/browser-extension.md}
     tooling/gitignore: {version: 1, path: .gitignore}
     tooling/pre-commit: {version: 1, path: .pre-commit-config.yaml}
+    docs/contributing: {version: 1, path: CONTRIBUTING.md}
+    docs/license: {version: 1, path: LICENSE}
