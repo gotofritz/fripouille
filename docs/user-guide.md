@@ -877,8 +877,8 @@ request and issue templates in `.github/`. It also reads Terraform files
 (`*.tf`, `*.tfvars` and the lock file) anywhere. It compares them whole, and never
 runs `terraform`. Its units, `github/settings` and the
 [shared workflows](#shared-workflows), belong to the whole repository: they are
-listed under component `.`. Every repository should have `github/settings` and
-`github/pr-title`, those of the languages any of its components is in, and
+listed under component `.`. Every repository should have `github/settings`,
+`github/pr-title` and `github/pr-template`, those of the languages any of its components is in, and
 `github/retry` when it has a job on macOS, or say that it does not need them.
 
 The settings also need two variables and two secrets on GitHub, and a workflow run
@@ -1363,8 +1363,9 @@ checks, plus what only it needs: `is_template`, or a resource of its own, such a
 Actions permissions. Any other `.tf` file is the repository's own too.
 
 `main` also requires `Conventional Commit title` wherever
-[`github/pr-title`](#shared-workflows) is there, with no line in `main.tf`. Adding that
-workflow later runs Terraform, which then requires it.
+[`github/pr-title`](#shared-workflows) is there, and the last job of each
+[shared CI](#the-ci-workflows), such as `Go checks`, with no line in `main.tf`. Adding
+one of those workflows later runs Terraform, which then requires it.
 
 - **The repository must be public.** GitHub's free plan has no rulesets for
   private ones, so the plan fails on them. List `github/settings` under
@@ -1418,17 +1419,22 @@ component `.` like the settings:
 | Unit | File | What it does |
 |---|---|---|
 | `github/pr-title` | `.github/workflows/pr-title.yml` | checks that a pull request's title is a [Conventional Commit](https://www.conventionalcommits.org) of at most 72 characters (any length from Dependabot), since a squash merge makes it the commit |
+| `github/pr-template` | `.github/PULL_REQUEST_TEMPLATE.md` | not a workflow: the text a new pull request starts with |
+| `github/ci-python` | `.github/workflows/ci-python.yml` | [runs `make qa`](#the-ci-workflows) in every folder with a `uv.lock`, and `make e2e` where there is one |
+| `github/ci-go` | `.github/workflows/ci-go.yml` | the same with a `go.mod`, with the race detector and on the systems of the release |
+| `github/ci-javascript` | `.github/workflows/ci-javascript.yml` | the same with a `pnpm-lock.yaml` |
+| `github/ci-swift` | `.github/workflows/ci-swift.yml` | the same with a `Package.swift`, on macOS, and the package's tests on Linux |
 | `github/audit-python` | `.github/workflows/audit-python.yml` | runs `make audit` in every folder with a `uv.lock` |
 | `github/audit-go` | `.github/workflows/audit-go.yml` | runs `make audit` in every folder with a `go.mod` |
 | `github/audit-javascript` | `.github/workflows/audit-javascript.yml` | runs `make audit` in every folder with a `pnpm-lock.yaml` |
 | `github/release-go` | `.github/workflows/auto-release.yml` and `release.yml` | tags a version after `CI` passes on `main`, and publishes it with GoReleaser |
 | `github/release-python` | `.github/workflows/release-python.yml` and `.github/scripts/release-python.sh` | [publishes](#other-releases) the version that a merged `make release` pull request carries |
 | `github/release-swift` | `.github/workflows/release-swift.yml` and `.github/scripts/release-swift/` | [builds and publishes](#other-releases) a Mac app after a merge that releases |
-| `github/release-extension` | `.github/workflows/release-extension.yml` | [publishes](#other-releases) a browser extension's zips, and the add-on signed by Mozilla |
+| `github/release-extension` | `.github/workflows/release-extension.yml` and `.github/scripts/release-extension.sh` | [publishes](#other-releases) a browser extension's zips, and the add-on signed by Mozilla |
 | `github/retry` | `.github/workflows/retry.yml` and `.github/scripts/retry-without-runner.sh` | [runs jobs again](#jobs-without-a-runner) that GitHub had no runner for |
 
-`pr-title` is for every repository, and `retry` for one with a job on macOS. The others
-are only for one with a component in the language, in any folder: `audit-javascript` for
+`pr-title` and `pr-template` are for every repository, and `retry` for one with a job on macOS. The others
+are only for one with a component in the language, in any folder: `audit-javascript` and `ci-javascript` for
 JavaScript and TypeScript. `release-swift` is only for one whose Swift component is an
 `app`, and `release-extension` for one with a `browser-extension`.
 
@@ -1453,12 +1459,57 @@ frip update --pr                   # for those that have an older version
   [the instance file](#the-instance-file) yourself.
 - **A unit is the whole file.** Put a repository's own jobs in a workflow of their own,
   and name no repository in a shared one.
-- **`main` waits for the title check by itself**, with
+- **`main` waits for the title check and the shared CI by itself**, with
   [the settings](#github-settings). For another one, add its name to `required_checks`
   in `infra/main.tf`, after the workflow is on `main`: a check that never runs blocks
   every pull request.
 - If GitHub refuses the push of a workflow over HTTPS, run
   `gh auth refresh -s workflow`.
+
+- **On a Mac, two names that differ only in case are one file.** Delete a
+  `pull_request_template.md` in lower case before you bring in `pr-template`.
+
+#### The CI workflows
+
+Each is called `CI`, sets up the tools and runs what `make qa` runs on your machine, in
+every folder with a project of its language. It fails when `make qa` changes a file. Its
+last job, `Python checks`, `Go checks`, `JavaScript checks` or `Swift checks`, is the one
+`main` waits for. A repository with two languages has both, and its releases wait for both.
+
+What a repository adds, all of it optional:
+
+| To | Do this |
+|---|---|
+| check something else | make `qa` depend on a target of your own, such as `qa: scenarios` |
+| install a program the checks need | write `.github/scripts/ci-setup.sh`. It runs before `make qa`, on Linux, and on macOS for Swift |
+| skip the checks when nothing they read changed | write `.github/scripts/code-changed.sh`. It gets the base commit and the language (`python`, `go`, `javascript` or `swift`), and prints `code=true` or `code=false`. Only pull requests ask it |
+| run browser tests in Python | add a target `e2e` that passes `$(ARGS)` to pytest, with `pytest-playwright` |
+
+- **Go is tested on the systems it is released for**: `goos` in the GoReleaser
+  configuration, or Linux only without one. Windows is tested on every pull request,
+  macOS after the merge only, since GitHub is often short of those runners. A failure
+  there still stops the release.
+- **OpenSpec's command** is installed when there is a folder `openspec/`.
+- **Take the place of an older CI in two pull requests.** `main` waits for the old
+  checks until the settings change, so first add the shared workflow and take the old
+  names out of `required_checks`, and delete the old workflow in the next one.
+  The shared settings have to be up to date before that.
+
+#### A coverage badge
+
+The badge needs no workflow. [shields.io](https://shields.io/badges/dynamic-regex-badge)
+reads `COVERAGE_MIN` from the `Makefile` on `main`, and shows `coverage ≥ 95%`. CI fails
+below that number, so the badge is true while `main` is green. In the README, with your own
+name and repository in place of `me` and `api`:
+
+```markdown
+![Coverage](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Fme%2Fapi%2Fmain%2FMakefile&search=COVERAGE_MIN%20%3A%3D%20(%5Cd%2B)&replace=%E2%89%A5%20%241%25&label=coverage&color=brightgreen)
+```
+
+- The `Makefile` needs a line `COVERAGE_MIN := 95` of its own: shields.io does not see
+  the default in `mk/`.
+- For a project in a folder, write `main%2Ftools%2FMakefile`.
+- The repository must be public.
 
 #### The audits
 
@@ -1484,7 +1535,7 @@ include of the language, so you get the same answer on your machine:
 #### Releases of Go projects
 
 `release-go` expects two things of the repository: a workflow called `CI` that runs
-on `main`, and a `.goreleaser.yaml`. After `CI` passes, the commits since the last tag
+on `main`, such as `github/ci-go`, and a `.goreleaser.yaml`. After `CI` passes, the commits since the last tag
 decide the next version. Every merge can then make a release, so list the unit
 under `not_needed` where you release by hand.
 
@@ -1496,22 +1547,28 @@ The workflow is called `Release` in each, and leaves the repository's own files 
 |---|---|---|
 | `release-python` | `CI` has passed on `main` for a version without a release | a workflow called `CI`, `[tool.commitizen]` in `pyproject.toml`, and `make release` from `make/python` |
 | `release-swift` | a merge with a `feat`, `fix`, `perf` or breaking commit | `make/swift`, whose `make dist` makes the zip, and the major version of Xcode in `.xcode-version` |
-| `release-extension` | you merge the pull request that [release-please](https://github.com/googleapis/release-please) keeps open | `release-please-config.json`, `.release-please-manifest.json`, a `make zip`, and `web-ext` in `package.json` |
+| `release-extension` | `CI` has passed on `main` for a version without a release | a workflow called `CI`, `.cz.toml` and `CHANGELOG.md` beside `package.json`, `web-ext` in it, a `make zip`, and `make release` from `make/typescript` |
 
-- **`release-python` does nothing until you run `make release`**, so every Python
-  repository can have it. `make release` makes a branch with the new version and
+- **`release-python` and `release-extension` do nothing until you run `make release`**,
+  so every such repository can have them. `make release` makes a branch with the new version and
   its section of `CHANGELOG.md`: push it, and merge its pull request. It works in
   each folder that has both files, and takes the tag from commitizen's
   `tag_format`. For another prefix than `v`, set `RELEASE_PREFIX` in the `Makefile`
-  as well.
+  as well. For an extension it needs [uv](https://docs.astral.sh/uv/).
+- **A repository with two parts** releases each from its own folder, with a tag format
+  of its own, such as `server-v$version` and `ext-v$version`. An extension in a folder is
+  not marked as the repository's latest release. Name the format you had before in
+  `legacy_tag_formats`, or the version of today is published again.
+- **Installed copies of an extension** hear of a new version when the manifest's
+  `update_url` is `https://raw.githubusercontent.com/me/api/ext-updates/updates.json`:
+  the workflow writes that file, on the branch the address names. Any other address is
+  left to you.
 - **Signing an extension** needs the secrets `AMO_API_KEY` and `AMO_API_SECRET` in
   the GitHub environment `store-publishing`. Add yourself there as a required
   reviewer, and GitHub asks you before each. Without the secrets a release has only
   the zips, and its run shows a warning. frip does not check them.
 - **An older release workflow stays.** `frip setup` replaces only the files of the
   unit, so delete your own `release.yml` or release job.
-- A repository that releases its parts apart, with tags of their own, lists the
-  units under `not_needed`.
 
 #### Jobs without a runner
 
