@@ -1070,7 +1070,8 @@ leaves your copy as it is, asks once, and needs `gh`, signed in.
   reason, when there is something to look at or finish: a first `Makefile`,
   `infra/main.tf` or `AGENTS.md`, lines for you to add, files it replaces or removes, or the
   [GitHub settings](#github-settings), whose Terraform plan you read first. It also
-  stays open when the default branch requires no checks.
+  stays open when the default branch requires no checks. [Dependabot's block](#dependabot),
+  written again for the new files, is no reason to stay open.
 - **What is left for you is in its description**, such as the lines for your
   `Makefile` or `AGENTS.md`. Add them on its branch before you merge.
 - **It covers every repository** when you run it outside one, or with `--all`, with one pull
@@ -1894,8 +1895,11 @@ updates:
   An entry with nothing left to update is not there at all. A unit started in the repository that its
   version 1 came from.
 - **It is not recorded in `.fripouille.yml`, and has no versions.** `frip status` says it is `behind`
-  when frip would write something else, such as after a new component or another shared
-  workflow. `frip update` writes it again.
+  when frip would write something else, such as after a new component. `frip update` writes it
+  again.
+- **`frip setup` keeps it right too.** When the files that any `frip setup` adds change the
+  block, such as another shared workflow, the block goes in the same commit or pull request.
+  A setup with nothing to add leaves the block to `frip update`.
 - **Your own entries win.** For other settings, such as another prefix, write the entry outside the
   block, with the same `package-ecosystem` and `directory`. The next `frip update` takes frip's
   out, because Dependabot refuses two for the same folder. An own entry with `directories`
