@@ -17,9 +17,9 @@ conventions through [pre-commit](https://pre-commit.com) hooks. Install them
 once after cloning:
 
 ```bash
-# Python tooling for the commit-msg gate (pipx keeps them isolated)
-pipx install pre-commit
-pipx install commitizen
+# Python tooling for the commit-msg gate (uv keeps them isolated)
+uv tool install pre-commit
+uv tool install commitizen
 
 # Go tooling used by the hooks
 go install golang.org/x/tools/cmd/goimports@latest
