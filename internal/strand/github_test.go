@@ -113,23 +113,25 @@ func TestGithub_units(t *testing.T) {
 }
 
 func TestGithub_expected(t *testing.T) {
-	for _, tt := range []struct{ languages, want []string }{
-		{nil, []string{"pr-title", "settings"}},
-		{[]string{"swift", "terraform"}, []string{"pr-title", "settings"}},
-		{[]string{"python"}, []string{"audit-python", "pr-title", "settings"}},
-		{[]string{"go"}, []string{"audit-go", "pr-title", "release-go", "settings"}},
-		{[]string{"javascript"}, []string{"audit-javascript", "pr-title", "settings"}},
-		{[]string{"python", "typescript"}, []string{"audit-javascript", "audit-python", "pr-title", "settings"}},
+	for _, tt := range []struct{ languages, functions, want []string }{
+		{nil, nil, []string{"pr-title", "settings"}},
+		{[]string{"swift", "terraform"}, []string{"library"}, []string{"pr-title", "settings"}},
+		{[]string{"swift"}, []string{"app", "unknown"}, []string{"pr-title", "release-swift", "settings"}},
+		{[]string{"python"}, nil, []string{"audit-python", "pr-title", "release-python", "settings"}},
+		{[]string{"go"}, []string{"app"}, []string{"audit-go", "pr-title", "release-go", "settings"}},
+		{[]string{"javascript"}, nil, []string{"audit-javascript", "pr-title", "settings"}},
+		{[]string{"typescript"}, []string{"browser-extension"}, []string{"audit-javascript", "pr-title", "release-extension", "settings"}},
+		{[]string{"python", "typescript"}, nil, []string{"audit-javascript", "audit-python", "pr-title", "release-python", "settings"}},
 	} {
-		if got := githubUnits(t).Expected(strand.Place{Languages: tt.languages}); !reflect.DeepEqual(got, tt.want) {
-			t.Errorf("Expected(%v) = %v, want %v", tt.languages, got, tt.want)
+		if got := githubUnits(t).Expected(strand.Place{Languages: tt.languages, Functions: tt.functions}); !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("Expected(%v, %v) = %v, want %v", tt.languages, tt.functions, got, tt.want)
 		}
 	}
 	mac := strand.Place{Languages: []string{"swift"}, MacOSJob: true}
 	if got, want := githubUnits(t).Expected(mac), []string{"pr-title", "retry", "settings"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("with a macOS job: Expected() = %v, want %v", got, want)
 	}
-	want := []string{"audit-go", "audit-javascript", "audit-python", "pr-title", "release-go", "retry", "settings"}
+	want := []string{"audit-go", "audit-javascript", "audit-python", "pr-title", "release-extension", "release-go", "release-python", "release-swift", "retry", "settings"}
 	if got := githubUnits(t).UnitNames(known); !reflect.DeepEqual(got, want) {
 		t.Errorf("UnitNames() = %v, want %v", got, want)
 	}
@@ -157,10 +159,11 @@ func TestGithub_languageUnits(t *testing.T) {
 	const dir = ".github/workflows/"
 	uz := githubUnits(t)
 	for name, files := range map[string][]string{
-		"audit-go":         {dir + "audit-go.yml"},
-		"audit-javascript": {dir + "audit-javascript.yml"},
-		"audit-python":     {dir + "audit-python.yml"},
-		"release-go":       {dir + "auto-release.yml", dir + "release.yml"},
+		"audit-go":          {dir + "audit-go.yml"},
+		"audit-javascript":  {dir + "audit-javascript.yml"},
+		"audit-python":      {dir + "audit-python.yml"},
+		"release-go":        {dir + "auto-release.yml", dir + "release.yml"},
+		"release-extension": {dir + "release-extension.yml"},
 	} {
 		want := strand.Unit{Name: name, Main: files[0], Files: files, Scope: files}
 		if got := uz.Units(append([]string{dir + "ci.yml"}, files...), known); !reflect.DeepEqual(got, []strand.Unit{want}) {
@@ -172,6 +175,33 @@ func TestGithub_languageUnits(t *testing.T) {
 	}
 	if got := uz.Units([]string{dir + "release.yml"}, known); len(got) != 0 {
 		t.Errorf("a release workflow of its own: Units() = %+v, want none", got)
+	}
+}
+
+func TestGithub_releaseUnitsWithScripts(t *testing.T) {
+	const workflows, scripts = ".github/workflows/", ".github/scripts/"
+	uz := githubUnits(t)
+	for name, tt := range map[string]struct{ files, scope []string }{
+		"release-swift": {
+			[]string{scripts + "release-swift/next-version.sh", workflows + "release-swift.yml"},
+			[]string{workflows + "release-swift.yml", scripts + "release-swift"},
+		},
+		"release-python": {
+			[]string{scripts + "release-python.sh", workflows + "release-python.yml"},
+			[]string{workflows + "release-python.yml", scripts + "release-python.sh"},
+		},
+	} {
+		want := strand.Unit{Name: name, Main: tt.scope[0], Files: tt.files, Scope: tt.scope}
+		files := append([]string{scripts + "retry-without-runner.sh", workflows + "release.yml"}, tt.files...)
+		if got := uz.Units(files, known); !reflect.DeepEqual(got, []strand.Unit{want}) {
+			t.Errorf("Units() = %+v, want only %+v", got, want)
+		}
+		if got := uz.Units([]string{workflows + "release.yml", tt.files[0]}, known); len(got) != 0 {
+			t.Errorf("%s without its workflow: Units() = %+v, want none", name, got)
+		}
+		if _, ok := githubStrand(t).(strand.Needer).Needs(name); ok {
+			t.Errorf("%s needs something on GitHub", name)
+		}
 	}
 }
 
@@ -215,7 +245,7 @@ func TestUnitizer_messages(t *testing.T) {
 	if got := unitizer(t).Main("go"); got != "mk/go.mk" {
 		t.Errorf("make Main() = %q", got)
 	}
-	if got := githubUnits(t).NotUnit("ci", known); !strings.Contains(got, "ci is not a unit") || !strings.Contains(got, "release-go, retry and settings") {
+	if got := githubUnits(t).NotUnit("ci", known); !strings.Contains(got, "ci is not a unit") || !strings.Contains(got, "release-swift, retry and settings") {
 		t.Errorf("github NotUnit() = %q", got)
 	}
 	if got := unitizer(t).NotUnit("seed", known); !strings.Contains(got, "seed is not a shared include") || !strings.Contains(got, "go, python") {
