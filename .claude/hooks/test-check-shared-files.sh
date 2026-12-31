@@ -26,6 +26,7 @@ synced:
     make/common: {version: 1, path: mk/common.mk}
     make/python: {version: 1, path: mk/python.mk}
     github/settings: {version: 3, path: infra/modules/repository/main.tf}
+    github/ci-go: {version: 1, path: .github/workflows/ci-go.yml}
     github/release-python: {version: 1, path: .github/workflows/release-python.yml}
     github/release-swift: {version: 1, path: .github/workflows/release-swift.yml}
     agents/common: {version: 1, path: .agents/rules/common.md}
@@ -85,6 +86,7 @@ managed
 run remind "shared include"             72-feature-retire-cli "$REPO/mk/python.mk" mk/python.mk make/python Makefile "the user agreed"
 run remind "a new helper of an include" fix-typo "$REPO/mk/python/new.sh"
 run remind "file that is not listed"    fix-typo "$REPO/infra/versions.tf" github/settings infra/main.tf
+run remind "shared checks"              fix-typo "$REPO/.github/workflows/ci-go.yml" github/ci-go .github/scripts/ci-setup.sh
 run remind "script of a release"        fix-typo "$REPO/.github/scripts/release-python.sh" github/release-python
 run remind "script in a release folder" fix-typo "$REPO/.github/scripts/release-swift/next-version.sh" github/release-swift
 run remind "component in a folder"      fix-typo "$REPO/server/mk/python.mk"
