@@ -112,7 +112,7 @@ An empty guide is worse than none, so the starter says at the top that it is one
 
 ## Migration Plan
 
-1. Merge, install, `frip adopt docs contributing license` in fripouille.
+1. Merge, install, `frip adopt docs/contributing docs/license` and `frip adopt agents common` (its hook now knows both units) in fripouille.
 2. `frip setup docs --pr` in the root. It gives every repository `CONTRIBUTING.md`, and starts what is missing.
 3. One pull request for each repository with the README in its new shape and its long parts moved to the guides, `yarkie` first.
 

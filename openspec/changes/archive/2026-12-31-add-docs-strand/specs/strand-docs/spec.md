@@ -14,7 +14,7 @@ The docs strand tells frip which documents a repository should have for the peop
 - **THEN** the report's `strands` is `[docs]`
 
 ### Requirement: Docs files
-The docs strand SHALL include, from the instance's top folder only: `README.md`, `CONTRIBUTING.md`, `docs/user-guide.md`, `docs/developer-guide.md`, `CHANGELOG.md`, and the licence, which is a file named `LICENSE`, `LICENCE`, `COPYING` or `UNLICENSE`, in any letter case and with or without an ending.
+The docs strand SHALL include, from the instance's top folder only: `README.md`, `CONTRIBUTING.md`, `docs/user-guide.md`, `docs/developer-guide.md`, `CHANGELOG.md`, and the licence, which is a file named `LICENSE`, `LICENCE`, `COPYING` or `UNLICENSE`, in any letter case, with or without an ending such as `.md` or a suffix such as `-MIT`.
 
 #### Scenario: Files of a repository
 - **WHEN** `miyagi` has `README.md`, `LICENSE.md`, `docs/user-guide.md` and `infra/README.md`
@@ -101,7 +101,7 @@ An instance SHALL be able to declare a required document under `not_needed` for 
 - **THEN** its README is unchanged, and the pull request's text has the links to add
 
 ### Requirement: Starters nobody has written
-Each first version SHALL have a line saying that it is still to be written. While that line is there, `frip status` SHALL report the document as not written.
+Each first version SHALL have a line saying that it is still to be written. While a line starts with that text, `frip status` SHALL report the document as not written.
 
 #### Scenario: Guide left as it was
 - **WHEN** a repository's `docs/user-guide.md` is as `frip setup docs` made it
