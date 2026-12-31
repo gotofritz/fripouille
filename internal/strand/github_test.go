@@ -114,24 +114,24 @@ func TestGithub_units(t *testing.T) {
 
 func TestGithub_expected(t *testing.T) {
 	for _, tt := range []struct{ languages, functions, want []string }{
-		{nil, nil, []string{"pr-title", "settings"}},
-		{[]string{"swift", "terraform"}, []string{"library"}, []string{"pr-title", "settings"}},
-		{[]string{"swift"}, []string{"app", "unknown"}, []string{"pr-title", "release-swift", "settings"}},
-		{[]string{"python"}, nil, []string{"audit-python", "pr-title", "release-python", "settings"}},
-		{[]string{"go"}, []string{"app"}, []string{"audit-go", "pr-title", "release-go", "settings"}},
-		{[]string{"javascript"}, nil, []string{"audit-javascript", "pr-title", "settings"}},
-		{[]string{"typescript"}, []string{"browser-extension"}, []string{"audit-javascript", "pr-title", "release-extension", "settings"}},
-		{[]string{"python", "typescript"}, nil, []string{"audit-javascript", "audit-python", "pr-title", "release-python", "settings"}},
+		{nil, nil, []string{"pr-template", "pr-title", "settings"}},
+		{[]string{"swift", "terraform"}, []string{"library"}, []string{"ci-swift", "pr-template", "pr-title", "settings"}},
+		{[]string{"swift"}, []string{"app", "unknown"}, []string{"ci-swift", "pr-template", "pr-title", "release-swift", "settings"}},
+		{[]string{"python"}, nil, []string{"audit-python", "ci-python", "pr-template", "pr-title", "release-python", "settings"}},
+		{[]string{"go"}, []string{"app"}, []string{"audit-go", "ci-go", "pr-template", "pr-title", "release-go", "settings"}},
+		{[]string{"javascript"}, nil, []string{"audit-javascript", "ci-javascript", "pr-template", "pr-title", "settings"}},
+		{[]string{"typescript"}, []string{"browser-extension"}, []string{"audit-javascript", "ci-javascript", "pr-template", "pr-title", "release-extension", "settings"}},
+		{[]string{"python", "typescript"}, nil, []string{"audit-javascript", "audit-python", "ci-javascript", "ci-python", "pr-template", "pr-title", "release-python", "settings"}},
 	} {
 		if got := githubUnits(t).Expected(strand.Place{Languages: tt.languages, Functions: tt.functions}); !reflect.DeepEqual(got, tt.want) {
 			t.Errorf("Expected(%v, %v) = %v, want %v", tt.languages, tt.functions, got, tt.want)
 		}
 	}
 	mac := strand.Place{Languages: []string{"swift"}, MacOSJob: true}
-	if got, want := githubUnits(t).Expected(mac), []string{"pr-title", "retry", "settings"}; !reflect.DeepEqual(got, want) {
+	if got, want := githubUnits(t).Expected(mac), []string{"ci-swift", "pr-template", "pr-title", "retry", "settings"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("with a macOS job: Expected() = %v, want %v", got, want)
 	}
-	want := []string{"audit-go", "audit-javascript", "audit-python", "pr-title", "release-extension", "release-go", "release-python", "release-swift", "retry", "settings"}
+	want := []string{"audit-go", "audit-javascript", "audit-python", "ci-go", "ci-javascript", "ci-python", "ci-swift", "pr-template", "pr-title", "release-extension", "release-go", "release-python", "release-swift", "retry", "settings"}
 	if got := githubUnits(t).UnitNames(known); !reflect.DeepEqual(got, want) {
 		t.Errorf("UnitNames() = %v, want %v", got, want)
 	}
@@ -162,11 +162,16 @@ func TestGithub_languageUnits(t *testing.T) {
 		"audit-go":          {dir + "audit-go.yml"},
 		"audit-javascript":  {dir + "audit-javascript.yml"},
 		"audit-python":      {dir + "audit-python.yml"},
+		"ci-go":             {dir + "ci-go.yml"},
+		"ci-javascript":     {dir + "ci-javascript.yml"},
+		"ci-python":         {dir + "ci-python.yml"},
+		"ci-swift":          {dir + "ci-swift.yml"},
 		"release-go":        {dir + "auto-release.yml", dir + "release.yml"},
 		"release-extension": {dir + "release-extension.yml"},
 	} {
 		want := strand.Unit{Name: name, Main: files[0], Files: files, Scope: files}
-		if got := uz.Units(append([]string{dir + "ci.yml"}, files...), known); !reflect.DeepEqual(got, []strand.Unit{want}) {
+		others := []string{".github/scripts/ci-setup.sh", ".github/scripts/code-changed.sh", dir + "ci.yml"}
+		if got := uz.Units(append(others, files...), known); !reflect.DeepEqual(got, []strand.Unit{want}) {
 			t.Errorf("Units() = %+v, want only %+v", got, want)
 		}
 		if _, ok := githubStrand(t).(strand.Needer).Needs(name); ok {
@@ -175,6 +180,21 @@ func TestGithub_languageUnits(t *testing.T) {
 	}
 	if got := uz.Units([]string{dir + "release.yml"}, known); len(got) != 0 {
 		t.Errorf("a release workflow of its own: Units() = %+v, want none", got)
+	}
+}
+
+func TestGithub_templateUnit(t *testing.T) {
+	const file = ".github/PULL_REQUEST_TEMPLATE.md"
+	uz := githubUnits(t)
+	want := strand.Unit{Name: "pr-template", Main: file, Files: []string{file}, Scope: []string{file}}
+	if got := uz.Units([]string{".github/ISSUE_TEMPLATE.md", file}, known); !reflect.DeepEqual(got, []strand.Unit{want}) {
+		t.Errorf("Units() = %+v, want only %+v", got, want)
+	}
+	if got := uz.Units([]string{".github/pull_request_template.md"}, known); len(got) != 0 {
+		t.Errorf("a template in lower case: Units() = %+v, want none", got)
+	}
+	if _, ok := githubStrand(t).(strand.Needer).Needs("pr-template"); ok {
+		t.Error("the template needs something on GitHub")
 	}
 }
 

@@ -17,7 +17,7 @@ Measured on `main` of the repositories, 2026-12-30:
 
 ## Decisions
 
-**One file for each language, all named `CI`.** That follows the audits, and `Languages` already says who needs which. One file for all would have a macOS job in every repository, and frip would then expect `github/retry` everywhere. `release-go`, `release-python` and `retry` find the workflow by the name `CI`. The last job of each has a name of its own, so a repository with two languages can require both. In such a repository a release starts when the first of the two has passed: that is why nutrisho keeps its own workflows.
+**One file for each language, all named `CI`.** That follows the audits, and `Languages` already says who needs which. One file for all would have a macOS job in every repository, and frip would then expect `github/retry` everywhere. `release-go`, `release-python` and `retry` find the workflow by the name `CI`. The last job of each has a name of its own, so a repository with two languages can require both. In such a repository each `CI` starts the release workflows when it ends. They look at every run called `CI` for the commit and stop unless all have passed, so the last one to end is the one that releases.
 
 **The checks are `make qa`.** What a repository adds to `qa` is checked in CI without a change to the workflow. So hooks of pre-commit that CI runs today (copier-python-template, anklipper) become a target that `qa` depends on.
 
@@ -30,6 +30,14 @@ Measured on `main` of the repositories, 2026-12-30:
 **`goreleaser build --snapshot` replaces the six cross-compile jobs.** It builds what the release will build, with its flags. It took 57 seconds for all six in this container, and 9 for podcast-creator.
 
 **Two optional scripts, not settings.** Actions variables are not in the repository, and an extra workflow file would be outside `CI`. `code-changed.sh` exists in fripouille and stays its own, because what is safe to skip differs: luthor checks `docs/code-map.md`. Without the script everything runs.
+
+**`code-changed.sh` is told the language.** `ci-python` calls it with `python`, and so on. nutrisho skips the server's checks when only the clipper changed, and a repository with one language ignores the word.
+
+**Browser tests by a target's name.** `ci-python` runs `make e2e` in a job of its own when a project's Makefile has that target, with Chromium from the project's Playwright. A Django project such as crm-jobs gets them in CI by adding the target. A workflow only for Django would repeat `ci-python` for this one job.
+
+**Extensions release as Python projects do.** There were two ways. With release-please, a bot opens the pull request with GitHub's own token, and GitHub starts no workflow for it: `main` then waits for checks that never run, unless someone closes and opens it again. The other way out is a personal token as a secret in each repository, which expires. With `make release` the user opens it, and it is checked like any other. It is also one way less (#25). commitizen runs through `uvx`, so an extension needs no Python project.
+
+**The update address decides about updates.** When the Firefox build's manifest has an `update_url` on `raw.githubusercontent.com` for the same repository, the workflow writes that file on the branch it names. nutrisho's installed copies already look there, on `ext-updates`, so that branch has to stay. Without an `update_url` nothing is written.
 
 **The badge shows the minimum.** Other ways to do without a branch show the exact figure but need upkeep: GitHub Pages needs a site and a job that can publish in each repository, a gist needs a token that expires, Codecov an account. shields.io calls its regex badge experimental. If it goes, one line in each README changes. The badge was tried on miyagi, yarkie, crm-jobs, luthor and nutrisho, and shows the right number. It needs a public repository and `COVERAGE_MIN :=` in the Makefile itself. The user guide has the line to copy. frip does not check it: a badge is text in a README, not a file to compare.
 
@@ -48,9 +56,11 @@ Measured on `main` of the repositories, 2026-12-30:
 1. This change is applied here with `ci-go.yml`, the settings module and the template. `ci.yml` and `quality-check.yml` stay, and `infra/main.tf` no longer names their checks.
 2. After the merge, Terraform makes `main` wait for `Go checks`. A second pull request deletes the two old workflows.
 3. `ci-python.yml`, `ci-javascript.yml` and `ci-swift.yml` go on the branches in miyagi, anklipper and luthor that already hold the release workflows, to save pull requests.
-4. At the rollout, each repository gets its workflow in the same two steps. The old badge jobs go with the old workflows, and the README gets the new line.
-5. copier-python-template gives new projects the shared workflow and template, through links as for `mk/`, and the badge's line.
-6. The `badges` branches are deleted once no README reads them, after the user agrees.
+4. nutrisho gets `ci-python`, `ci-javascript`, `release-python` and `release-extension`, and loses `server.yml` and `extension.yml`. Its server is released as `v0.3.0`, which `release-python` finds through commitizen's `legacy_tag_formats`, so nothing is published twice.
+5. anklipper gets `.cz.toml` in place of release-please's two files, and its open release pull request is closed.
+6. At the rollout, each repository gets its workflow in the same two steps. The old badge jobs go with the old workflows, and the README gets the new line.
+7. copier-python-template gives new projects the shared workflow and template, through links as for `mk/`, and the badge's line.
+8. The `badges` branches are deleted once no README reads them, after the user agrees.
 
 To go back, restore the old workflow and its names in `infra/main.tf`.
 

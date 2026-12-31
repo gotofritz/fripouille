@@ -12,22 +12,29 @@ The coverage badge is made in several ways too, each pushing to a `badges` branc
 
 | Unit | Starts in | Besides `make qa` | Check to wait for |
 |---|---|---|---|
-| `github/ci-python` | miyagi | | `Python checks` |
+| `github/ci-python` | miyagi | `make e2e`, the browser tests, where a project has them | `Python checks` |
 | `github/ci-go` | fripouille | the race detector, the release's builds, and tests on the systems the project is released for | `Go checks` |
 | `github/ci-javascript` | anklipper | | `JavaScript checks` |
 | `github/ci-swift` | luthor | the package's tests on Linux | `Swift checks` |
 
 - `main` waits for these checks by itself, as it does for the title check. A new repository then needs nothing in `infra/main.tf`.
-- Two files of the repository's own, both optional, change what the workflow does: `.github/scripts/ci-setup.sh` installs what the checks need, such as ffmpeg, and `.github/scripts/code-changed.sh` says when a pull request changes only documents, so that the checks can be skipped.
+- Two files of the repository's own, both optional, change what the workflow does: `.github/scripts/ci-setup.sh` installs what the checks need, such as ffmpeg, and `.github/scripts/code-changed.sh` says when a pull request changes nothing that a language's checks read, so that they can be skipped.
 - The version of golangci-lint moves from each repository's `quality-check.yml` into `make/go`.
 
 **Coverage badge.** A line in the README, and nothing else: shields.io reads `COVERAGE_MIN` from the Makefile on `main` and shows `coverage ≥ 95%`. CI fails below that number, so the badge is true while `main` is green. No branch, no job, no write permission. It shows the minimum and not the exact figure. **`make coverage-badge` goes away** from `make/python`.
+
+**nutrisho comes along.** It has two parts, in Python and TypeScript, and shares both workflows with the others: the server with crm-jobs and the other Python projects, the clipper with anklipper. For that the shared releases have to fit a repository with two parts:
+
+- A release waits until every workflow called `CI` has passed for the commit, not only the first.
+- `github/release-extension` works in a folder, and starts from nutrisho's way of releasing: `make release` prepares a pull request, and its merge publishes. **anklipper leaves release-please.** Its release pull request is opened by GitHub's bot, so the checks `main` requires never run on it: the one for 1.0.1 has waited without a check since 26 December. miyagi releases as nutrisho does already.
+- Installed copies of an extension that names an update address hear of the new version, as nutrisho's do.
 
 **Pull request template.** `github/pr-template`, one short template for every repository.
 
 Not part of this:
 
-- nutrisho, which checks and releases two parts apart, and the blog's Hugo workflows. They keep their own and say so under `not_needed`.
+- The blog's Hugo workflows, which are one of a kind.
+- nutrisho's check that the specs of both parts have their tests. It stays in a workflow of its own, `specs.yml`.
 - Rust: griot has no code yet.
 - Renovate and Dependabot, which belong with the tooling strand's work.
 
@@ -39,8 +46,8 @@ None.
 
 ### Modified Capabilities
 
-- `strand-github`: the four CI units, the template, who should have them, what the workflows do, and which checks the settings require.
-- `strand-make`: where the version of golangci-lint is, and no `coverage-badge`.
+- `strand-github`: the four CI units, the template, who should have them, what the workflows do, which checks the settings require, and what the releases wait for.
+- `strand-make`: where the version of golangci-lint is, no `coverage-badge`, and `make release` for extensions.
 
 ## Impact
 
