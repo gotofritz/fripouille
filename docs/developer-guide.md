@@ -36,7 +36,7 @@ tooling; everything else is the standard Go toolchain.)
 OpenSpec's command-line tool, which the `openspec-*` skills call:
 
 ```bash
-npm install -g @fission-ai/openspec
+pnpm install -g @fission-ai/openspec
 ```
 
 A change to what `frip` does starts as an OpenSpec change:
