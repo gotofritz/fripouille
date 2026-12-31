@@ -40,7 +40,7 @@ check false "several documents" README.md AGENTS.md LICENSE openspec/specs/a/spe
 check true "Go file" internal/a.go
 check true "document and Go file" docs/user-guide.md internal/a.go
 check true "shared makefile" mk/go.mk
-check true "workflow" .github/workflows/ci.yml
+check true "workflow" .github/workflows/ci-go.yml
 check true "test data in Markdown" internal/testdata/sample.md
 check true "hook that a Go test runs" .claude/hooks/check-shared-files.sh
 check true "unknown file" something.new
