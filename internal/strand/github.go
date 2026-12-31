@@ -81,7 +81,11 @@ func githubUnits() []githubUnit {
 		workflow("ci-swift", []string{"swift"}, "ci-swift.yml"),
 		{name: "pr-template", main: ".github/PULL_REQUEST_TEMPLATE.md", scope: []string{".github/PULL_REQUEST_TEMPLATE.md"}},
 		workflow("pr-title", nil, "pr-title.yml"),
-		{name: "release-extension", main: workflows + "release-extension.yml", scope: []string{workflows + "release-extension.yml"}, functions: []string{"browser-extension"}},
+		{
+			name: "release-extension", main: workflows + "release-extension.yml",
+			scope:     []string{workflows + "release-extension.yml", scripts + "release-extension.sh"},
+			functions: []string{"browser-extension"},
+		},
 		workflow("release-go", []string{"go"}, "auto-release.yml", "release.yml"),
 		{
 			name: "release-python", main: workflows + "release-python.yml",

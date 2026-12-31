@@ -11,8 +11,8 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// ciGo is ci-go.yml, whose scripts these tests run in repositories of their own.
-type ciGo struct {
+// workflow is one whose scripts these tests run in repositories of their own.
+type workflow struct {
 	Name        string
 	Permissions map[string]string
 	Jobs        map[string]struct {
@@ -22,21 +22,27 @@ type ciGo struct {
 	}
 }
 
-func readCIGo(t *testing.T) ciGo {
+func readCIGo(t *testing.T) workflow {
+	t.Helper()
+	return readScripts(t, "ci-go.yml", "yq")
+}
+
+// readScripts reads a workflow whose scripts need the tools.
+func readScripts(t *testing.T, file string, tools ...string) workflow {
 	t.Helper()
 	if runtime.GOOS == "windows" {
 		t.Skip("the scripts run on Linux")
 	}
-	for _, tool := range []string{"bash", "git", "yq"} {
+	for _, tool := range append(tools, "bash", "git") {
 		if _, err := exec.LookPath(tool); err != nil {
 			t.Skipf("the scripts need %s", tool)
 		}
 	}
-	data, err := os.ReadFile("../../.github/workflows/ci-go.yml")
+	data, err := os.ReadFile("../../.github/workflows/" + file)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var w ciGo
+	var w workflow
 	if err := yaml.Unmarshal(data, &w); err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +51,7 @@ func readCIGo(t *testing.T) ciGo {
 
 // run runs a step in dir as GitHub does, and returns what it printed, what it
 // set as outputs, and whether it passed.
-func (w ciGo) run(t *testing.T, dir, job, step string, env ...string) (printed, outputs string, ok bool) {
+func (w workflow) run(t *testing.T, dir, job, step string, env ...string) (printed, outputs string, ok bool) {
 	t.Helper()
 	for _, s := range w.Jobs[job].Steps {
 		if s.Name != step {
@@ -196,6 +202,32 @@ func TestCIGo_lastCheck(t *testing.T) {
 	} {
 		if _, _, ok := w.run(t, t.TempDir(), "passed", "Every job passed or was skipped", "RESULTS="+results); ok != want {
 			t.Errorf("%s: passed = %v, want %v", results, ok, want)
+		}
+	}
+}
+
+func TestAutoRelease_waitsForEveryCI(t *testing.T) {
+	w := readScripts(t, "auto-release.yml", "jq")
+	if got := w.Jobs["auto-release"].If; got != "needs.ready.outputs.passed == 'true'" {
+		t.Errorf("the release starts when %q", got)
+	}
+	bin := t.TempDir()
+	gh := "#!/usr/bin/env bash\nwhile [ \"$1\" != --jq ]; do shift; done\njq -r \"$2\" <<<\"$RUNS\"\n"
+	if err := os.WriteFile(filepath.Join(bin, "gh"), []byte(gh), 0o700); err != nil { //nolint:gosec // a program, to be run
+		t.Fatal(err)
+	}
+	const passed, running, failed = `{"name":"CI","conclusion":"success"}`, `{"name":"CI","conclusion":null}`, `{"name":"CI","conclusion":"failure"}`
+	for runs, want := range map[string]string{
+		passed:                 "passed=true\n",
+		passed + "," + passed:  "passed=true\n",
+		passed + "," + running: "passed=false\n",
+		failed + "," + passed:  "passed=false\n",
+		passed + `,{"name":"Python audit","conclusion":"failure"}`: "passed=true\n",
+	} {
+		_, outputs, ok := w.run(t, bin, "ready", "Look at the commit's runs",
+			"PATH="+bin+":"+os.Getenv("PATH"), "GITHUB_REPOSITORY=me/api", "COMMIT=abc", `RUNS={"workflow_runs":[`+runs+`]}`)
+		if !ok || outputs != want {
+			t.Errorf("%s: outputs = %q, passed = %v, want %q", runs, outputs, ok, want)
 		}
 	}
 }

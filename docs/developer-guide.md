@@ -20,7 +20,7 @@ make test-hooks  # tests for the Claude Code hooks
 ```
 
 `make lint` builds the golangci-lint version pinned in
-`.github/workflows/quality-check.yml` with this module's Go toolchain, because
+`mk/go/install-golangci-lint.sh` with this module's Go toolchain, because
 a linter built with an older Go refuses to lint a newer module.
 
 CI runs the tests on Linux and Windows for every pull request, and on macOS

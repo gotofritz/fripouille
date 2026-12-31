@@ -160,7 +160,7 @@ The unit `github/settings` SHALL make the default branch require the last check 
 ## MODIFIED Requirements
 
 ### Requirement: Files of the release units
-Each of these units SHALL be made of the files below, from the instance's top folder, the first of which makes it exist. None SHALL need a variable, secret or run that `frip status` checks on GitHub.
+A release unit SHALL hold the files below, and exist when the first is there. `frip status` SHALL check nothing on GitHub for one.
 
 - `release-swift`: `.github/workflows/release-swift.yml` and the folder `.github/scripts/release-swift/`
 - `release-python`: `.github/workflows/release-python.yml` and `.github/scripts/release-python.sh`

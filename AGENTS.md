@@ -179,9 +179,9 @@ under Shared includes (read only that section).
 `imports.tf`, and `.github/workflows/terraform.yml` are the `github/settings`
 unit: they name no repository either. What only fripouille needs goes in
 `infra/main.tf`. The shared workflows in `.github/workflows/` name no repository:
-`pr-title.yml` is the `github/pr-title` unit and works in one of any language,
+`pr-title.yml` is the `github/pr-title` unit and works in one of any language, `ci-go.yml` is `github/ci-go`,
 `audit-go.yml` is `github/audit-go`, and `auto-release.yml` with `release.yml` is
-`github/release-go`. `retry.yml` with `.github/scripts/retry-without-runner.sh` is
+`github/release-go`. `PULL_REQUEST_TEMPLATE.md` is `github/pr-template`. `retry.yml` with `.github/scripts/retry-without-runner.sh` is
 `github/retry`; the script's test is not part of it. The units for Python and Swift start in miyagi and luthor,
 those for JavaScript and browser extensions in anklipper.
 
@@ -206,8 +206,9 @@ OpenSpec: change them with `openspec update` only.
 The repository's settings are Terraform in `infra/` (state in HCP Terraform):
 change a setting there, not on GitHub. A PR that touches it gets a plan from
 the `Terraform` workflow; the merge to `main` applies it. The checks a PR waits
-for are listed by job name in `infra/main.tf`: rename or add a job in both
-places. A new job in `ci.yml` goes in the `needs` of its `CI passed` job instead.
+for are listed by job name in `infra/main.tf`, besides `Conventional Commit title` and `Go checks`, which the
+module finds in the shared workflows: rename or add a job in both places. A new job in `ci-go.yml`
+goes in the `needs` of its last job instead.
 
 A PR that changes only documents, specs or `infra/` skips the Go checks. What
 counts is the list in `.github/scripts/code-changed.sh`: add a path there only
@@ -228,5 +229,5 @@ shell snippets, must work with the versions that ship with macOS: GNU make
 - `check-tdd.sh` exempts `cmd/`
 - Nothing checks yet that every scenario has a test: check it yourself
 - The `blocked branches` ruleset in `infra/` refuses a `claude/…` branch on GitHub too
-- The version of `golangci-lint` is pinned only in
-  `.github/workflows/quality-check.yml`
+- `ci.yml` and `quality-check.yml` repeat what `ci-go.yml` checks. They go in the pull request after
+  the one that brought it, since `main` waits for them until then

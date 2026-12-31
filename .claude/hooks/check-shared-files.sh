@@ -48,6 +48,7 @@ holds() {
         infra/.gitignore | infra/README.md | .github/workflows/terraform.yml) return 0 ;;
       esac
       ;;
+    github/release-extension) [[ "$REL" == .github/scripts/release-extension.sh ]] && return 0 ;;
     github/release-python) [[ "$REL" == .github/scripts/release-python.sh ]] && return 0 ;;
     github/release-swift) [[ "$REL" == .github/scripts/release-swift || "$REL" == .github/scripts/release-swift/* ]] && return 0 ;;
     github/release-go) [[ "$REL" == .github/workflows/release.yml ]] && return 0 ;;

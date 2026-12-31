@@ -159,15 +159,14 @@ func TestGithub_languageUnits(t *testing.T) {
 	const dir = ".github/workflows/"
 	uz := githubUnits(t)
 	for name, files := range map[string][]string{
-		"audit-go":          {dir + "audit-go.yml"},
-		"audit-javascript":  {dir + "audit-javascript.yml"},
-		"audit-python":      {dir + "audit-python.yml"},
-		"ci-go":             {dir + "ci-go.yml"},
-		"ci-javascript":     {dir + "ci-javascript.yml"},
-		"ci-python":         {dir + "ci-python.yml"},
-		"ci-swift":          {dir + "ci-swift.yml"},
-		"release-go":        {dir + "auto-release.yml", dir + "release.yml"},
-		"release-extension": {dir + "release-extension.yml"},
+		"audit-go":         {dir + "audit-go.yml"},
+		"audit-javascript": {dir + "audit-javascript.yml"},
+		"audit-python":     {dir + "audit-python.yml"},
+		"ci-go":            {dir + "ci-go.yml"},
+		"ci-javascript":    {dir + "ci-javascript.yml"},
+		"ci-python":        {dir + "ci-python.yml"},
+		"ci-swift":         {dir + "ci-swift.yml"},
+		"release-go":       {dir + "auto-release.yml", dir + "release.yml"},
 	} {
 		want := strand.Unit{Name: name, Main: files[0], Files: files, Scope: files}
 		others := []string{".github/scripts/ci-setup.sh", ".github/scripts/code-changed.sh", dir + "ci.yml"}
@@ -205,6 +204,10 @@ func TestGithub_releaseUnitsWithScripts(t *testing.T) {
 		"release-swift": {
 			[]string{scripts + "release-swift/next-version.sh", workflows + "release-swift.yml"},
 			[]string{workflows + "release-swift.yml", scripts + "release-swift"},
+		},
+		"release-extension": {
+			[]string{scripts + "release-extension.sh", workflows + "release-extension.yml"},
+			[]string{workflows + "release-extension.yml", scripts + "release-extension.sh"},
 		},
 		"release-python": {
 			[]string{scripts + "release-python.sh", workflows + "release-python.yml"},
