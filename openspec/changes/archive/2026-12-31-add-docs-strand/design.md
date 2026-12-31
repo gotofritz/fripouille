@@ -59,8 +59,8 @@ issue.
   issue. A list of what changed is not enough. A pull request that does not say
   why may be closed.
 - Solve one problem, and leave everything else as it is.
-- Where there is an `openspec/` folder, a change in what the project does starts as
-  an [OpenSpec](https://github.com/Fission-AI/OpenSpec) proposal. Once the issue has an
+- A change in what the project does starts as an
+  [OpenSpec](https://github.com/Fission-AI/OpenSpec) proposal. Once the issue has an
   answer, open a draft pull request with the proposal only, in
   `openspec/changes/`, and wait for a yes before you write code. A fix that brings
   back what `openspec/specs/` already says needs no proposal.
