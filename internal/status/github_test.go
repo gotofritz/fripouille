@@ -134,6 +134,30 @@ func TestRun_languageUnits(t *testing.T) {
 	}
 }
 
+func TestRun_releaseUnits(t *testing.T) {
+	units := map[string]hub.Unit{}
+	for _, name := range []string{"release-extension", "release-go", "release-python", "release-swift"} {
+		units["github/"+name] = hub.Unit{Versions: map[int]hub.Version{1: {Fingerprint: "x"}}}
+	}
+	root := t.TempDir()
+	repoWith(t, filepath.Join(root, "luthor"), "components:\n  .: { function: app }\n", map[string][]byte{"Package.swift": nil})
+	repoWith(t, filepath.Join(root, "kit"), "components:\n  .: { function: library }\n", map[string][]byte{"Package.swift": nil, ".github/workflows/ci.yml": nil})
+	extension := map[string][]byte{"package.json": []byte("{}\n"), "tsconfig.json": []byte("{}\n"), "wxt.config.ts": nil}
+	repoWith(t, filepath.Join(root, "anklipper"), "components: {}\n", extension)
+	both := map[string][]byte{"server/pyproject.toml": nil, ".github/workflows/ci.yml": nil}
+	for name, content := range extension {
+		both["extension/"+name] = content
+	}
+	repoWith(t, filepath.Join(root, "nutrisho"), "components: {}\nnot_needed: { .: [github/release-extension, github/release-python] }\n", both)
+
+	res := run(t, status.Options{Root: root, Units: units})
+	for name, want := range map[string][]string{"luthor": {"release-swift"}, "kit": nil, "anklipper": {"release-extension"}, "nutrisho": nil} {
+		if got := github(t, res, name).MissingUnits["."]; !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: missing = %v, want %v", name, got, want)
+		}
+	}
+}
+
 func TestRun_retryUnit(t *testing.T) {
 	const ci, mac, linux = ".github/workflows/ci.yml", "on: push\njobs:\n  t: { runs-on: macos-latest }\n", "on: push\njobs:\n  t: { runs-on: ubuntu-latest }\n"
 	units := map[string]hub.Unit{"github/retry": {Versions: map[int]hub.Version{1: {Fingerprint: "x"}}}}

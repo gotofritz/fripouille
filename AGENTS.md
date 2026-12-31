@@ -77,7 +77,7 @@ and required targets (`make/test`), so no required target may be named like a un
 `Unitizer` (make: shared includes, `mk/common.mk` and `mk/<language>.mk`
 with helper files in `mk/<name>/`; github: `github/settings` and
 shared workflows such as `github/pr-title`, one row each in the table in
-`internal/strand/github.go`, with the languages it is for, or `macOS` when only a
+`internal/strand/github.go`, with the languages and functions it is for, or `macOS` when only a
 repository with a job on macOS needs it: callers give `strand.HasMacOSJob` the texts
 of the workflows); the caller passes the language names, since
 `strand` does not import `stack`. A unit names its own files, base folder and
@@ -182,8 +182,8 @@ unit: they name no repository either. What only fripouille needs goes in
 `pr-title.yml` is the `github/pr-title` unit and works in one of any language,
 `audit-go.yml` is `github/audit-go`, and `auto-release.yml` with `release.yml` is
 `github/release-go`. `retry.yml` with `.github/scripts/retry-without-runner.sh` is
-`github/retry`; the script's test is not part of it. The units for Python and JavaScript start in miyagi and
-anklipper.
+`github/retry`; the script's test is not part of it. The units for Python and Swift start in miyagi and luthor,
+those for JavaScript and browser extensions in anklipper.
 
 At an edit to a shared file, `check-shared-files.sh` reminds the agent that it is one. It has its own
 table of the files each unit holds. A new unit, or a file added to one, goes in both.

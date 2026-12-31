@@ -491,7 +491,7 @@ func TestRepositoryUnit_refusals(t *testing.T) {
 		want            string
 	}{
 		{name: "another component", unit: "settings", component: "infra", want: "whole repository"},
-		{name: "not a unit", unit: "ci", want: "ci is not a unit of the github strand: its units are audit-go, audit-javascript, audit-python, pr-title, release-go, retry and settings"},
+		{name: "not a unit", unit: "ci", want: "ci is not a unit of the github strand: its units are audit-go, audit-javascript, audit-python, pr-title, release-extension, release-go, release-python, release-swift, retry and settings"},
 		{name: "workflow edited", change: func(t *testing.T, dir string) { write(t, filepath.Join(dir, workflow), "x\n") }, unit: "settings", want: workflow},
 		{name: "new module file", change: func(t *testing.T, dir string) {
 			write(t, filepath.Join(dir, "infra/modules/repository/new.tf"), "x\n")

@@ -26,6 +26,8 @@ synced:
     make/common: {version: 1, path: mk/common.mk}
     make/python: {version: 1, path: mk/python.mk}
     github/settings: {version: 3, path: infra/modules/repository/main.tf}
+    github/release-python: {version: 1, path: .github/workflows/release-python.yml}
+    github/release-swift: {version: 1, path: .github/workflows/release-swift.yml}
     agents/common: {version: 1, path: .agents/rules/common.md}
     agents/tdd: {version: 1, path: .agents/rules/tdd.md}
     tooling/golangci-lint: {version: 1, path: .golangci.yml}
@@ -83,6 +85,8 @@ managed
 run remind "shared include"             72-feature-retire-cli "$REPO/mk/python.mk" mk/python.mk make/python Makefile "the user agreed"
 run remind "a new helper of an include" fix-typo "$REPO/mk/python/new.sh"
 run remind "file that is not listed"    fix-typo "$REPO/infra/versions.tf" github/settings infra/main.tf
+run remind "script of a release"        fix-typo "$REPO/.github/scripts/release-python.sh" github/release-python
+run remind "script in a release folder" fix-typo "$REPO/.github/scripts/release-swift/next-version.sh" github/release-swift
 run remind "component in a folder"      fix-typo "$REPO/server/mk/python.mk"
 run remind "shared rule"                fix-typo "$REPO/.agents/rules/common.md" agents/common AGENTS.md
 run remind "shared linter settings"     fix-typo "$REPO/.golangci.yml" tooling/golangci-lint //nolint
@@ -100,7 +104,7 @@ run remind "no branch"                  "" "$REPO/mk/python.mk"
 # --- the repository's own -------------------------------------------------------
 for file in Makefile mk/release.mk mk/python.mk.bak infra/main.tf infra/imports.tf AGENTS.md .claude/settings.json server/.ruff.toml \
   .pre-commit-config.yaml extension/.gitignore .swiftlint.yml extension/eslint.config.js extension/vitest.config.ts svelte.config.js extension/tests/setup/ours.setup.ts \
-  .agents/skills/ours/SKILL.md .agents/skills/python/SKILL.md .fripouille.yml .github/workflows/ci.yml; do
+  .agents/skills/ours/SKILL.md .agents/skills/python/SKILL.md .fripouille.yml .github/workflows/ci.yml .github/scripts/ours.sh .github/workflows/release.yml; do
   run silent "own $file" fix-typo "$REPO/$file"
 done
 run silent "unit it does not have"      fix-typo "$REPO/mk/go.mk"
