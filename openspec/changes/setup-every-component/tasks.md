@@ -9,6 +9,7 @@ Test first (see the `tdd` skill).
 - [ ] 1.3 `not_needed` is read for each component, and an unticked repository records each unit under its own
 - [ ] 1.4 Dependabot's block is worked out after all components
 - [ ] 1.5 Every repository, with `MakeAll`: nothing to add only when no component lacks a unit
+- [ ] 1.6 Make: `Makefile` starters only where there is code, or where `--component` says, and includes from the folders above
 
 ## 2. What the user sees (`internal/cli`, `internal/setup`)
 
@@ -18,7 +19,7 @@ Test first (see the `tdd` skill).
 
 ## 3. Integration
 
-- [ ] 3.1 On copies of all repositories: set up everywhere, then `frip status --tooling` lists no missing unit
+- [ ] 3.1 On copies of all repositories: set up everywhere, then `frip status --make --tooling` lists no missing unit
 - [ ] 3.2 User guide, glossary if a term changes, the Architecture section
 - [ ] 3.3 `make qa`
 
