@@ -1,16 +1,71 @@
 # Developer guide
 
-**[TBC]** This guide is a placeholder, to be filled in under
-[#35](https://github.com/gotofritz/fripouille/issues/35). For now it holds what
-used to be in the README.
+**[TBC]** How the code is laid out, how to try a change on a scratch root and store,
+and how to add a strand
+([#35](https://github.com/gotofritz/fripouille/issues/35)).
 
 The architecture and the working rules are in [AGENTS.md](../AGENTS.md), and what
 the app does today is in [openspec/specs/](../openspec/specs/).
 
-## Development
+[CONTRIBUTING.md](../CONTRIBUTING.md) says how to report a problem, and what a pull
+request needs.
 
-[CONTRIBUTING.md](../CONTRIBUTING.md) has the one-time setup (git hooks, OpenSpec,
-commit messages). Run `make` to list every target. The common ones:
+## Set up
+
+The repository enforces formatting, linting, tests, and commit-message
+conventions through [pre-commit](https://pre-commit.com) hooks. Install them
+once after cloning:
+
+```bash
+# Python tooling for the commit-msg gate (pipx keeps them isolated)
+pipx install pre-commit
+pipx install commitizen
+
+# Go tooling used by the hooks
+go install golang.org/x/tools/cmd/goimports@latest
+make lint-install   # pinned golangci-lint, built with this module's Go toolchain
+
+# Wire the hooks into .git/hooks (installs both pre-commit and commit-msg)
+pre-commit install --install-hooks
+```
+
+`commitizen`, `pre-commit`, and `goimports` must be on your `PATH`: the hooks
+run them as system commands. (This is the one place the project needs Python
+tooling; everything else is the standard Go toolchain.)
+
+OpenSpec's command-line tool, which the `openspec-*` skills call:
+
+```bash
+npm install -g @fission-ai/openspec
+```
+
+A change to what `frip` does starts as an OpenSpec change:
+[.agents/rules/openspec.md](../.agents/rules/openspec.md) has the steps.
+
+## Commit messages
+
+Commits follow [Conventional Commits](https://www.conventionalcommits.org):
+
+```
+<type>(<optional scope>): <imperative subject ≤ 72 chars>
+```
+
+Common types: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `build`,
+`ci`, `chore`. The type decides the [release](#releasing), and the `feat`/`fix`
+prefixes drive the GoReleaser changelog grouping, so they are not cosmetic.
+
+The `commit-msg` hook runs `cz check` and **rejects** any subject that does not
+match. Examples:
+
+```
+feat(cli): add a version command
+fix(cli): report an unknown command once
+ci: run the test suite on macOS as well as Linux
+```
+
+## Checks
+
+Run `make` to list every target. The common ones:
 
 ```bash
 make test        # all tests; narrow with ARGS="./internal/cli -run TestRoot"
