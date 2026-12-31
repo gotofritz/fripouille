@@ -52,7 +52,12 @@ by_instance:
                 file: Makefile
                 kind: required
                 fingerprint: sha256:57d3973f34968810
-      tooling: null
+      tooling:
+        last_commit: ""
+        missing_units:
+          .:
+            - dependabot
+        components: {}
   worker:
     path: /home/me/work/worker
     github: ""
@@ -96,7 +101,12 @@ by_instance:
               - help
               - install
               - qa
-      tooling: null
+      tooling:
+        last_commit: ""
+        missing_units:
+          .:
+            - dependabot
+        components: {}
 new: {}
 missing: {}
 by_strand:

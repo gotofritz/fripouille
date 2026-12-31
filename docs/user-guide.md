@@ -391,8 +391,8 @@ Do one repository first, and look at how your agent works in it before the other
 ### Bring a repository onto the shared tool settings
 
 `frip setup tooling` gives a component the [tool settings](#tool-settings) it is
-missing. In the top folder that includes the shared lines of `.gitignore` and
-`.pre-commit-config.yaml`; run `frip setup tooling --pr` in the root to do the top folders of
+missing. In the top folder that includes the lines frip shares or writes in `.gitignore`,
+`.pre-commit-config.yaml` and `.github/dependabot.yml`; run `frip setup tooling --pr` in the root to do the top folders of
 all repositories together.
 
 1. **Open the pull request**, in the component's folder:
@@ -872,7 +872,7 @@ above it, when its Makefile includes that file by its path
 it says so about are there too, and not under `missing`.
 
 The github strand reads the files GitHub does, from the repository's top folder:
-workflows, `action.yml` files, `dependabot.yml`, `CODEOWNERS`, and the pull
+workflows, `action.yml` files, `CODEOWNERS`, and the pull
 request and issue templates in `.github/`. It also reads Terraform files
 (`*.tf`, `*.tfvars` and the lock file) anywhere. It compares them whole, and never
 runs `terraform`. Its units, `github/settings` and the
@@ -927,7 +927,8 @@ agents .: AGENTS.md lacks @.agents/rules/tdd.md
 
 The tooling strand reads the shared files under [Tool settings](#tool-settings), and your
 own files that use them. Its units belong to a
-component, except the blocks in `.gitignore` and `.pre-commit-config.yaml`, which belong to
+component, except the blocks in `.gitignore`, `.pre-commit-config.yaml` and
+`.github/dependabot.yml`, which belong to
 the repository and are under `.`. A unit is missing even from a component with none of these files, such as a
 Python one with its settings in `pyproject.toml`. When your own file does not use
 the shared one, there is an issue:
@@ -1095,7 +1096,8 @@ adopted: move it into an include.
 
 `frip adopt github <name>` and `frip adopt agents <name>` work from any folder of the
 repository, and take no `--component`. So does the adoption of a [block](#tool-settings), as
-in `frip adopt tooling gitignore`: only the lines of the block become the version.
+in `frip adopt tooling gitignore`: only the lines of the block become the version. `tooling/dependabot` is never adopted:
+frip [works it out](#dependabot).
 
 A symbolic link in a unit stays a link. One that points outside the repository, or to
 an absolute path, is refused: it would lead nowhere in the other repositories.
@@ -1151,6 +1153,9 @@ files the new version adds or removes are added or removed; your Makefile,
 other `.mk` files and helper files no version has are left alone. A unit
 applies whole or not at all: a conflict is reported, with its lines, and
 that unit stays at its version. `seeded` and `local` units are skipped.
+
+After that, frip works out the block of [`tooling/dependabot`](#dependabot) again, and lists it when
+it is not the same. It merges nothing there: an edit inside the block goes.
 
 The result, with the bumped `synced` versions in `.fripouille.yml`, is one
 commit on a new branch `frip/update-<date>-<n>` from your head commit, made
@@ -1698,6 +1703,7 @@ in the repository:
 | `tooling/browser-extension` | `eslint.extension.js`, `vitest.extension.js` with its types, `svelte.config.js`, `.prettierrc.json`, and two files in `tests/setup/` | a browser extension | `eslint.config.js` and `vitest.config.ts`, which import them |
 | `tooling/gitignore` | a block in `.gitignore` | every repository | the other lines of the file |
 | `tooling/pre-commit` | a block in `.pre-commit-config.yaml` | every repository | the other lines of the file |
+| `tooling/dependabot` | a block in `.github/dependabot.yml`, which [frip works out](#dependabot) | every repository with something to update | the other entries of the file |
 
 When a file of your own is missing, `frip setup tooling` writes a first one that uses the
 shared files. One that is there it leaves alone, and says what to add.
@@ -1804,6 +1810,56 @@ output/
   has an issue, and frip leaves the file alone.
 - **The `.gitignore` block is the same for every language**: a pattern for another one matches
   nothing. It has only names that no project uses for its own files, so not `build/` or `dist/`.
+
+#### Dependabot
+
+Dependabot opens pull requests for new versions of what a repository uses. Which entries
+`.github/dependabot.yml` needs depends on what is in the repository, so there is no shared
+version of it: frip looks at the files and writes a block for them.
+
+```yaml
+version: 2
+updates:
+  # frip:begin tooling/dependabot
+  - package-ecosystem: uv
+    directory: /tools
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      uv-minor-patch:
+        update-types: [minor, patch]
+  # frip:end tooling/dependabot
+```
+
+| Entry | When there is |
+|---|---|
+| `gomod`, `uv`, `npm`, `swift`, `cargo` | a component whose folder has `go.mod`, `uv.lock`, `package.json`, `Package.swift` or `Cargo.toml`: one entry for each |
+| `github-actions` | a workflow |
+| `pre-commit` | a repository of hooks in `.pre-commit-config.yaml` |
+| `terraform` | `github/settings`, in the repository where it started |
+
+- **What came from another repository is left out.** A shared workflow gets its new versions
+  where it started, and reaches the others with `frip update`. So the block has the workflows
+  a repository received under `exclude-paths`, and the hooks of the shared block under `ignore`.
+  An entry with nothing left to update is not there at all. A unit started in the repository that its
+  version 1 came from.
+- **It is not recorded in `.fripouille.yml`, and has no versions.** `frip status` says it is `behind`
+  when frip would write something else, such as after a new component or another shared
+  workflow. `frip update` writes it again.
+- **Your own entries win.** For other settings, such as another prefix, write the entry outside the
+  block, with the same `package-ecosystem` and `directory`. The next `frip update` takes frip's
+  out, because Dependabot refuses two for the same folder. An own entry with `directories`
+  stands for all folders of its ecosystem.
+- **`frip setup tooling` changes no entry that is there.** When it adds the block, it names those that
+  frip would write itself. Delete the ones that do not need to be different, and run
+  `frip update`.
+  When the file has an entry for everything already, there is no block: delete
+  one first, then run `frip setup tooling`.
+- **A file called `dependabot.yaml` is left alone.** Rename it to `.yml` to have the block.
+- **To do without it**, put `tooling/dependabot` under `not_needed`.
 
 When you write shared settings, name no repository or path of one. If a hook formats
 such files, run it on them before you adopt: a file that a hook changes is `modified`

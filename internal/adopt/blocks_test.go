@@ -77,3 +77,14 @@ func TestPull_block(t *testing.T) {
 		t.Errorf("with an edit in the block: %v", err)
 	}
 }
+
+// @openspec strand-tooling#adopting-it
+func TestBlock_computed(t *testing.T) {
+	e := newEnv(t)
+	dir := filepath.Join(e.root, "a")
+	write(t, filepath.Join(dir, ".github", "dependabot.yml"), "updates:\n# frip:begin tooling/dependabot\n# frip:end tooling/dependabot\n")
+	goCLI(t, dir)
+	if _, err := e.adoptFrom(t, "tooling", dir, "dependabot", ""); err == nil || !strings.Contains(err.Error(), "frip works it out") {
+		t.Errorf("error = %v", err)
+	}
+}

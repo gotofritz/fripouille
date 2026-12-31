@@ -117,7 +117,7 @@ func TestRun_copyAndSetup(t *testing.T) {
 	root := t.TempDir()
 	settingsRepo(t, root, "a")
 	gh := &fakeGitHub{repos: map[string]fakeRepo{"me/a": {latest: neverSeen, variables: allVariables, secrets: allSecrets}}}
-	res := run(t, status.Options{Root: root, GitHub: gh})
+	res := run(t, status.Options{Root: root, GitHub: gh, Strands: strandsNamed("github")})
 	want := []string{"behind GitHub: main has newer commits", "github .: settings never applied"}
 	if got := status.Summarize(res.Report).ByInstance["a"].Issues; !reflect.DeepEqual(got, want) {
 		t.Errorf("issues = %q, want %q", got, want)
@@ -134,7 +134,7 @@ func TestRun_copiesUnchecked(t *testing.T) {
 	settingsRepo(t, root, "c")
 	offline := errors.New("GitHub cannot be reached")
 	gh := &fakeGitHub{repos: map[string]fakeRepo{"me/a": {noLatest: offline}, "me/b": {err: offline}, "me/c": {err: offline}}}
-	res := run(t, status.Options{Root: root, GitHub: gh})
+	res := run(t, status.Options{Root: root, GitHub: gh, Strands: strandsNamed("github")})
 	for _, name := range []string{"a", "b", "c"} {
 		if got := res.Report.ByInstance[name].Copy; got == nil || got.State != "unchecked" {
 			t.Errorf("%s: copy = %+v, want unchecked", name, got)

@@ -372,9 +372,10 @@ func asked(opts Options, h hub.Hub) ([]string, error) {
 	return nil, fmt.Errorf("the store has no unit of the %s strand: adopt one first, such as with %s in a repository that has it", opts.Strand.Name(), adoptCommand(opts.Strand, last, "."))
 }
 
-// stored reports whether the store has a version of s's unit called name.
+// stored reports whether the store has a version of s's unit called name, or
+// frip works the unit out without one.
 func stored(s strand.Strand, name string, h hub.Hub) bool {
-	return h.Units[strand.UnitKey(s, name)].Latest() > 0
+	return strand.Computed(s, name) || h.Units[strand.UnitKey(s, name)].Latest() > 0
 }
 
 func notStored(s strand.Strand, name string) string {

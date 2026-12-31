@@ -189,14 +189,14 @@ func TestBlock_heldAndBroken(t *testing.T) {
 
 func TestTooling_repositoryUnits(t *testing.T) {
 	s := byName(t, "tooling")
-	for path, want := range map[string]bool{gitignoreFile: true, preCommitFile: true, "infra/.gitignore": false, "server/" + preCommitFile: false} {
+	for path, want := range map[string]bool{gitignoreFile: true, preCommitFile: true, dependabotYml: true, ".github/dependabot.yaml": true, "infra/.gitignore": false, "server/" + preCommitFile: false} {
 		if got := s.Includes(path); got != want {
 			t.Errorf("Includes(%q) = %v, want %v", path, got, want)
 		}
 	}
 	places := map[string]strand.Place{".": {}, "server": {Languages: []string{"python"}}}
 	got := strand.Missing(s, places, known, func(string) bool { return true })
-	if want := (map[string][]string{".": {"gitignore", "pre-commit"}, "server": {"ruff"}}); !reflect.DeepEqual(got, want) {
+	if want := (map[string][]string{".": {"dependabot", "gitignore", "pre-commit"}, "server": {"ruff"}}); !reflect.DeepEqual(got, want) {
 		t.Errorf("Missing() = %v, want %v", got, want)
 	}
 	for name, want := range map[string]bool{"gitignore": true, "ruff": false} {

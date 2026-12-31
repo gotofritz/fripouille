@@ -122,7 +122,7 @@ func TestMake_toolingOfAnotherLanguage(t *testing.T) {
 	e := newEnv(t)
 	e.toolingUnits(t)
 	opts := e.options(t, "tooling", e.repo(t, "griot", map[string]string{"Cargo.toml": "[package]\nname = \"x\"\n", "src/main.rs": "fn main() {}\n"}))
-	if p := plan(t, opts); len(p.Steps)+len(p.Leave) != 0 || strings.Contains(describe(p), "ruff") {
+	if p := plan(t, opts); !strings.HasPrefix(describe(p), "add tooling/dependabot on") || strings.Contains(describe(p), "ruff") {
 		t.Errorf("plan = %s", describe(p))
 	}
 }

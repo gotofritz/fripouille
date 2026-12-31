@@ -116,12 +116,14 @@ func issues(strandName string, is *InstanceStrand) []string {
 		c := is.Components[comp]
 		for _, name := range sortedKeys(c.Units) {
 			v := c.Units[name].Version
-			switch v.State {
-			case StateBehind:
+			switch {
+			case v.State == StateBehind && v.Latest == 0:
+				out = append(out, fmt.Sprintf("%sunit %s is behind: frip update writes it again", prefix, name))
+			case v.State == StateBehind:
 				out = append(out, fmt.Sprintf("%sunit %s is behind (synced %d, latest %d)", prefix, name, v.Synced, v.Latest))
-			case StateModified:
+			case v.State == StateModified:
 				out = append(out, fmt.Sprintf("%sunit %s is modified (synced %d, latest %d)", prefix, name, v.Synced, v.Latest))
-			case StateUnsynced:
+			case v.State == StateUnsynced:
 				out = append(out, fmt.Sprintf("%sunit %s is unsynced (latest %d)", prefix, name, v.Latest))
 			}
 			setup := c.Units[name].Setup

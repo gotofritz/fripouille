@@ -50,13 +50,14 @@ func toolingUnits() []toolingUnit {
 				"eslint-plugin-svelte", "globals", "jsdom", "prettier-plugin-svelte", "svelte", "typescript-eslint", "vitest", "wxt",
 			},
 		},
+		{name: "dependabot", block: &Block{File: dependabotFile, empty: "version: 2\nupdates:\n", place: below("updates"), compute: dependabotText}},
 		{
 			name: "eslint", files: []string{eslintShared}, languages: typescript,
 			packages: []string{"@eslint/js", "eslint", "eslint-config-prettier", "typescript-eslint"},
 		},
 		{name: "gitignore", block: &Block{File: ".gitignore", place: atTop, entry: ignorePattern}},
 		{name: "golangci-lint", files: []string{".golangci.yml"}, languages: []string{"go"}},
-		{name: "pre-commit", block: &Block{File: ".pre-commit-config.yaml", empty: "repos:\n", place: belowRepos, entry: hookID}},
+		{name: "pre-commit", block: &Block{File: preCommitFile, empty: "repos:\n", place: below("repos"), entry: hookID}},
 		{name: "ruff", files: []string{ruffShared}, languages: []string{"python"}},
 		{name: "swift-format", files: []string{".swift-format"}, languages: []string{"swift"}},
 		{name: "swiftlint", files: []string{swiftlintShared, "Tests/.swiftlint.yml"}, languages: []string{"swift"}},
@@ -81,6 +82,9 @@ func (s toolingStrand) Blocks() []Block {
 func (toolingStrand) Includes(rel string) bool {
 	if inAgentFolder(rel) {
 		return false
+	}
+	if rel == dependabotFile || rel == otherDependabotFile {
+		return true
 	}
 	files := ruffFiles()
 	for _, o := range ownFiles() {

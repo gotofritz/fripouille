@@ -94,6 +94,11 @@ run remind "shared rule"                fix-typo "$REPO/.agents/rules/common.md"
 run remind "shared linter settings"     fix-typo "$REPO/.golangci.yml" tooling/golangci-lint //nolint
 run remind "shared ruff settings"       fix-typo "$REPO/server/ruff.shared.toml" tooling/ruff .ruff.toml
 run remind "a file with a shared block"  fix-typo "$REPO/.gitignore" "Some lines of .gitignore" "# frip:begin tooling/gitignore" "own, to change freely"
+mkdir -p "$REPO/.github"
+printf 'updates:\n# frip:begin tooling/dependabot\n# frip:end tooling/dependabot\n' >"$REPO/.github/dependabot.yml"
+run remind "a block frip works out"     fix-typo "$REPO/.github/dependabot.yml" "Some lines of .github/dependabot.yml" "# frip:begin tooling/dependabot" "same ecosystem and directory" "frip update"
+printf 'updates:\n' >"$REPO/.github/dependabot.yml"
+run silent "the same file without it"   fix-typo "$REPO/.github/dependabot.yml"
 run remind "shared SwiftLint settings"  fix-typo "$REPO/swiftlint.shared.yml" tooling/swiftlint .swiftlint.yml
 run remind "SwiftLint in tests"         fix-typo "$REPO/Tests/.swiftlint.yml" tooling/swiftlint
 run remind "shared ESLint settings"     fix-typo "$REPO/extension/eslint.shared.js" tooling/eslint eslint.config.js

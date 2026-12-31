@@ -15,6 +15,7 @@ import (
 	"github.com/gotofritz/fripouille/internal/instance"
 	"github.com/gotofritz/fripouille/internal/report"
 	"github.com/gotofritz/fripouille/internal/stack"
+	"github.com/gotofritz/fripouille/internal/strand"
 )
 
 // Located is the instance a command runs in.
@@ -115,6 +116,22 @@ func (l Located) Owned(comp string) []string {
 		}
 	}
 	return out
+}
+
+// Repository is l as a computed block sees it. synced are the units recorded for
+// the whole repository, and units those of the hub.
+func (l Located) Repository(read func(file string) string, synced map[string]instance.Synced, units map[string]hub.Unit) strand.Repository {
+	r := strand.Repository{Files: l.Files, Read: read}
+	for comp := range l.Components {
+		r.Components = append(r.Components, comp)
+	}
+	from := func(key string, here bool) bool {
+		_, recorded := synced[key]
+		return recorded && (units[key].Versions[1].From == l.Name) == here
+	}
+	r.Received = func(key string) bool { return from(key, false) }
+	r.Started = func(key string) bool { return from(key, true) }
+	return r
 }
 
 // Owner is the nearest component folder above f, "." when none.

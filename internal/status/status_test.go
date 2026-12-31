@@ -591,10 +591,10 @@ func TestSummarize(t *testing.T) {
 	if c := api.Components["."]; !reflect.DeepEqual(c.Languages, []string{"go"}) || c.Function != "cli" || !reflect.DeepEqual(c.Strands, []string{"make"}) {
 		t.Errorf("api component = %+v", c)
 	}
-	if want := []string{"make .: missing unit go"}; !reflect.DeepEqual(api.Issues, want) {
+	if want := []string{"make .: missing unit go", "tooling .: missing unit dependabot"}; !reflect.DeepEqual(api.Issues, want) {
 		t.Errorf("api issues = %q, want %q", api.Issues, want)
 	}
-	if want := []string{"make .: unit go is unsynced (latest 1)", "make .: missing targets help, install, qa"}; !reflect.DeepEqual(s.ByInstance["worker"].Issues, want) {
+	if want := []string{"make .: unit go is unsynced (latest 1)", "make .: missing targets help, install, qa", "tooling .: missing unit dependabot"}; !reflect.DeepEqual(s.ByInstance["worker"].Issues, want) {
 		t.Errorf("worker issues = %q, want %q", s.ByInstance["worker"].Issues, want)
 	}
 	if got := s.ByStrand["make"].Files["Makefile"]; !reflect.DeepEqual(got, []string{"api/.", "worker/."}) {

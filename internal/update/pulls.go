@@ -48,6 +48,9 @@ func description(ip InstancePlan) string {
 	var updated, left strings.Builder
 	for _, u := range ip.Units {
 		line := fmt.Sprintf("- `%s` %d to %d", u.Key, u.From, u.To)
+		if u.Computed {
+			line = fmt.Sprintf("- `%s`, worked out again", u.Key)
+		}
 		if u.Component != "." {
 			line += " in `" + u.Component + "`"
 		}

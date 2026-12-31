@@ -31,7 +31,7 @@ The tooling units SHALL be `browser-extension`, `dependabot`, `eslint`, `gitigno
 ## ADDED Requirements
 
 ### Requirement: Dependabot block
-The unit `dependabot` SHALL be a block in `.github/dependabot.yml` that frip works out from the repository, held by component `.`. It SHALL have no versions and SHALL NOT be recorded under `synced`. `frip adopt` SHALL refuse it and say why.
+The unit `dependabot` SHALL be a block in `.github/dependabot.yml` that frip works out from the repository, held by component `.`. It SHALL have no versions and SHALL NOT be recorded under `synced`. `frip adopt` SHALL refuse it and say why. When nothing is left for the block and the file has no other entry, the block SHALL hold an empty list, so that the file stays valid.
 
 #### Scenario: Adopting it
 - **WHEN** the user runs `frip adopt tooling dependabot`
@@ -41,7 +41,7 @@ The unit `dependabot` SHALL be a block in `.github/dependabot.yml` that frip wor
 The block SHALL have, sorted, an entry for each of these:
 
 - `gomod`, `uv`, `npm`, `swift` or `cargo`, for each component whose folder has `go.mod`, `uv.lock`, `package.json`, `Package.swift` or `Cargo.toml`
-- `github-actions`, and `pre-commit` when there is a `.pre-commit-config.yaml`
+- `github-actions`, when there is a workflow, and `pre-commit`, when `.pre-commit-config.yaml` takes hooks from a repository
 - `terraform` for `infra`, only where `github/settings` started
 
 Each SHALL run weekly and put minor and patch versions in one pull request.
@@ -66,7 +66,7 @@ A unit SHALL count as started in the repository that its version 1 came from. In
 - **THEN** its block has no entry for `pre-commit`
 
 ### Requirement: Own Dependabot entries
-When the file has an entry outside the block for an ecosystem and directory, the block SHALL NOT have one for them. `frip setup tooling` SHALL change no entry that is there and, with `--pr`, SHALL name in the pull request's text those that frip would write itself once they are deleted.
+When the file has an entry outside the block for an ecosystem and directory, the block SHALL NOT have one for them. A repository with `.github/dependabot.yaml` SHALL get no block. `frip setup tooling` SHALL change no entry that is there and, with `--pr`, SHALL name in the pull request's text those that frip would write itself once they are deleted.
 
 #### Scenario: Own entry kept
 - **WHEN** `nutrisho` has an entry for `npm` in `/extension` with the prefix `chore(ext)`, and the user runs `frip setup tooling`
@@ -77,7 +77,7 @@ When the file has an entry outside the block for an ecosystem and directory, the
 - **THEN** no block is added, and `frip status` does not list `dependabot` as missing
 
 ### Requirement: Dependabot block in status
-`frip status` SHALL list `dependabot` as missing from a repository without the block that should have one and does not declare it under `not_needed`, and as `behind` when the block is not what frip would write.
+`frip status` SHALL list `dependabot` as missing from a repository without the block that should have one and does not declare it under `not_needed`, whatever the store has, and as `behind` when the block is not what frip would write.
 
 #### Scenario: New shared workflow
 - **WHEN** `yarkie` receives another shared workflow

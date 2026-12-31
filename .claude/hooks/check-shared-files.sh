@@ -90,6 +90,11 @@ remind() {
       own="The other lines are this repository's own, to change freely."
       change="Change a line between the markers, or a marker, only if"
       ;;
+    tooling/dependabot)
+      what="Some lines of $REL are written by frip for this repository ($1): those between \"# frip:begin $1\" and \"# frip:end $1\"."
+      own="The other lines are this repository's own. An entry there wins over the one in the block for the same ecosystem and directory: put other settings in it, and frip update takes frip's out."
+      change="Change a line between the markers, which frip update would write again, or a marker, only if"
+      ;;
     make/*) own="A target or setting of this repository's own goes in the Makefile beside the mk folder: settings above the include lines, targets below them." ;;
     github/settings) own="This repository's own settings go in infra/main.tf." ;;
     tooling/ruff) own="This repository's own ruff settings go in the .ruff.toml or ruff.toml beside it, which extends it." ;;
@@ -112,6 +117,9 @@ remind() {
   }'
   exit 0
 }
+
+# This block has no version, so it is not under `synced`.
+[[ "$REL" == .github/dependabot.yml ]] && grep -q '# frip:begin tooling/dependabot' "$FILE" 2>/dev/null && remind tooling/dependabot
 
 # Each unit's key comes before its path, on the same line or on one below.
 KEY='^[[:space:]]+"?([a-z]+/[A-Za-z0-9_-]+)"?:'

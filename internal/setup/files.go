@@ -79,6 +79,14 @@ func (f *filesPlanner) plan(ctx context.Context, p *Plan, settings *strand.Setti
 		return err
 	}
 	without, adds := yml, make([]string, 0, len(names))
+	var computed []string
+	names = slices.DeleteFunc(names, func(n string) bool {
+		if !strand.Computed(f.opts.Strand, n) {
+			return false
+		}
+		computed = append(computed, n)
+		return true
+	})
 	names, blocks, leave, err := f.addBlocks(ctx, names)
 	if err != nil {
 		return err
@@ -118,6 +126,18 @@ func (f *filesPlanner) plan(ctx context.Context, p *Plan, settings *strand.Setti
 		leave = append(leave, f.wiringStarters(ctx, wirer, used, starting)...)
 	case settings != nil && !slices.ContainsFunc(unrecorded, settingsUnit):
 		leave = append(leave, f.settingsStarter(ctx, *settings, slices.ContainsFunc(names, settingsUnit))...)
+	}
+	for _, name := range computed {
+		added, left := f.addComputed(ctx, name, yml)
+		leave = append(leave, left...)
+		if !added {
+			continue
+		}
+		key := strand.UnitKey(f.opts.Strand, name)
+		if without, err = instance.WithNotNeeded(without, f.comp, key); err != nil {
+			return err
+		}
+		names, adds = append(names, name), append(adds, key)
 	}
 	switch {
 	case branchExists && len(f.files) > 0:
@@ -227,6 +247,7 @@ func (f *filesPlanner) expects(ctx context.Context, key string) bool {
 func (f *filesPlanner) missing(ctx context.Context, p *Plan, owned []string) (names, unrecorded []string) {
 	for _, name := range f.lacks(ctx) {
 		switch {
+		case strand.Computed(f.opts.Strand, name) && !f.needsComputed(ctx, name):
 		case slices.Contains(f.names, name):
 			names = append(names, name)
 		case slices.Contains(f.notStored, name):
@@ -242,6 +263,7 @@ func (f *filesPlanner) missing(ctx context.Context, p *Plan, owned []string) (na
 			if wanted {
 				p.Notes = append(p.Notes, fmt.Sprintf("%v: left alone", f.broken(ctx, u)))
 			}
+		case strand.Computed(f.opts.Strand, u.Name): // frip update keeps it right
 		case recorded || !wanted && !slices.Contains(f.notStored, u.Name):
 		case wanted && !f.includes():
 			names, unrecorded = append(names, u.Name), append(unrecorded, u.Name)
@@ -308,24 +330,85 @@ func (f *filesPlanner) addBlocks(ctx context.Context, names []string) (added []s
 			content, placed = string(unit.In([]byte(old), []byte(text))), true
 		}
 		if !placed {
-			leave = append(leave, Manual{
-				Title: fmt.Sprintf("There is no place for the block in %s, so frip leaves it alone. Put this in it, then run frip setup %s %s again:", b.File, f.opts.Strand.Name(), name),
-				Text:  b.Lines("  ", text),
-			})
+			leave = append(leave, f.noPlace(b, text))
 			continue
 		}
 		added, blocks[name] = append(added, name), true
-		if old == "" {
-			f.start(b.File, content)
+		if f.write(b.File, old, content); old == "" {
 			continue
 		}
-		f.files[b.File] = []byte(content)
-		f.blocks = append(f.blocks, b.File)
 		if both := b.Repeats(content); len(both) > 0 {
 			leave = append(leave, Manual{Title: b.File + " has these outside the block too. Take them out:", Text: strings.Join(both, "\n") + "\n"})
 		}
 	}
 	return added, blocks, leave, nil
+}
+
+// write puts content in the file of a block, whose text was old.
+func (f *filesPlanner) write(file, old, content string) {
+	if old == "" {
+		f.start(file, content)
+		return
+	}
+	f.files[file] = []byte(content)
+	f.blocks = append(f.blocks, file)
+}
+
+// repository is the repository as it is on the branch, with yml as its instance
+// file.
+func (f *filesPlanner) repository(ctx context.Context, yml []byte) strand.Repository {
+	in := f.in
+	in.Files = slices.Clone(in.Files)
+	for _, p := range sortedKeys(f.files) {
+		if f.files[p] != nil && !slices.Contains(in.Files, p) {
+			in.Files = append(in.Files, p)
+		}
+	}
+	inst, _ := instance.Parse(yml)
+	return in.Repository(func(p string) string {
+		if data, there := f.files[p]; there {
+			return string(data)
+		}
+		return f.committed(ctx, p)
+	}, inst.Synced["."], f.hub.Units)
+}
+
+// needsComputed reports whether the block called name would hold anything.
+func (f *filesPlanner) needsComputed(ctx context.Context, name string) bool {
+	b, _ := strand.BlockOf(f.opts.Strand, name)
+	return b.Text(f.repository(ctx, []byte(f.committed(ctx, instance.FileName)))) != ""
+}
+
+// addComputed puts on the branch the block that frip works out for the rest of
+// it, with yml as the instance file. It is false when nothing was added.
+func (f *filesPlanner) addComputed(ctx context.Context, name string, yml []byte) (bool, []Manual) {
+	b, _ := strand.BlockOf(f.opts.Strand, name)
+	r := f.repository(ctx, yml)
+	text, old := b.Text(r), f.committed(ctx, b.File)
+	if text == "" {
+		return false, nil
+	}
+	content, placed := b.Put(old, text)
+	if !placed {
+		return false, []Manual{f.noPlace(b, text)}
+	}
+	f.write(b.File, old, content)
+	own := strand.OwnUpdates(r)
+	if len(own) == 0 {
+		return true, nil
+	}
+	return true, []Manual{{
+		Title: b.File + " has entries of its own that frip would write in the block. Delete those that you do not need different, then run frip update:",
+		Text:  strings.Join(own, "\n") + "\n",
+	}}
+}
+
+// noPlace leaves the block b with text to the user.
+func (f *filesPlanner) noPlace(b strand.Block, text string) Manual {
+	return Manual{
+		Title: fmt.Sprintf("There is no place for the block in %s, so frip leaves it alone. Put this in it, then run frip setup %s %s again:", b.File, f.opts.Strand.Name(), b.Name),
+		Text:  b.Lines("  ", text),
+	}
 }
 
 // makefileStarter adds a Makefile when there is none, else returns the lines
