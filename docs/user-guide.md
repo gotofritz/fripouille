@@ -20,6 +20,7 @@ it works, how to do the usual tasks, and what each command does.
   - [Bring a repository onto the shared includes](#bring-a-repository-onto-the-shared-includes)
   - [Bring a repository onto the shared agent setup](#bring-a-repository-onto-the-shared-agent-setup)
   - [Bring a repository onto the shared tool settings](#bring-a-repository-onto-the-shared-tool-settings)
+  - [Give a repository its documents](#give-a-repository-its-documents)
   - [Improve something once and copy it everywhere](#improve-something-once-and-copy-it-everywhere)
   - [Resolve an update conflict](#resolve-an-update-conflict)
   - [Seed a new repository](#seed-a-new-repository)
@@ -45,6 +46,7 @@ it works, how to do the usual tasks, and what each command does.
   - [Shared workflows](#shared-workflows)
   - [Agent setup](#agent-setup)
   - [Tool settings](#tool-settings)
+  - [Documents](#documents)
 - [Glossary](#glossary)
 
 ## Introduction
@@ -60,10 +62,11 @@ that part in one repository, you **adopt** it as the next version, and frip
 **updates** the other repositories, merging it with any edits they have of
 their own.
 
-What frip can compare and copy is called a **strand**. There are four:
+What frip can compare and copy is called a **strand**. There are five:
 **make**, your Makefiles, **github**, your workflows and the repository
 settings kept as Terraform, **agents**, the rules, skills and hooks of your
-coding agents, and **tooling**, the settings of your linters.
+coding agents, **tooling**, the settings of your linters, and **docs**, the documents
+for people who use a repository or want to change it.
 
 Three things to know before you start:
 
@@ -83,7 +86,7 @@ Three things to know before you start:
 
 ### What frip expects
 
-frip makes a few assumptions about how you work:
+frip is at an early stage, and makes a few assumptions about how you work:
 
 - **Your repositories live under one folder**, the root, such as `~/work`. They
   can sit directly in it or a level or two down, as in `~/work/clientA/api`
@@ -424,6 +427,26 @@ all repositories together.
    request, keep `select` for now with the rules you had, and add the others later.
 
 5. **Merge.** `frip status --tooling` then has no issue left for the component.
+
+### Give a repository its documents
+
+`frip setup docs` gives a repository the shared `CONTRIBUTING.md`, a licence if it has
+none, and a first version of the [documents](#documents) it lacks.
+
+1. **Open the pull request**, in the repository, or in the root for all of them:
+
+   ```bash
+   cd ~/work/worker && frip setup docs --pr
+   ```
+
+2. **Write the documents it started**, on its branch, and delete the line in each that says
+   it is still to be written. If your own `CONTRIBUTING.md` was replaced, move what only this
+   repository needs to `docs/developer-guide.md`.
+
+3. **Bring the README into shape**: a short paragraph, a screenshot, and the links that the
+   description lists. What else it has goes in the two guides.
+
+4. **Merge.** `frip status --docs` then has no issue left.
 
 ### Improve something once and copy it everywhere
 
@@ -937,6 +960,18 @@ the shared one, there is an issue:
 tooling server: server/.ruff.toml lacks extend = "ruff.shared.toml"
 ```
 
+The docs strand reads the [documents](#documents) in the top folder and in `docs/`. There is
+an issue for those that are missing, those nobody has written yet, and the links that the
+README lacks:
+
+```text
+docs .: missing documents changelog, screenshot
+docs .: docs/user-guide.md is still to be written
+docs .: README.md lacks a link to docs/user-guide.md
+```
+
+A licence that frip did not put there has the state `own`, and no issue.
+
 The summary is made to be piped to `yq`: see
 [Ask questions with yq](#ask-questions-with-yq).
 
@@ -987,6 +1022,7 @@ frip setup make --component ui         # another component
 frip setup github                      # shared workflows, and the settings with what they need
 frip setup github pr-title             # only that unit
 frip setup agents                      # rules, skills and hooks for coding agents
+frip setup docs                        # CONTRIBUTING.md, a licence, and the first README and guides
 frip setup tooling                     # tool settings, for the component you are in
 frip setup tooling gitignore           # the shared lines of .gitignore
 frip setup make --pr                   # open a pull request instead
@@ -996,7 +1032,8 @@ frip setup github --pr                 # in the root: every repository that lack
 It adds the units the repository is missing, in the store's latest version, and a
 first version of the files that are its own when there are none: the `Makefile`,
 `infra/main.tf` and `infra/imports.tf`, `AGENTS.md`, `CLAUDE.md` and
-`.claude/settings.json`, or the files that use the [tool settings](#tool-settings). All of it is one commit on a new branch, such as
+`.claude/settings.json`, the files that use the [tool settings](#tool-settings), or the
+`README.md` and guides. All of it is one commit on a new branch, such as
 `frip/setup-make`, made as [`frip update`](#frip-update)
 makes its own: nothing you have checked out changes, and nothing is pushed.
 
@@ -1004,7 +1041,8 @@ On a terminal frip lists everything it will do, including the files it replaces,
 asks once. Without a terminal it only prints the list, unless you pass `--yes`.
 What is there already is left alone, so you can run it again at any time, and so are
 units under `not_needed`. A shared include that is there but not recorded is left alone
-too. A github, agents or tooling unit that is not recorded is replaced by the shared one.
+too. A github, agents, docs or tooling unit that is not recorded is replaced by the shared
+one, except a licence, which frip never replaces.
 
 If the branch already exists, frip adds no files. Merge the branch, or delete it to
 start again.
@@ -1025,7 +1063,7 @@ leaves your copy as it is, asks once, and needs `gh`, signed in.
   stays open when the default branch requires no checks.
 - **What is left for you is in its description**, such as the lines for your
   `Makefile` or `AGENTS.md`. Add them on its branch before you merge.
-- **For github, agents and tooling it covers every repository** when you run it outside one,
+- **For agents, docs, github and tooling it covers every repository** when you run it outside one,
   or with `--all`. It asks one question for all of them. For tooling that is component `.` of
   each: run it again inside a component that has its own folder. `frip setup make` works on
   one repository at a time.
@@ -1212,7 +1250,7 @@ It writes nothing and runs before `frip init`:
 config:  none (defaults)
 store:   ~/.local/share/fripouille
 root:    ~/work
-strands: agents, github, make, tooling
+strands: agents, docs, github, make, tooling
 ```
 
 It exits with a non-zero status when something is wrong, such as no store
@@ -1295,7 +1333,7 @@ not_required: [site.yaml] # the weekly update's pull request starts no checks
   ([#17](https://github.com/gotofritz/fripouille/issues/17)).
 - `not_needed` lists, by component, the units and the required targets
   (`make/help`, `make/lint`, `make/qa`, `make/test`, `make/install`) it does
-  without on purpose. You write it, or, for units, untick the repository in the list of
+  without on purpose, and under `.` the [documents](#documents), such as `docs/screenshot`. You write it, or, for units, untick the repository in the list of
   [`frip setup github --pr`](#choosing-the-repositories). `frip status` then stops reporting them as missing,
   and `--verbose` lists them under `not_needed`. Delete the entry when you
   change your mind. If the component has one after all, `frip status` warns
@@ -1867,6 +1905,44 @@ from then on.
 
 [TBD] Rust
 ([#47](https://github.com/gotofritz/fripouille/issues/47)).
+
+### Documents
+
+What people need to use a repository, or to send a change to it. Two files are shared:
+
+| Unit | File | For |
+|---|---|---|
+| `docs/contributing` | `CONTRIBUTING.md`: start with the problem, and what a pull request needs | every repository |
+| `docs/license` | `LICENSE` | a repository with no licence file, whatever its name |
+
+frip never replaces a licence, because that changes the terms others got the code under. To
+choose another one, add it before you run `frip setup docs`.
+
+The others are each repository's own:
+
+| Key | What | For |
+|---|---|---|
+| `docs/readme` | `README.md` | every repository |
+| `docs/user-guide` | `docs/user-guide.md` | one with code |
+| `docs/developer-guide` | `docs/developer-guide.md` | one with code |
+| `docs/screenshot` | an image in `README.md` that is a file of the repository; a badge does not count | one with code |
+| `docs/changelog` | a link in `README.md` to a `CHANGELOG.md`, or to the releases page on GitHub | one with code |
+
+A repository has code when it has a component in a language other than Terraform.
+
+- **The README is short**: one paragraph on what the app does, a screenshot, and links to
+  `CONTRIBUTING.md`, the licence, the guides and the changelog. frip checks the links and the
+  image, not the text.
+- **`frip setup docs` starts** the README and the guides that are not there. Each has the line
+  `<!-- frip: still to be written. … -->`: delete it once you have written the document. Until
+  then `frip status` names it. A README that is there stays as it is, and frip prints the
+  links to add.
+- **To do without one**, such as a screenshot of a library, put its key under `not_needed`:
+
+  ```yaml
+  not_needed:
+    .: [docs/screenshot]
+  ```
 
 ## Glossary
 

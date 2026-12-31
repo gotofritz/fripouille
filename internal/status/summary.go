@@ -137,6 +137,12 @@ func issues(strandName string, is *InstanceStrand) []string {
 			out = append(out, prefix+"missing "+plural("target", len(c.Missing))+" "+strings.Join(c.Missing, ", "))
 		}
 	}
+	if n := len(is.MissingDocuments); n > 0 {
+		out = append(out, strandName+" .: missing "+plural("document", n)+" "+strings.Join(is.MissingDocuments, ", "))
+	}
+	for _, file := range is.Unwritten {
+		out = append(out, fmt.Sprintf("%s .: %s is still to be written", strandName, file))
+	}
 	for _, file := range sortedKeys(is.Broken) {
 		out = append(out, fmt.Sprintf("%s .: %s: %s", strandName, file, is.Broken[file]))
 	}

@@ -5,14 +5,14 @@ components:
   infra: {function: unknown}
 synced:
   .:
-    make/go: {version: 5, path: mk/go.mk}
+    make/go: {version: 6, path: mk/go.mk}
     make/common: {version: 3, path: mk/common.mk}
-    github/settings: {version: 3, path: infra/modules/repository/main.tf}
+    github/settings: {version: 4, path: infra/modules/repository/main.tf}
     github/pr-title: {version: 2, path: .github/workflows/pr-title.yml}
     github/audit-go: {version: 1, path: .github/workflows/audit-go.yml}
-    github/release-go: {version: 1, path: .github/workflows/auto-release.yml}
-    github/retry: {version: 1, path: .github/workflows/retry.yml}
-    agents/common: {version: 3, path: .agents/rules/common.md}
+    github/release-go: {version: 2, path: .github/workflows/auto-release.yml}
+    github/retry: {version: 2, path: .github/workflows/retry.yml}
+    agents/common: {version: 4, path: .agents/rules/common.md}
     agents/tdd: {version: 1, path: .agents/rules/tdd.md}
     agents/openspec: {version: 1, path: .agents/rules/openspec.md}
     agents/troglodyte: {version: 1, path: .agents/skills/troglodyte/SKILL.md}
@@ -26,3 +26,9 @@ synced:
     agents/cli: {version: 1, path: .agents/rules/cli.md}
     agents/django: {version: 1, path: .agents/rules/django.md}
     tooling/golangci-lint: {version: 1, path: .golangci.yml}
+    github/ci-go: {version: 1, path: .github/workflows/ci-go.yml}
+    github/pr-template: {version: 1, path: .github/PULL_REQUEST_TEMPLATE.md}
+    agents/fastapi: {version: 1, path: .agents/rules/fastapi.md}
+    agents/browser-extension: {version: 1, path: .agents/rules/browser-extension.md}
+    tooling/gitignore: {version: 1, path: .gitignore}
+    tooling/pre-commit: {version: 1, path: .pre-commit-config.yaml}

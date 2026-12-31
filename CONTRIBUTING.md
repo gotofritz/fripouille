@@ -1,61 +1,41 @@
 # Contributing
 
-## One-time setup
+Thank you for helping. This is one person's project, so please make it easy to
+see why a change is worth having.
 
-The repository enforces formatting, linting, tests, and commit-message
-conventions through [pre-commit](https://pre-commit.com) hooks. Install them
-once after cloning:
+## Start with the problem
 
-```bash
-# Python tooling for the commit-msg gate (pipx keeps them isolated)
-pipx install pre-commit
-pipx install commitizen
+Open an issue before you write any code, and say:
 
-# Go tooling used by the hooks
-go install golang.org/x/tools/cmd/goimports@latest
-make lint-install   # pinned golangci-lint, built with this module's Go toolchain
+- what you were trying to do
+- what happened, and what you expected
+- how often it gets in your way, and what you do about it now
 
-# Wire the hooks into .git/hooks (installs both pre-commit and commit-msg)
-pre-commit install --install-hooks
-```
+Leave the solution for later, or offer it as an idea. Wait for an answer: it saves
+you from writing something that does not fit. A typo or a broken link needs no
+issue.
 
-`commitizen`, `pre-commit`, and `goimports` must be on your `PATH` — the hooks
-run them as system commands. (This is the one place the project needs Python
-tooling; everything else is the standard Go toolchain.)
+## The pull request
 
-OpenSpec's command-line tool, which the `openspec-*` skills call:
+- Start the description with the problem, in your own words, and link the
+  issue. A list of what changed is not enough. A pull request that does not say
+  why may be closed.
+- Solve one problem, and leave everything else as it is.
+- A change in what the project does starts as an
+  [OpenSpec](https://github.com/Fission-AI/OpenSpec) proposal. Once the issue has an
+  answer, open a draft pull request with the proposal only, in
+  `openspec/changes/`, and wait for a yes before you write code. A fix that brings
+  back what `openspec/specs/` already says needs no proposal.
+- Say how you checked that it works. A change in behaviour comes with a test
+  that failed before it.
+- Give it a title in the form of [Conventional
+  Commits](https://www.conventionalcommits.org), such as `fix: keep the
+  order of a list`. A check looks at it.
+- Run `make qa` first, where there is one.
 
-```bash
-npm install -g @fission-ai/openspec
-```
+The [developer guide](docs/developer-guide.md), where there is one, says how to
+set the project up and how it is built.
 
-## Commit messages
+## Licence
 
-Commits follow [Conventional Commits](https://www.conventionalcommits.org):
-
-```
-<type>(<optional scope>): <imperative subject ≤ 72 chars>
-```
-
-Common types: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `build`,
-`ci`, `chore`. The `feat`/`fix` prefixes drive the GoReleaser changelog
-grouping, so they are not cosmetic.
-
-The `commit-msg` hook runs `cz check` and **rejects** any subject that does not
-match. Examples:
-
-```
-feat(cli): add a version command
-fix(cli): report an unknown command once
-ci: run the test suite on macOS as well as Linux
-```
-
-## Before opening a PR
-
-```bash
-make qa   # golangci-lint + build + coverage ≥ 85% (total and per package)
-```
-
-A change to what `frip` does starts as an OpenSpec change; see the Workflow
-section of [AGENTS.md](AGENTS.md). Keep PRs focused and include tests for
-behaviour changes.
+What you send is published under the repository's [licence](LICENSE).
