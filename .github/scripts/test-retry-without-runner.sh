@@ -9,7 +9,8 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
 # The stand-in keeps the attempt it is at in a file. A line of $tmp/attempts is the run's conclusion, then
-# its jobs' conclusions with the runner each had (0 for none).
+# its jobs' conclusions with the runner each had (0 for none). A third part, `late`, is for a job that GitHub
+# made only when the others had ended, as the one that sums them up.
 mkdir "$tmp/bin"
 cat >"$tmp/bin/gh" <<'GH'
 #!/usr/bin/env bash
@@ -33,7 +34,11 @@ case "$*" in
   *"/actions/runs/7/jobs"*)
     list=""
     for job in $jobs; do
-      list="$list${list:+,}{\"name\":\"job\",\"conclusion\":\"${job%:*}\",\"runner_id\":${job#*:}}"
+      IFS=: read -r result runner late <<<"$job"
+      created=2026-01-01T10:00:00Z ended=2026-01-01T10:15:00Z
+      [[ -z "$late" ]] || created="$ended"
+      list="$list${list:+,}{\"name\":\"job\",\"conclusion\":\"$result\",\"runner_id\":$runner"
+      list="$list,\"created_at\":\"$created\",\"completed_at\":\"$ended\"}"
     done
     echo "{\"jobs\":[$list]}"
     ;;
@@ -75,6 +80,9 @@ expect "it gives up after three retries" 1 3 7 "$none" "$none" "$none" "$none"
 expect "a check that failed is not retried" 0 0 7 "failure success:5 failure:6"
 expect "nor next to a job that got no runner" 0 0 7 "failure failure:5 cancelled:0"
 expect "a check that fails in a retry ends the retries" 0 1 7 "$none" "failure success:5 failure:6"
+summed="failure success:5 cancelled:0 failure:6:late"
+expect "a last job that failed because of it does not stop the retry" 0 1 7 "$summed" "success success:5 success:6 success:7:late"
+expect "that last job does not hide a check that failed" 0 0 7 "failure failure:5 cancelled:0 failure:6:late"
 expect "a job stopped on its runner is not retried" 0 0 7 "failure success:5 cancelled:6"
 expect "a run stopped by hand is not retried" 0 0 7 "cancelled success:5 cancelled:0"
 expect "nor is one that a newer run replaced" 0 0 8 "$none"
