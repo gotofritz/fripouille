@@ -82,6 +82,8 @@ func (g *github) publish(t *testing.T, dir, name string) string {
 		t.Fatal(err)
 	}
 	git(t, g.root, "init", "-q", "--bare", bare)
+	// Or a push starts a gc there that outlives the test.
+	git(t, g.root, "-C", bare, "config", "receive.autogc", "false")
 	git(t, dir, "remote", "add", "origin", "git@github.com:me/"+name+".git")
 	git(t, dir, "push", "-q", "origin", "HEAD:main")
 	return bare

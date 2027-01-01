@@ -67,7 +67,7 @@ git lists (`ls-files`, so each repository's ignore rules apply), or a
 bounded walk when there is no git. Detection rules are tables in `stack`:
 a new language or tool is one row plus a test. A tag exists only while a unit is for it (a test in
 `strand` checks that): add it to `stack.Tags`, and a row to detect it if a file name can tell. The tags an
-instance declares replace the detected ones. `instance` still reads the old `function` as tags (#116).
+instance declares replace the detected ones.
 
 `status` is read-only like scan. It takes each instance's file list from
 `scan`, offers every file to each strand's `Includes`, and gives each kept

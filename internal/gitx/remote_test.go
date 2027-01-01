@@ -29,6 +29,8 @@ func behindClone(t *testing.T) (origin, clone, newest string) {
 	origin, clone = filepath.Join(root, "origin.git"), filepath.Join(root, "clone")
 	other := filepath.Join(root, "other")
 	gitDo(t, root, "init", "-q", "--bare", origin)
+	// Or a push starts a gc there that outlives the test.
+	gitDo(t, root, "-C", origin, "config", "receive.autogc", "false")
 	gitDo(t, root, "clone", "-q", origin, other)
 	gitDo(t, other, "commit", "-q", "--allow-empty", "-m", "one")
 	gitDo(t, other, "push", "-q", "origin", "HEAD:main")
