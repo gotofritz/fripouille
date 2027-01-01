@@ -91,7 +91,7 @@ When `frip setup tooling` adds `tooling/ruff` to a component that has no `.ruff.
 - **THEN** no `.ruff.toml` is added, and the pull request's text says to move the table to a `.ruff.toml` with that line
 
 ### Requirement: Who should have which tooling unit
-A component in Python SHALL be expected to have `ruff`, one in Go `golangci-lint`, one in Swift `swiftlint` and `swift-format`, and one in TypeScript `typescript` and `eslint`. A component with the function `browser-extension` SHALL be expected to have the unit `browser-extension` as well.
+A component in Python SHALL be expected to have `ruff`, one in Go `golangci-lint`, one in Swift `swiftlint` and `swift-format`, and one in TypeScript `typescript` and `eslint`. A component with the tag `browser-extension` SHALL be expected to have the unit `browser-extension` as well.
 
 #### Scenario: Extension
 - **WHEN** the hub has versions of every tooling unit, and `extension` is a browser extension in TypeScript with none of them

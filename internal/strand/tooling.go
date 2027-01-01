@@ -21,13 +21,13 @@ const (
 func ruffFiles() []string { return []string{ruffFile, "ruff.toml"} }
 
 // toolingUnit is a unit of the tooling strand, for components in a language or
-// with a function.
+// with a tag.
 type toolingUnit struct {
 	name string
 	// files are the unit's. The first makes it exist.
 	files []string
-	// languages and functions are those it is for; nil when any will do.
-	languages, functions []string
+	// languages and tags are those it is for; nil when any will do.
+	languages, tags []string
 	// block is set for a unit that is a block in its file.
 	block *Block
 	// packages are those its files need, by the names in package.json.
@@ -44,7 +44,7 @@ func toolingUnits() []toolingUnit {
 				eslintExtension, vitestExtension, "vitest.extension.d.ts", "svelte.config.js", ".prettierrc.json",
 				"tests/setup/fake-browser.setup.ts", "tests/setup/testing-library.setup.ts",
 			},
-			functions: []string{"browser-extension"},
+			tags: []string{"browser-extension"},
 			packages: []string{
 				"@sveltejs/vite-plugin-svelte", "@testing-library/jest-dom", "@testing-library/svelte", "@vitest/coverage-v8",
 				"eslint-plugin-svelte", "globals", "jsdom", "prettier-plugin-svelte", "svelte", "typescript-eslint", "vitest", "wxt",
@@ -138,7 +138,7 @@ func (toolingStrand) Expected(p Place) []string {
 		if u.block != nil {
 			return p.Repository
 		}
-		return (u.languages == nil || overlaps(u.languages, p.Languages)) && (u.functions == nil || overlaps(u.functions, p.Functions))
+		return (u.languages == nil || overlaps(u.languages, p.Languages)) && (u.tags == nil || overlaps(u.tags, p.Tags))
 	})
 }
 

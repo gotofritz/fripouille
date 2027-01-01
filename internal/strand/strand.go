@@ -37,8 +37,8 @@ type Itemizer interface {
 // Requirer is a strand with items every matching component must have.
 type Requirer interface {
 	// Required lists, sorted, the items a component with these languages
-	// and function must have.
-	Required(languages []string, function string) []string
+	// must have.
+	Required(languages []string) []string
 	// CanRequire reports whether some component must have the item.
 	CanRequire(item string) bool
 }
@@ -55,13 +55,11 @@ type Includer interface {
 type Required struct {
 	Target    string
 	Languages []string
-	Functions []string
 }
 
 // Matches reports whether the row applies to a component.
-func (r Required) Matches(languages []string, function string) bool {
-	return (r.Languages == nil || overlaps(r.Languages, languages)) &&
-		(r.Functions == nil || contains(r.Functions, function))
+func (r Required) Matches(languages []string) bool {
+	return r.Languages == nil || overlaps(r.Languages, languages)
 }
 
 // All returns every strand, sorted by name, as a new slice on each call.
@@ -71,11 +69,11 @@ func All() []Strand {
 	return all
 }
 
-func required(rows []Required, languages []string, function string) []string {
+func required(rows []Required, languages []string) []string {
 	seen := map[string]bool{}
 	var out []string
 	for _, r := range rows {
-		if r.Matches(languages, function) && !seen[r.Target] {
+		if r.Matches(languages) && !seen[r.Target] {
 			seen[r.Target] = true
 			out = append(out, r.Target)
 		}
@@ -118,19 +116,15 @@ func normalise(content string) []string {
 }
 
 // Group names the components that are compared with each other: their
-// sorted languages joined by "+" ("none" when there are none), then
-// "/", then their function ("unknown" when empty).
-func Group(languages []string, function string) string {
+// sorted languages joined by "+", "none" when there are none.
+func Group(languages []string) string {
 	langs := append([]string(nil), languages...)
 	sort.Strings(langs)
 	l := strings.Join(langs, "+")
 	if l == "" {
 		l = "none"
 	}
-	if function == "" {
-		function = "unknown" // stack.Unknown; strand does not import stack
-	}
-	return l + "/" + function
+	return l
 }
 
 // Unit is one piece of a strand that is versioned as a whole. Its paths

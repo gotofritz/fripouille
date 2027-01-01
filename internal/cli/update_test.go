@@ -49,7 +49,7 @@ func newUpdateEnv(t *testing.T) updateEnv {
 		"main.go":         "package main\n",
 		"Makefile":        "include mk/go.mk\n",
 		"mk/go.mk":        updV1,
-		".fripouille.yml": "components:\n  .: { function: cli }\nsynced:\n  .:\n    make/go: { version: 1, path: mk/go.mk }\n",
+		".fripouille.yml": "components:\n  .: { tags: [cli] }\nsynced:\n  .:\n    make/go: { version: 1, path: mk/go.mk }\n",
 	} {
 		full := filepath.Join(e.inst, p)
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {

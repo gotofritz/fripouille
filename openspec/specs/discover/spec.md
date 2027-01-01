@@ -88,7 +88,7 @@ For each project with git, the report SHALL give the current branch, the short h
 - **THEN** its `github` is empty and discovery continues
 
 ### Requirement: Report by project
-The report SHALL have `discovered_at`, `root`, `skipped` and a `by_project` section keyed by project name, giving each project's path, git facts, `status` (`known`, `new`, `created` or `waiting`) and `components`. Each component, keyed by its path, SHALL give `exists`, `languages`, `tools`, `function`, `function_detected`, `function_declared` (empty when not declared) and `evidence`.
+The report SHALL have `discovered_at`, `root`, `skipped` and a `by_project` section keyed by project name, giving each project's path, git facts, `status` (`known`, `new`, `created` or `waiting`) and `components`. Each component, keyed by its path, SHALL give `exists`, `languages`, `tools`, `tags`, `tags_detected`, `tags_declared` (null when not declared) and `evidence`.
 
 #### Scenario: Project entry
 - **WHEN** project `api` at `~/work/api` has `origin` `https://github.com/acme/api.git` on branch `main`
@@ -143,7 +143,7 @@ A project SHALL be `known` when it has a `.fripouille.yml` at its root, and `new
 - **THEN** `b` is neither in `by_project` nor in `skipped`
 
 ### Requirement: Registering new repositories
-When standard input and standard error are terminals, `frip discover` SHALL ask, for each new project in name order, whether to create its `.fripouille.yml`, add it to the hub's ignored list, or skip it. Without `--pr`, creating SHALL write a `.fripouille.yml` listing the detected components with their detected functions, and SHALL NOT commit it. A created project SHALL be reported with status `created`.
+When standard input and standard error are terminals, `frip discover` SHALL ask, for each new project in name order, whether to create its `.fripouille.yml`, add it to the hub's ignored list, or skip it. Without `--pr`, creating SHALL write a `.fripouille.yml` listing the detected components with their detected tags, and one without any as `{}`, and SHALL NOT commit it. A created project SHALL be reported with status `created`.
 
 #### Scenario: Create
 - **WHEN** the user answers "create" for new project `b`
@@ -203,11 +203,11 @@ When standard input or standard error is not a terminal, `frip discover` SHALL N
 - **THEN** `b` is listed on standard error with a hint, and nothing is opened
 
 ### Requirement: Known repository summary
-For each known project, `frip discover` SHALL write a one-line summary of its `.fripouille.yml` to standard error: the project name and each declared component with its function.
+For each known project, `frip discover` SHALL write a one-line summary of its `.fripouille.yml` to standard error: the project name and each declared component with its tags.
 
 #### Scenario: Summary line
-- **WHEN** known project `yarkie` declares `tools: cli` and `ui: spa`
-- **THEN** standard error has one line naming `yarkie`, `tools (cli)` and `ui (spa)`
+- **WHEN** known project `yarkie` declares `tools` with the tag `cli` and `ui` with `cli` and `htmx`
+- **THEN** standard error has one line naming `yarkie`, `tools (cli)` and `ui (cli, htmx)`
 
 ### Requirement: Hub registration
 `frip discover` SHALL record every known, created or waiting project in the hub's instance list, with its name, path and GitHub `owner/repo`, and SHALL report instances on the list whose path no longer exists as missing on standard error without removing them.
@@ -279,17 +279,6 @@ With `--pr`, the file and the question SHALL list the components of the default 
 - **WHEN** `b` has a branch checked out that adds a component `ui`, which its default branch on GitHub does not have
 - **THEN** the question and the pull request leave `ui` out
 
-### Requirement: What the registration's pull request says
-The pull request's description SHALL list the components with their functions, say that they were worked out from file names, and name those that are `unknown` for the user to fill in on the branch. The pull request SHALL stay open for the user to merge, and frip SHALL say so.
-
-#### Scenario: Function not known
-- **WHEN** `b` has a component `tools` whose function frip cannot work out
-- **THEN** the description names `tools` as one to fill in, and the pull request stays open
-
-#### Scenario: Every function known
-- **WHEN** frip works out every function of `b` and its default branch requires checks
-- **THEN** the pull request stays open all the same
-
 ### Requirement: Waiting for a pull request
 A project without a `.fripouille.yml` whose instance in the hub has the address of a pull request SHALL be `waiting`. `frip discover` SHALL NOT ask about it, create its file or ignore it, and SHALL print its name and that address on standard error, saying to merge the pull request and then pull, or, when it was closed, to run `frip discover --pr`. Once the file is in the folder the project SHALL be `known`, and frip SHALL take the address out of the hub.
 
@@ -341,3 +330,14 @@ With `--pr`, a project that cannot be fetched, pushed or given a pull request SH
 #### Scenario: One push refused
 - **WHEN** GitHub refuses the push for `b` and `c` can be registered
 - **THEN** `c` gets its pull request and is in the hub, `b` is reported with the reason, and the exit status is not zero
+
+### Requirement: Description of a registration's pull request
+The pull request's description SHALL list the components with their tags, say that they were worked out from file names, name those without any for the user to check on the branch, and list the known tags. The pull request SHALL stay open for the user to merge, and frip SHALL say so.
+
+#### Scenario: No tags found
+- **WHEN** `b` has a component `tools` for which frip finds no tags
+- **THEN** the description names `tools` as one to check, lists the known tags, and the pull request stays open
+
+#### Scenario: Tags for every component
+- **WHEN** frip finds tags for every component of `b` and its default branch requires checks
+- **THEN** the pull request stays open all the same

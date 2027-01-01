@@ -101,7 +101,7 @@ func (docsStrand) CanRequire(item string) bool {
 	return slices.ContainsFunc(documents(), func(d document) bool { return d.name == item })
 }
 
-func (docsStrand) Required(languages []string, _ string) []string {
+func (docsStrand) Required(languages []string) []string {
 	code := slices.ContainsFunc(languages, func(l string) bool { return l != "terraform" })
 	var names []string
 	for _, d := range documents() {
@@ -115,7 +115,7 @@ func (docsStrand) Required(languages []string, _ string) []string {
 
 // needed are the documents that p should have and does not do without.
 func (d docsStrand) needed(p Place) []document {
-	required := d.Required(p.Languages, "")
+	required := d.Required(p.Languages)
 	return slices.DeleteFunc(documents(), func(doc document) bool {
 		return !contains(required, doc.name) || contains(p.NotNeeded, UnitKey(d, doc.name))
 	})

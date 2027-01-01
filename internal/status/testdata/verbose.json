@@ -17,7 +17,9 @@
           "languages": [
             "go"
           ],
-          "function": "cli"
+          "tags": [
+            "cli"
+          ]
         }
       },
       "strands": {
@@ -101,7 +103,9 @@
           "languages": [
             "go"
           ],
-          "function": "cli"
+          "tags": [
+            "cli"
+          ]
         }
       },
       "strands": {
@@ -202,7 +206,7 @@
     "make": {
       "without": [],
       "groups": {
-        "go/cli": {
+        "go": {
           "files": {
             "Makefile": [
               {

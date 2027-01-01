@@ -26,11 +26,11 @@ type SummaryEntry struct {
 	Issues     []string                    `yaml:"issues,omitempty" json:"issues,omitempty"`
 }
 
-// SummaryComponent is a component's languages, function and the strands
+// SummaryComponent is a component's languages, tags and the strands
 // it has files in.
 type SummaryComponent struct {
 	Languages []string `yaml:"languages,flow" json:"languages"`
-	Function  string   `yaml:"function" json:"function"`
+	Tags      []string `yaml:"tags,flow" json:"tags"`
 	Strands   []string `yaml:"strands,flow" json:"strands"`
 }
 
@@ -51,7 +51,7 @@ func Summarize(rep Report) Summary {
 	for name, in := range rep.ByInstance {
 		e := SummaryEntry{Path: in.Path, GitHub: in.GitHub, Components: map[string]SummaryComponent{}}
 		for comp, info := range in.Components {
-			e.Components[comp] = SummaryComponent{Languages: info.Languages, Function: info.Function, Strands: []string{}}
+			e.Components[comp] = SummaryComponent{Languages: info.Languages, Tags: info.Tags, Strands: []string{}}
 		}
 		if issue := in.Copy.issue(); issue != "" {
 			e.Issues = append(e.Issues, issue)
@@ -64,7 +64,7 @@ func Summarize(rep Report) Summary {
 			for comp := range is.Components {
 				c, ok := e.Components[comp]
 				if !ok {
-					c = SummaryComponent{Languages: []string{}, Function: noComponent.Function}
+					c = SummaryComponent{Languages: []string{}, Tags: noComponent.Tags}
 				}
 				c.Strands = append(c.Strands, sn)
 				e.Components[comp] = c

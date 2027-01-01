@@ -47,9 +47,9 @@ func TestRun_components(t *testing.T) {
 	comps := components(t, res, "yarkie")
 
 	want := map[string]report.Component{
-		"new":   {Exists: true, Languages: []string{"go"}, Tools: []string{}, Function: "unknown", FunctionDetected: "unknown", Evidence: []string{"new/go.mod"}},
-		"tools": {Exists: true, Languages: []string{"python"}, Tools: []string{"uv"}, Function: "unknown", FunctionDetected: "unknown", Evidence: []string{"tools/pyproject.toml", "tools/uv.lock"}},
-		"ui":    {Exists: true, Languages: []string{"typescript"}, Tools: []string{}, Function: "spa", FunctionDetected: "spa", Evidence: []string{"ui/package.json", "ui/tsconfig.json", "ui/vite.config.ts"}},
+		"new":   {Exists: true, Languages: []string{"go"}, Tools: []string{}, Tags: []string{}, TagsDetected: []string{}, Evidence: []string{"new/go.mod"}},
+		"tools": {Exists: true, Languages: []string{"python"}, Tools: []string{"uv"}, Tags: []string{}, TagsDetected: []string{}, Evidence: []string{"tools/pyproject.toml", "tools/uv.lock"}},
+		"ui":    {Exists: true, Languages: []string{"typescript"}, Tools: []string{}, Tags: []string{}, TagsDetected: []string{}, Evidence: []string{"ui/package.json", "ui/tsconfig.json"}},
 	}
 	if !reflect.DeepEqual(comps, want) {
 		t.Errorf("components =\n%+v\nwant\n%+v", comps, want)
@@ -59,82 +59,63 @@ func TestRun_components(t *testing.T) {
 	}
 }
 
-func TestRun_declaredFunctions(t *testing.T) {
-	root := t.TempDir()
-	dir := filepath.Join(root, "yarkie")
-	yarkie(t, dir)
-	write(t, filepath.Join(dir, ".fripouille.yml"),
-		"components:\n  tools: { function: cli }\n  server: { function: rest-server }\n  ui: { function: unknown }\n")
-
-	comps := components(t, run(t, scan.Options{Root: root, Config: config.Config{MaxDepth: 2}}), "yarkie")
-
-	if c := comps["tools"]; c.Function != "cli" || c.FunctionDeclared != "cli" || c.FunctionDetected != "unknown" {
-		t.Errorf("tools = %+v, want declared cli over detected unknown", c)
+func TestRun_declaredTags(t *testing.T) {
+	type tags struct {
+		effective, detected []string
+		declared            report.Declared
 	}
-	if c := comps["ui"]; c.Function != "spa" || c.FunctionDeclared != "" {
-		t.Errorf("ui = %+v, want detected spa kept (unknown is undecided)", c)
-	}
-	if c := comps["server"]; c.Exists || c.Function != "rest-server" || c.FunctionDeclared != "rest-server" {
-		t.Errorf("server = %+v, want an intended component", c)
-	}
-}
-
-func TestRun_djangoAppDeclaredAsSomethingElse(t *testing.T) {
-	root := t.TempDir()
-	dir := filepath.Join(root, "nutrisho")
-	yarkie(t, dir)
-	write(t, filepath.Join(dir, "server", "pyproject.toml"), "[project]\n")
-	write(t, filepath.Join(dir, "server", "manage.py"), "")
-	write(t, filepath.Join(dir, ".fripouille.yml"), "components:\n  server: { function: rest-server }\n")
-
-	res := run(t, scan.Options{Root: root, Config: config.Config{MaxDepth: 2}})
-
-	if c := components(t, res, "nutrisho")["server"]; c.Function != "rest-server" || c.FunctionDetected != "django-app" {
-		t.Errorf("server = %+v, want declared rest-server over detected django-app", c)
-	}
-	if len(res.Warnings) != 0 {
-		t.Errorf("warnings = %v", res.Warnings)
-	}
-}
-
-func TestRun_fastAPIAppDeclared(t *testing.T) {
-	root := t.TempDir()
-	dir := filepath.Join(root, "music-tools")
-	yarkie(t, dir)
-	write(t, filepath.Join(dir, "pyproject.toml"), "[project]\n")
-	write(t, filepath.Join(dir, "uv.lock"), "")
-	write(t, filepath.Join(dir, ".fripouille.yml"), "components:\n  .: { function: fastapi-app }\n")
-
-	res := run(t, scan.Options{Root: root, Config: config.Config{MaxDepth: 2}})
-
-	if c := components(t, res, "music-tools")["."]; c.Function != "fastapi-app" || c.FunctionDetected != "unknown" {
-		t.Errorf("music-tools = %+v, want declared fastapi-app over detected unknown", c)
-	}
-	if len(res.Warnings) != 0 {
-		t.Errorf("warnings = %v", res.Warnings)
+	for name, tt := range map[string]struct {
+		yml    string
+		exists bool
+		want   tags
+	}{
+		"declared over detected": {"server: { tags: [htmx, cli, cli] }", true, tags{[]string{"cli", "htmx"}, []string{"django"}, []string{"cli", "htmx"}}},
+		"nothing declared":       {"server: {}", true, tags{[]string{"django"}, []string{"django"}, nil}},
+		"declared empty":         {"server: { tags: [] }", true, tags{[]string{}, []string{"django"}, []string{}}},
+		"old function":           {"server: { function: fastapi-app }", true, tags{[]string{"fastapi"}, []string{"django"}, []string{"fastapi"}}},
+		"intended":               {"api: { tags: [fastapi] }", false, tags{[]string{"fastapi"}, []string{}, []string{"fastapi"}}},
+		"intended, no tags":      {"api: {}", false, tags{[]string{}, []string{}, nil}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			dir := filepath.Join(root, "nutrisho")
+			yarkie(t, dir)
+			write(t, filepath.Join(dir, "server", "pyproject.toml"), "[project]\n")
+			write(t, filepath.Join(dir, "server", "manage.py"), "")
+			write(t, filepath.Join(dir, ".fripouille.yml"), "components:\n  "+tt.yml+"\n")
+			res := run(t, scan.Options{Root: root, Config: config.Config{MaxDepth: 2}})
+			comp, _, _ := strings.Cut(tt.yml, ":")
+			c, ok := components(t, res, "nutrisho")[comp]
+			if got := (tags{c.Tags, c.TagsDetected, c.TagsDeclared}); !ok || c.Exists != tt.exists || !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("%s = %+v (there: %v), want %#v", comp, c, ok, tt.want)
+			}
+			if old := strings.Contains(tt.yml, "function"); len(res.Warnings) != map[bool]int{true: 1}[old] {
+				t.Errorf("warnings = %q", res.Warnings)
+			}
+		})
 	}
 }
 
 func TestRun_instanceFileProblems(t *testing.T) {
 	root := t.TempDir()
 	yarkie(t, filepath.Join(root, "a"))
-	write(t, filepath.Join(root, "a", ".fripouille.yml"), "components:\n  ui: { function: webapp }\n  tools: { function: cli }\n")
+	write(t, filepath.Join(root, "a", ".fripouille.yml"), "components:\n  ui: { tags: [cli, htxm] }\n  tools: { tags: [cli] }\n")
 	yarkie(t, filepath.Join(root, "b"))
 	write(t, filepath.Join(root, "b", ".fripouille.yml"), "components: [\n")
 
 	res := run(t, scan.Options{Root: root, Config: config.Config{MaxDepth: 2}})
 
-	if c := components(t, res, "a")["ui"]; c.Function != "spa" {
-		t.Errorf("a/ui = %+v, want the detected function", c)
+	if c := components(t, res, "a")["ui"]; !reflect.DeepEqual(c.Tags, []string{"cli"}) {
+		t.Errorf("a/ui = %+v, want its other tag kept", c)
 	}
-	if c := components(t, res, "a")["tools"]; c.Function != "cli" {
+	if c := components(t, res, "a")["tools"]; !reflect.DeepEqual(c.Tags, []string{"cli"}) {
 		t.Errorf("a/tools = %+v, want the other declaration kept", c)
 	}
-	if c := components(t, res, "b")["ui"]; c.Function != "spa" {
+	if c := components(t, res, "b")["ui"]; !c.Exists || c.TagsDeclared != nil {
 		t.Errorf("b/ui = %+v, want detection only", c)
 	}
 	all := strings.Join(res.Warnings, "\n")
-	for _, want := range []string{"a: ", "ui", "webapp", "b: ", ".fripouille.yml"} {
+	for _, want := range []string{"a: ", "ui", "htxm", "starlette", "b: ", ".fripouille.yml"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("warnings do not mention %q:\n%s", want, all)
 		}
@@ -181,7 +162,7 @@ func TestRun_gitFailureFallsBackToWalk(t *testing.T) {
 
 	res := run(t, scan.Options{Root: root, Config: config.Config{MaxDepth: 2}, Git: &gitx.Runner{Bin: "git", Timeout: time.Nanosecond}})
 
-	if c := components(t, res, "yarkie")["ui"]; c.Function != "spa" {
+	if c := components(t, res, "yarkie")["ui"]; !c.Exists {
 		t.Errorf("ui = %+v, want components from the walk", c)
 	}
 	if !strings.Contains(strings.Join(res.Warnings, "\n"), "yarkie") {
@@ -225,15 +206,15 @@ func TestRun_knownAndNew(t *testing.T) {
 func TestRun_syncedKeyThatIsNoUnit(t *testing.T) {
 	root := t.TempDir()
 	dir := filepath.Join(root, "api")
-	write(t, filepath.Join(dir, ".fripouille.yml"), "components:\n  .: { function: library }\nsynced:\n  .:\n    make/go/cli/test: { version: 1, path: Makefile }\n    make/go: { version: 3, path: mk/go.mk }\n")
+	write(t, filepath.Join(dir, ".fripouille.yml"), "components:\n  .: { tags: [htmx] }\nsynced:\n  .:\n    make/go/cli/test: { version: 1, path: Makefile }\n    make/go: { version: 3, path: mk/go.mk }\n")
 	write(t, filepath.Join(dir, "go.mod"), "module x\n")
 	repo(t, dir, "")
 	res := run(t, scan.Options{Root: root, Config: config.Config{MaxDepth: 2}})
 	if len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], "make/go/cli/test") || !strings.Contains(res.Warnings[0], "not a unit") {
 		t.Errorf("warnings = %q, want one saying make/go/cli/test is not a unit", res.Warnings)
 	}
-	if got := components(t, res, "api")["."].Function; got != "library" {
-		t.Errorf("function = %q, want the rest of the file used", got)
+	if got := components(t, res, "api")["."].Tags; !reflect.DeepEqual(got, []string{"htmx"}) {
+		t.Errorf("tags = %q, want the rest of the file used", got)
 	}
 }
 
@@ -269,7 +250,7 @@ func TestRun_hiddenFolders(t *testing.T) {
 func TestRun_notNeededKeyThatIsNoUnit(t *testing.T) {
 	root := t.TempDir()
 	dir := filepath.Join(root, "api")
-	write(t, filepath.Join(dir, ".fripouille.yml"), "components:\n  .: { function: library }\nnot_needed:\n  .: [github/setings, github/settings, make/test, make/deploy]\n")
+	write(t, filepath.Join(dir, ".fripouille.yml"), "components:\n  .: { tags: [htmx] }\nnot_needed:\n  .: [github/setings, github/settings, make/test, make/deploy]\n")
 	write(t, filepath.Join(dir, "go.mod"), "module x\n")
 	repo(t, dir, "")
 	res := run(t, scan.Options{Root: root, Config: config.Config{MaxDepth: 2}})
@@ -281,7 +262,7 @@ func TestRun_notNeededKeyThatIsNoUnit(t *testing.T) {
 	if want := []string{"github/setings is neither a unit nor a required target", "make/deploy is neither a unit nor a required target"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("warnings = %q, want them to end in %q", res.Warnings, want)
 	}
-	if got := components(t, res, "api")["."].Function; got != "library" {
-		t.Errorf("function = %q, want the rest of the file used", got)
+	if got := components(t, res, "api")["."].Tags; !reflect.DeepEqual(got, []string{"htmx"}) {
+		t.Errorf("tags = %q, want the rest of the file used", got)
 	}
 }

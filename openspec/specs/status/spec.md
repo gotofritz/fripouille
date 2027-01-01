@@ -46,11 +46,11 @@ Strand flags SHALL limit the report to the strands named. With no strand flag, f
 - **THEN** the report's `strands` is `[make]` and no `terraform` data appears in it
 
 ### Requirement: Instance components
-For each instance, the report SHALL list its components, keyed by path relative to the instance (`.` for the root), each with its sorted `languages` and its `function` (the declared function when there is one, as `frip discover` reports it), whether or not any strand has files in it.
+For each instance, the report SHALL list its components, keyed by path relative to the instance (`.` for the root), each with its sorted `languages` and its sorted `tags` (as `frip discover` reports them), whether or not any strand has files in it.
 
 #### Scenario: Components without strand files
-- **WHEN** instance `yarkie` has components `tools` (python) and `ui` (typescript spa) and no Makefile
-- **THEN** under `yarkie`, `components` lists `tools` and `ui` with their languages and functions, and its `make` strand is empty
+- **WHEN** instance `yarkie` has components `tools` (python) and `ui` (typescript) and no Makefile
+- **THEN** under `yarkie`, `components` lists `tools` and `ui` with their languages and tags, and its `make` strand is empty
 
 ### Requirement: Strand files by component
 In the verbose report, for each instance and reported strand, frip SHALL list the strand's files grouped by component: each file belongs to the nearest component folder above it, or to `.` when there is none, and is keyed by its path relative to that component. Each file SHALL have the date of the last commit that changed it and a content fingerprint. A strand with no files SHALL be reported as empty.
@@ -98,15 +98,15 @@ A file's fingerprint SHALL depend only on its content, with CRLF and LF line end
 - **THEN** they have the same fingerprint
 
 ### Requirement: Report by strand
-The verbose report SHALL have a `by_strand` section with, for each reported strand and each group of components with the same languages and function (`<languages>/<function>`), every file path (relative to its component) grouped into variants by fingerprint, each variant listing its `instance/component` names and its latest commit date, plus the instances without the strand.
+The verbose report SHALL have a `by_strand` section with, for each reported strand and each group of components with the same languages (in name order, joined with `+`, `none` without any), every file path (relative to its component) grouped into variants by fingerprint, each variant listing its `instance/component` names and its latest commit date, plus the instances without the strand.
 
 #### Scenario: Like compared with like
-- **WHEN** `wxt.mk` is identical in anklipper's `.` and nutrisho's `extension` (both browser-extension) but different in `yarkie/ui` (spa)
-- **THEN** in the verbose report, under `by_strand.make` group `typescript/browser-extension`, path `wxt.mk` has one variant listing `anklipper/.` and `nutrisho/extension`, and `yarkie/ui` appears only under group `typescript/spa`
+- **WHEN** `wxt.mk` is identical in anklipper's `.` and nutrisho's `extension` (both in typescript) but different in `site/.`, which is in javascript
+- **THEN** in the verbose report, under `by_strand.make` group `typescript`, path `wxt.mk` has one variant listing `anklipper/.` and `nutrisho/extension`, and `site/.` appears only under group `javascript`
 
 #### Scenario: Diverging copies
-- **WHEN** root `Makefile` is identical in go cli instances `api` and `worker` but different in go cli instance `web`
-- **THEN** in the verbose report, under `by_strand.make` group `go/cli`, path `Makefile` has two variants: one with `api/.` and `worker/.`, one with `web/.`
+- **WHEN** root `Makefile` is identical in go instances `api` and `worker` but different in go instance `web`
+- **THEN** in the verbose report, under `by_strand.make` group `go`, path `Makefile` has two variants: one with `api/.` and `worker/.`, one with `web/.`
 
 #### Scenario: Instances without the strand
 - **WHEN** only `api` of instances `api` and `docs` has a Makefile
@@ -169,11 +169,11 @@ In the verbose report, for each instance that has files in the make strand, `fri
 - **THEN** `go` is not listed as missing for `tools`, and is listed under `not_needed` for it
 
 ### Requirement: Summary report
-Without `--verbose`, `frip status` SHALL write a summary: for each instance, its `path`, `github`, and `components`, each with its sorted `languages`, its `function` and the sorted names of the strands it has files in, and no file, target, date or fingerprint. The summary's `by_strand` SHALL give, for each reported strand, every file path and target name, each with the sorted `instance/component` names it is in, without dates, fingerprints, variants or language and function groups.
+Without `--verbose`, `frip status` SHALL write a summary: for each instance, its `path`, `github`, and `components`, each with its sorted `languages`, its sorted `tags` and the sorted names of the strands it has files in, and no file, target, date or fingerprint. The summary's `by_strand` SHALL give, for each reported strand, every file path and target name, each with the sorted `instance/component` names it is in, without dates, fingerprints, variants or language groups.
 
 #### Scenario: Default report
-- **WHEN** go cli instances `api` and `worker` both have a root `Makefile`, with different content, and the user runs `frip status`
-- **THEN** `by_instance.api.components["."]` has `languages: [go]`, `function: cli` and `strands: [make]`, and `by_strand.make.files.Makefile` is `[api/., worker/.]`, with no fingerprint or date anywhere in the report
+- **WHEN** go instances `api` and `worker`, both with the tag `cli`, both have a root `Makefile`, with different content, and the user runs `frip status`
+- **THEN** `by_instance.api.components["."]` has `languages: [go]`, `tags: [cli]` and `strands: [make]`, and `by_strand.make.files.Makefile` is `[api/., worker/.]`, with no fingerprint or date anywhere in the report
 
 #### Scenario: Keys scripts rely on
 - **WHEN** the user runs `frip status | yq '.by_instance | keys'`
@@ -206,7 +206,7 @@ Both reports SHALL list under `new`, by name with their path, the projects under
 
 #### Scenario: Verbose report
 - **WHEN** the user runs `frip status --verbose`
-- **THEN** `by_instance` gives each instance's per-component files with `last_commit` and `fingerprint`, and `by_strand` groups files into fingerprint variants by `<languages>/<function>`
+- **THEN** `by_instance` gives each instance's per-component files with `last_commit` and `fingerprint`, and `by_strand` groups files into fingerprint variants by languages
 
 ### Requirement: Units not needed in status
 The verbose report SHALL list under `not_needed`, by strand and component path, the units an instance declares as not needed and does not have, and SHALL NOT list them under `missing_units`. The summary SHALL NOT raise an issue for them.

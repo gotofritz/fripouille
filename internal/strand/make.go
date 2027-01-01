@@ -35,8 +35,8 @@ func (makeStrand) CanRequire(item string) bool {
 	return slices.ContainsFunc(requiredTargets(), func(r Required) bool { return r.Target == item })
 }
 
-func (makeStrand) Required(languages []string, function string) []string {
-	return required(requiredTargets(), languages, function)
+func (makeStrand) Required(languages []string) []string {
+	return required(requiredTargets(), languages)
 }
 
 // ruleLine matches "names: rest"; rest decides whether it is a rule or an

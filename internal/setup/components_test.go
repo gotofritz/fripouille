@@ -18,7 +18,7 @@ const pyProject = "[project]\nname = \"x\"\n"
 // serverAndExtension is a repository with nothing in its top folder.
 func serverAndExtension() map[string]string {
 	return map[string]string{
-		yml:                     "components:\n  server: { function: web }\n  extension: { function: browser-extension }\n",
+		yml:                     "components:\n  server: {}\n  extension: { tags: [browser-extension] }\n",
 		"server/pyproject.toml": pyProject, "server/x.py": "x = 1\n",
 		"extension/package.json": "{}\n", "extension/tsconfig.json": "{}\n", "extension/a.ts": "let a = 1\n",
 	}
@@ -81,7 +81,7 @@ func TestMake_outerFolderFirst(t *testing.T) {
 	e := newEnv(t)
 	e.toolingUnits(t)
 	inner := pyRepo(map[string]string{"tools/pyproject.toml": pyProject, "tools/x.py": "x = 1\n"})
-	inner[yml] = "components:\n  .: { function: cli }\n  tools: { function: cli }\n"
+	inner[yml] = "components:\n  .: { tags: [cli] }\n  tools: { tags: [cli] }\n"
 	dir := e.repo(t, "a", inner)
 	opts := e.options(t, "tooling", dir)
 	opts.Unit = "ruff"
@@ -175,7 +175,7 @@ func TestMake_notNeededInOneComponent(t *testing.T) {
 	e := newEnv(t)
 	e.toolingUnits(t)
 	dir := e.repo(t, "a", map[string]string{
-		yml:                     "components:\n  server: { function: web }\n  tools: { function: cli }\nnot_needed:\n  tools: [tooling/ruff]\n",
+		yml:                     "components:\n  server: {}\n  tools: { tags: [cli] }\nnot_needed:\n  tools: [tooling/ruff]\n",
 		"server/pyproject.toml": pyProject, "server/x.py": "x = 1\n",
 		"tools/pyproject.toml": pyProject, "tools/x.py": "x = 1\n",
 	})

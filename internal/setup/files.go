@@ -318,11 +318,11 @@ func (f *filesPlanner) includes() bool {
 // of comp go.
 func (f *filesPlanner) places(ctx context.Context, comp string) map[string]strand.Place {
 	if strand.RepositoryWide(f.opts.Strand) {
-		return map[string]strand.Place{".": {Languages: report.Languages(f.in.Components), Files: f.in.Files, MacOSJob: strand.HasMacOSJob(f.workflows(ctx)), Functions: report.Functions(f.in.Components)}}
+		return map[string]strand.Place{".": {Languages: report.Languages(f.in.Components), Files: f.in.Files, MacOSJob: strand.HasMacOSJob(f.workflows(ctx)), Tags: report.Tags(f.in.Components)}}
 	}
 	places := map[string]strand.Place{".": {Files: f.owned(ctx, ".")}}
 	for c, found := range f.in.Components {
-		places[c] = strand.Place{Languages: found.Languages, Functions: []string{found.Function}, Files: f.owned(ctx, c)}
+		places[c] = strand.Place{Languages: found.Languages, Tags: found.Tags, Files: f.owned(ctx, c)}
 	}
 	place := places[comp]
 	if f.includes() && strand.MakefileAmong(place.Files) == "" && f.startsMakefile(place) {

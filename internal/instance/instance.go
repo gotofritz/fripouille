@@ -26,8 +26,9 @@ type File struct {
 	// Exists reports whether the repository has the file at all.
 	Exists bool
 	// Components maps a component path ("." for the root) to its declared
-	// function. Names are not checked here.
-	Components map[string]string
+	// tags: nil when it declares none, which is not the same as an empty
+	// list. Names are not checked here.
+	Components map[string][]string
 	// Synced maps a component path, then a unit key, to what the
 	// repository last received or adopted.
 	Synced map[string]map[string]Synced
@@ -61,13 +62,31 @@ type rawFile struct {
 }
 
 type rawComponent struct {
+	Tags []string `yaml:"tags"`
+	// Function is what files from before tags have (#116 removes it).
 	Function string `yaml:"function"`
+}
+
+// tags are the declared ones, or those that the old function stands for.
+func (c rawComponent) tags() []string {
+	if c.Tags != nil {
+		return c.Tags
+	}
+	switch c.Function {
+	case "app", "browser-extension", "cli":
+		return []string{c.Function}
+	case "django-app":
+		return []string{"django"}
+	case "fastapi-app":
+		return []string{"fastapi"}
+	}
+	return nil
 }
 
 // Load reads dir's instance file. Problems never fail: each one becomes a
 // warning, and what could not be read is left out.
 func Load(dir string) (File, []string) {
-	f := File{Components: map[string]string{}, Synced: map[string]map[string]Synced{}, NotNeeded: map[string][]string{}}
+	f := File{Components: map[string][]string{}, Synced: map[string]map[string]Synced{}, NotNeeded: map[string][]string{}}
 	data, err := os.ReadFile(filepath.Join(dir, FileName))
 	if errors.Is(err, fs.ErrNotExist) {
 		return f, nil
@@ -81,7 +100,7 @@ func Load(dir string) (File, []string) {
 
 // Parse reads the content of an instance file, as Load does.
 func Parse(data []byte) (File, []string) {
-	f := File{Exists: true, Components: map[string]string{}, Synced: map[string]map[string]Synced{}, NotNeeded: map[string][]string{}}
+	f := File{Exists: true, Components: map[string][]string{}, Synced: map[string]map[string]Synced{}, NotNeeded: map[string][]string{}}
 	var raw rawFile
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
@@ -89,13 +108,19 @@ func Parse(data []byte) (File, []string) {
 		return f, []string{fmt.Sprintf("%s: %v", FileName, err)}
 	}
 	var warnings []string
+	old := false
 	for p, c := range raw.Components {
+		old = old || c.Function != ""
 		clean, ok := cleanPath(p)
 		if !ok {
 			warnings = append(warnings, fmt.Sprintf("%s: components: %q is not a folder inside the repository", FileName, p))
 			continue
 		}
-		f.Components[clean] = c.Function
+		f.Components[clean] = c.tags()
+	}
+	if old {
+		warnings = append(warnings, FileName+": tags replace function: write \"function: cli\" as \"tags: [cli]\", "+
+			"django-app as django, fastapi-app as fastapi, and {} for a function that is no tag")
 	}
 	for comp, units := range raw.Synced {
 		clean, ok := cleanPath(comp)
@@ -260,37 +285,36 @@ func cleanPath(p string) (string, bool) {
 	return clean, true
 }
 
-// New is the content of a new instance file declaring each component's
-// function, with "unknown" where none was detected.
-func New(components map[string]string) []byte {
+// New is the content of a new instance file declaring each component's tags,
+// and nothing for a component without any.
+func New(components map[string][]string) []byte {
 	paths := make([]string, 0, len(components))
 	for p := range components {
 		paths = append(paths, p)
 	}
 	sort.Strings(paths)
 	var b strings.Builder
-	b.WriteString("# Created by frip discover. Declare or correct component functions here.\n")
-	b.WriteString("# \"unknown\" means not decided yet: detection still applies.\n")
+	b.WriteString("# Created by frip discover. Declare or correct the tags of each component here.\n")
+	b.WriteString("# {} declares nothing: frip goes by the files.\n")
 	if len(paths) == 0 {
 		b.WriteString("components: {}\n")
 	} else {
 		b.WriteString("components:\n")
 	}
 	for _, p := range paths {
-		fn := components[p]
-		if fn == "" {
-			fn = "unknown"
+		key, _ := yaml.Marshal(p) //nolint:errcheck // a string always marshals
+		val := "{}"
+		if tags := components[p]; len(tags) > 0 {
+			val = "{ tags: [" + strings.Join(tags, ", ") + "] }" // frip's own names, which need no quotes
 		}
-		key, _ := yaml.Marshal(p)  //nolint:errcheck // a string always marshals
-		val, _ := yaml.Marshal(fn) //nolint:errcheck // a string always marshals
-		fmt.Fprintf(&b, "  %s: { function: %s }\n", strings.TrimSpace(string(key)), strings.TrimSpace(string(val)))
+		fmt.Fprintf(&b, "  %s: %s\n", strings.TrimSpace(string(key)), val)
 	}
 	return []byte(b.String())
 }
 
 // Write creates dir's instance file with the content of New. It refuses to
 // replace an existing file.
-func Write(dir string, components map[string]string) error {
+func Write(dir string, components map[string][]string) error {
 	f, err := os.OpenFile(filepath.Join(dir, FileName), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644) //nolint:gosec // a repository file, meant to be readable
 	if err != nil {
 		return fmt.Errorf("%s: %w", FileName, err)

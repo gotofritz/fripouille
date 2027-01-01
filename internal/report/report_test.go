@@ -22,9 +22,10 @@ func sample() report.Report {
 		ByProject: map[string]report.Project{
 			"fripouille": {Path: "/home/me/work/fripouille/main", GitHub: "gotofritz/fripouille", Branch: "main", Head: "a939817", Status: "known",
 				Components: map[string]report.Component{
-					".": {Exists: true, Languages: []string{"go"}, Tools: []string{"make"}, Function: "cli", FunctionDetected: "cli",
+					".": {Exists: true, Languages: []string{"go"}, Tools: []string{"make"}, Tags: []string{"cli"}, TagsDetected: []string{"cli"},
 						Evidence: []string{"Makefile", "cmd/frip/main.go", "go.mod"}},
-					"server": {Function: "rest-server", FunctionDetected: "unknown", FunctionDeclared: "rest-server"},
+					"server": {Tags: []string{"fastapi", "htmx"}, TagsDetected: []string{}, TagsDeclared: []string{"fastapi", "htmx"}},
+					"ui":     {Exists: true, Tags: []string{}, TagsDetected: []string{"cli"}, TagsDeclared: []string{}},
 				}},
 			"clientA/p2": {Path: "/home/me/work/clientA/p2/main", Status: "new"},
 		},
