@@ -460,7 +460,14 @@ none, and a first version of the [documents](#documents) it lacks.
 
 ### Improve something once and copy it everywhere
 
-Say you improve the `lint` target in `api`, and want it in every Go repository.
+When a coding agent has the context, such as after a fix, type `/share-improvement`
+there. The agent writes the lesson in the shared file it belongs in, as part of its pull
+request, and gives you the two commands to run after the merge: `frip adopt … --pr` in that
+repository, then `frip update --pr` in the root. It needs no explanation of frip, and the
+commands are in the pull request too. It does not run them itself.
+
+The rest of this section does the same by hand. Say you improve the `lint` target in `api`,
+and want it in every Go repository.
 
 1. **Make the change in the shared include**, `mk/go.mk`, not in the `Makefile`.
    Test it there, and commit it. If Claude Code makes the edit, [a hook](#agent-setup)
@@ -1731,6 +1738,7 @@ CLAUDE.md                      one line, @AGENTS.md
 | `agents/openspec` | a rule: the change cycle. The `openspec` skills | every repository |
 | `agents/troglodyte`, `agents/ponytail` | the skills, and hooks that switch them on in each session | every repository |
 | `agents/deai` | the skill | every repository |
+| `agents/share-improvement` | the skill that [shares a lesson](#improve-something-once-and-copy-it-everywhere) with the other repositories | every repository |
 | `agents/go`, `agents/python`, `agents/rust`, `agents/swift`, `agents/typescript` | a rule: tools, code, how tests are organised | one with a component in the language |
 | `agents/cli` | a rule for command-line tools | one with a component tagged `cli` |
 | `agents/django` | a rule for Django apps: views, APIs, data | one with a component tagged `django` |
