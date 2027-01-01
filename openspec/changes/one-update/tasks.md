@@ -26,12 +26,12 @@ Each behaviour starts with a failing test, named after its scenario. "Verified b
 
 - [x] 4.1 Delete the command and `internal/setup`; verified by `grep -rn "frip setup\|frip/setup" internal cmd` finding nothing
 - [x] 4.2 `frip new` ends with `frip provision`, and every message, hint and open-pull-request check names the new commands and branches; verified by their tests
-- [ ] 4.3 `.agents/rules/common.md`, the user guide, the glossary and `AGENTS.md`; verified by the same search, outside the archive and the changelog
+- [x] 4.3 `.agents/rules/common.md`, the user guide, the glossary and `AGENTS.md`; verified by the same search, outside the archive and the changelog
 
 ## 5. Checks
 
-- [ ] 5.1 Every scenario of this change has a test; verified by going through the list
-- [ ] 5.2 Try it with copies of the real repositories: one that lacks units and is behind, all of them from the root, and a new one; verified by `frip status` after the merge
+- [x] 5.1 Every scenario of this change has a test; verified by going through the list
+- [x] 5.2 Try it with copies of the real repositories: one that lacks units and is behind, all of them from the root, and a new one; verified by `frip status` after the merge
 - [ ] 5.3 `make qa` passes; verified by its exit status
 
 ## Workflow follow-up

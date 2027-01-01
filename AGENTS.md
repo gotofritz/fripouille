@@ -32,7 +32,7 @@ internal/ignore/    gitignore-style pattern matcher
 internal/discover/  find project roots under a root
 internal/gitx/      git runner (read-only: no shell, timeouts, fsmonitor and pager off) and a write-limited writer, which also fetches a branch and pushes a new one; a puller, which fast-forwards a checkout
 internal/ghx/       gh runner: read-only questions to GitHub (no shell, timeouts, no prompts) and a writer for variables, secrets and pull requests
-internal/hcp/       the few HCP Terraform API requests frip setup github needs; never state
+internal/hcp/       the few HCP Terraform API requests frip provision needs; never state
 internal/stack/     components and their languages, tools, tags, from a path list
 internal/instance/  read and create a repository's own .fripouille.yml
 internal/hub/       load / save hub.yml: the root, known and ignored repositories, unit versions
@@ -45,14 +45,15 @@ internal/status/    orchestration: scan + strand + fingerprint + git dates + ghx
 internal/refresh/   the copies status found behind GitHub: which to pull, and why not the others; gitx puller
 internal/adopt/     orchestration: scan + strand + store -> new unit versions; with --pr and pulls, recorded in a pull request
 internal/pulls/      a commit on a new branch on GitHub and its pull request, and which ones merge by themselves; gitx writer + ghx
-internal/setup/     orchestration: scan + store + strand + gitx writer, and for github ghx + hcp -> a strand a repository lacks; with --pr and pulls, in a pull request
-internal/newrepo/   orchestration: store + setup + gitx writer -> a new repository with a bare manifest and the units it should have, in the hub
+internal/add/       what to put on top of a commit so that a repository has the units it lacks, with their first files; writes nothing
+internal/newrepo/   orchestration: store + add + gitx writer -> a new repository with a bare manifest and the units it should have, in the hub
 internal/forget/    orchestration: store + gitx -> a repository out of the hub and its instance file deleted; with --pr and pulls, deleted in a pull request
-internal/update/    orchestration: store + strand + gitx writer -> merged units on a new branch; with --pr and pulls, on GitHub in a pull request
+internal/update/    orchestration: store + strand + add + gitx writer -> merged and added units on a new branch; with --pr and pulls, on GitHub in a pull request
+internal/provision/ orchestration: add + ghx + hcp + gitx writer -> github/settings with its workspace, variables and secrets; with --pr and pulls, in a pull request
 ```
 
-`scan`, `status`, `refresh`, `adopt`, `setup`, `newrepo`, `update`, `forget` and `store` sit above the leaf packages
-(`status`, `adopt` and `setup` use `scan`, `refresh` uses `status`, and `newrepo` uses `setup`); the leaf packages do not depend on each other. Scan is read-only: it never writes under the root, never runs
+`scan`, `status`, `refresh`, `adopt`, `add`, `newrepo`, `update`, `provision`, `forget` and `store` sit above the leaf packages
+(`status`, `adopt` and `add` use `scan`, `refresh` uses `status`, and `update`, `provision` and `newrepo` use `add`); the leaf packages do not depend on each other. Scan is read-only: it never writes under the root, never runs
 anything from a project, and calls git only through `gitx` for read-only
 queries. Writing is a separate step in `cli` (the `discover` command): it
 creates a new repository's `.fripouille.yml` only with the user's consent or
@@ -93,12 +94,12 @@ component search does not look there. The agents units are one row each in the t
 `internal/strand/agents.go`, with the languages or tags they are for. Strands whose units
 work only when a file of the repository's own names them implement `Wirer` (agents: imports in
 `AGENTS.md`, hooks in `.claude/settings.json`; tooling: the files in `tooling_own.go`): `Gaps` says which lines are missing, for `status`
-(`lacks`) and `setup`, and `Starters` gives the first of such files (tooling: also those in
+(`lacks`) and `add`, and `Starters` gives the first of such files (tooling: also those in
 `tooling_python.go`, which use no unit). The tooling units (`internal/strand/tooling.go`, one row each)
 belong to components, so a `Wirer` is asked about each component, with paths from its folder.
 Three of them are blocks (`strand.Block`, in `block.go`): lines between two markers in a file of the
 repository's own, which belong to component `.` (`strand.OfRepository`). A version holds those lines only:
-`Unit.Of` takes them out of a file and `Unit.In` puts them back, wherever `status`, `adopt`, `update` and `setup`
+`Unit.Of` takes them out of a file and `Unit.In` puts them back, wherever `status`, `adopt`, `update` and `add`
 read or write a unit's files. A file without the block does not have the unit, so callers pass file lists through
 `strand.Held` first; one with broken markers is reported (`strand.Broken`) and left alone. frip looks for the text,
 does not interpret the file, and never changes one that is there. A link in a unit is stored,
@@ -106,7 +107,7 @@ compared and written as a link (`gitx.Link`), never followed, and one to a place
 repository is refused.
 `tooling/dependabot` is a computed block (`Block.Computed`): `dependabot.go`, a pure function of
 `strand.Repository` (from `scan.Located.Repository`), says what it holds. It has no version in the store and
-no `synced` entry, `adopt` refuses it, and `update` and `setup`, of any strand, work it out last (`scan.Rework`), for the files as they will be. Only `setup tooling` adds it.
+no `synced` entry, `adopt` refuses it, and `add` works it out last (`scan.Rework`), for the files as they will be.
 The docs strand (`internal/strand/docs.go`) also implements `Documenter`: documents that a repository writes itself,
 with keys like required targets, of which frip checks only that they are there and what the README links to.
 A unit for which `strand.KeepsOwn` is true, the licence, never replaces a file that is not recorded.
@@ -122,20 +123,20 @@ workflows that run on every pull request and that the default branch does not wa
 need not be required is marked in the table in `github.go`. Components are compared with those
 in the same languages; units do not depend on that.
 
-`setup` plans everything first, as steps with a text, and `Apply` runs them in order
-and stops at a failure. The files of all components go in one commit: `filesPlanner` takes the outer folders
-first, and sees each component as the ones before it leave the branch. A step is left out of the plan when its result is there,
-so running it again finishes the rest. Without a strand, `every.go` plans each one for the branch as the
-strands before it leave it (`filesPlanner.before`), all in memory, and leaves out the units with `Needs`.
-`setup.MakeFirst` is that plan for a repository that is not there yet, whose only files are those that
+`update` merges the units that are behind first, in memory, and `add.Make` plans on top of that commit and those
+changes (`Options.Before`): each strand for the files as the ones before it leave them, the outer folders first. Both go in
+one commit. `add.First` is that plan for a repository that is not there yet, whose only files are those that
 `newrepo` gives it: the manifest (`newrepo/base.go`, kept to what the tools cannot do without) and the
 instance file. `newrepo` builds in a hidden folder in the root and renames it last, so that nothing half
 done has the new name. There are no templates or starter apps: an agent copies from a repository in use.
 One function, `strand.Missing`, says which
-units are missing, for `status` and `setup`. Starters (`strand.Makefile`,
-`strand.SettingsFiles`) are pure functions of plain data. The steps outside the
-repository and the settings' starters belong to units with `Needs`, not to the github
-strand: without one among the units to set up, none of them run.
+units are missing, for `status` and `add`. Starters (`strand.Makefile`,
+`strand.SettingsFiles`) are pure functions of plain data.
+
+`add` leaves out `github/settings`, unless it gets the settings on GitHub (`Options.Settings`), which only `provision`
+gives it: that unit needs more than files. `provision` plans everything first, as steps with a text, and `Apply` runs
+them in order and stops at a failure. A step is left out of the plan when its result is there,
+so running it again finishes the rest.
 
 `status` never fetches or writes. `status --pull` is `cli` running `status`, then
 `internal/refresh` on the copies that are behind, then `status` again. `gitx.Puller` is the
@@ -143,8 +144,8 @@ only code that changes a user's checkout, and only `refresh` uses it: a fetch an
 fast-forward, hooks off, never with changed tracked files or on another branch. Git decides about
 untracked and ignored files, as in `git pull`.
 
-Only `status`, `setup` of `github/settings` and, with `--pr`, `discover`, `setup`, `update`, `adopt` and `forget` use the network, through `ghx`,
-`hcp` and git's `origin`; every other command stays offline. `setup github` changes
+Only `status`, `provision` and, with `--pr`, `discover`, `update`, `adopt` and `forget` use the network, through `ghx`,
+`hcp` and git's `origin`; every other command stays offline. `provision` changes
 things there through `ghx.Writer` (set a variable, set a secret) and `hcp`.
 `--pr` pushes a new branch, opens a pull request and sets it to merge
 (`internal/pulls`, `ghx.Writer`), after one question (`discover`: one for each repository). No token is printed, written
@@ -154,7 +155,7 @@ standard input, and `gh` itself asks for the GitHub one.
 frip commits in three places only. The store (`internal/store`) runs
 `init`, `add`, `reset` and `commit`, inside the store only, after
 checking it is clean, with hooks off and a fixed `frip` author. In users'
-repositories, only `setup`, `update`, `adopt --pr`, `discover --pr` and `forget --pr` commit, and only through `gitx.Writer`, whose
+repositories, only `update`, `provision`, `adopt --pr`, `discover --pr` and `forget --pr` commit, and only through `gitx.Writer`, whose
 fixed methods make objects, a commit built in a temporary index, a new
 branch (refusing an existing one) and a new worktree: never a checkout, an
 index change or a working-file change, with hooks off and a fixed `frip`
@@ -174,16 +175,15 @@ with changes that git does not have, and after the hub's commit. With `--pr` the
 `hub.Ignore` removes the instance at that path, so that a folder is never both.
 
 `--pr` plans from the default branch on GitHub (`Options.Pulls` of `update`,
-`setup` and `adopt`; `register_pulls.go` in `cli` for `discover`), so the local copy's state does not matter and does not change. The setup
-planner reads files through one function, from the folder or from that commit
-(`scan.LocateAt`). It never gets around a
+`provision` and `adopt`; `register_pulls.go` in `cli` for `discover`), so the local copy's state does not matter and does not change. Without it
+they plan from the head commit: `add` never reads the working copy. `--pr` never gets around a
 repository's rules: a pull request is set to merge only when the default branch
 requires checks, and one that changes a unit with a workflow (`strand.Needs`) only
-when the Terraform plan is empty. A setup's merges only when it just adds shared files (`setup.description.leaveOpen`), and one of `discover` never does.
+when the Terraform plan is empty. An update's merges only when what it adds are shared files (`add.Plan.LeaveOpen`), and one of `discover` or `provision` never does.
 In doubt it stays open, with the reason.
-Over every repository, `cli` has the user choose from a list first (`choose.go`), without
-a terminal library. A repository unticked there gets `Plan.DoWithout`. That and the units left out of
-`frip new` are the only places where frip writes `not_needed`.
+On a terminal `cli` has the user choose what `update` adds from a list (`update_choose.go`, `choose.go`), without
+a terminal library. What is unticked there, and the units left out of `frip new`, are the only places where frip writes
+`not_needed`.
 
 Deterministic commands come first. Do not add a model call, an agent or a
 daemon outside an accepted OpenSpec change that is about adding one.
