@@ -11,6 +11,7 @@ A lesson is learned in one repository, such as "a list that HTMX swaps must keep
   2. picks the shared file it belongs in
   3. writes it there as a general rule, in the pull request in progress or in one of its own
   4. ends with the exact `frip` commands to run after the merge
+- **It assumes no knowledge of frip.** The skill says what frip is, which files are shared and how a change travels.
 - **It handles a repository without that shared file**, such as `music-tools`, which has the tag `htmx` and not `agents/htmx`. It says which command adds the file, and goes on once that is merged.
 - **New unit `agents/share-improvement`**, which holds the skill.
 - **`common.md` points to the skill** in place of its own short version of the steps, so they are in one place.

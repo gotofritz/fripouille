@@ -8,10 +8,11 @@
 
 ## Decisions
 
+- **The skill explains itself.** The agent that reads it has never heard of frip: it is told what frip does, what `.fripouille.yml` says and how a change travels, in the skill. It does not use frip's own words, such as unit, instance, strand, store or hub.
 - **A unit of its own, not part of `agents/common`.** It is one row in the table, a repository can do without it, and a new version of the skill is not a new version of the rules.
 - **Asking for the skill is the agreement** to change the shared file that `common.md` requires. When the agent has the idea itself, it proposes it first, as now.
 - **The commands also go in the pull request's description**, because the merge can come long after the conversation.
-- **The names of units are not listed in the skill**, which would be a second copy of the table in `agents.go`. The agent reads `synced` and the tags.
+- **The skill does not list the shared files there are**, which would be a second copy of the table in `agents.go`. The agent reads `synced` and the tags.
 - **A test checks the commands.** #123 removed `frip setup`, which a shared rule named. A test in `internal/cli` finds each `frip <command>` in the shared rules and skills, and fails when there is no such command.
 
 ## The skill
@@ -28,8 +29,42 @@ description: >
 ---
 
 Turn a lesson from this session into a change to a shared file, in a pull
-request here. frip copies it to the other repositories after the merge. You need
-neither frip nor its repository.
+request here. After the merge, the user copies it to their other repositories.
+
+## How files are shared
+
+The user has many repositories, and some files are the same in all of them:
+rules and skills for coding agents, make targets, linter settings, CI workflows.
+`frip` (short for fripouille) is the command-line tool that copies those files
+around. The user runs it on their own computer. You don't need it, and it is
+probably not installed where you are.
+
+`.fripouille.yml`, in the top folder, says which files here are shared. Each
+line under `synced` is one of them, or a file with its helpers:
+
+```yaml
+components:
+  .: {tags: [htmx]}        # the frameworks used here
+synced:
+  .:
+    agents/python: {version: 1, path: .agents/rules/python.md}
+    make/python: {version: 2, path: mk/python.mk}
+```
+
+`agents/python` is the name frip knows the file by. Its commands take it as two
+words: `frip adopt agents python`. The `.` above it is the top folder. For a line
+under another folder, such as `server`, the user runs the commands in that folder.
+
+A change travels in three steps:
+
+1. You edit the shared file in this repository, and the user merges that.
+2. `frip adopt`, run here, makes this copy the new version for everyone.
+3. `frip update` opens a pull request with it in each of the other repositories.
+
+If there is no `.fripouille.yml`, this repository shares nothing: say so, and
+stop.
+
+## Before you start
 
 If the user asked for this, they agreed to the change to the shared file. If it
 is your own idea, propose it in one sentence and wait.
@@ -41,21 +76,22 @@ again. Ask only when there are several and you can't tell which one they mean.
 
 ## 2. Choose the file
 
-| The lesson is about | File | Unit |
+| The lesson is about | File | frip's name for it |
 |---|---|---|
 | a language or framework | `.agents/rules/<name>.md` | `agents/<name>` |
 | how agents work in any repository | `.agents/rules/common.md` | `agents/common` |
-| a skill or hook | its own file | the `agents/` unit it belongs to |
+| a shared skill, or its hook | `.agents/skills/<name>/SKILL.md`, `.claude/hooks/` | `agents/<name>` |
 | a make target | `mk/<name>.mk` | `make/<name>` |
-| a linter, CI or another shared file | that file | its key under `synced` |
+| a linter, CI or anything else shared | the `path` under `synced` | the name on that line |
 
-`.fripouille.yml` lists the shared files this repository has under `synced`, and
-its frameworks under `tags`. Use the narrowest file that fits: a lesson about
-HTMX goes in `htmx.md`, not in the rule for the language.
+Use the narrowest file that fits: a lesson about HTMX goes in `htmx.md`, not in
+the rule for the language.
 
-**It is missing** when the language or tag is there and its unit is not under
-`synced`. Don't write the file or copy it from elsewhere: frip would refuse it.
-Ask the user to run this here and merge the pull request it opens:
+**The file may exist elsewhere and not here yet.** That is so when this
+repository has the language, or the framework under `tags`, but `synced` has no
+line for it: above, `htmx` is a tag and there is no `agents/htmx`. Don't write the
+file or copy it from elsewhere, because `frip adopt` would refuse it. Ask the user
+to run this here and merge the pull request it opens:
 
 ```bash
 frip update agents <name> --pr
@@ -65,9 +101,9 @@ Carry on with the rest of your work. Once it is merged, merge the default branch
 into yours, add the line `@.agents/rules/<name>.md` to `AGENTS.md` if it is not
 there, and go on with step 3.
 
-**No shared file fits** when nothing like it exists for that subject. Put the
-lesson in this repository's `AGENTS.md`, and tell the user that sharing it needs
-a new unit in frip.
+If frip says there is no such name, or the subject is neither a language, a tag
+nor in the table, **no shared file fits**. Put the lesson in this repository's
+`AGENTS.md`, and tell the user that frip has no shared file for it yet.
 
 ## 3. Write it
 
@@ -91,19 +127,20 @@ own. Add to its description:
 ````text
 ## After the merge
 
-Shared with every repository: <unit>, <the lesson in one sentence>.
+This changes a file shared with my other repositories: `<file>`. <The lesson in one sentence>.
 
-1. Here: `git switch <default branch> && git pull && frip adopt <strand> <name> --pr`
-2. When that is merged, in the folder with all the repositories: `frip update --pr`
+1. Here: `git switch <default branch> && git pull && frip adopt <name, as two words> --pr`, which makes it the version for all of them
+2. When that is merged, in the folder with all the repositories: `frip update --pr`, which opens a pull request in each
 ````
 
 ## 5. Tell the user
 
 Give them the new text, the pull request and the two commands, with the names
-filled in. If `frip adopt` says to update first, this repository was behind: run
-`frip update <strand> <name> --pr`, merge it, and adopt again.
+filled in. Add: if `frip adopt` says to update first, this repository had an old
+version of the file. Run `frip update <name, as two words> --pr`, merge it, and run
+`frip adopt` again.
 
-Don't run `frip adopt` or `frip update` yourself: they change every repository.
+Don't run `frip adopt` or `frip update` yourself: they affect every repository.
 `````
 
 And in `common.md`, in place of the line that starts "An improvement that every repository should get":
