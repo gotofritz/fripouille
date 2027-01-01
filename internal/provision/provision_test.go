@@ -344,7 +344,7 @@ func TestMake_refusals(t *testing.T) {
 		}, "run terraform login"},
 		{"no origin", func(t *testing.T, _ *world, dir string, _ *provision.Options) {
 			git(t, dir, "remote", "remove", "origin")
-		}, "origin"},
+		}, "gh repo create"},
 		{"not needed", func(t *testing.T, _ *world, dir string, _ *provision.Options) {
 			put(t, dir, ".fripouille.yml", "components: {}\nnot_needed:\n  .: [github/settings]\n")
 			git(t, dir, "commit", "-q", "-am", "no")

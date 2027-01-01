@@ -107,10 +107,10 @@ A repository's `.fripouille.yml` SHALL accept a `not_needed` map from component 
 - **THEN** the next `frip status` lists the unit as missing again
 
 ### Requirement: Who writes not_needed
-The user SHALL write the `not_needed` entries. frip SHALL add one only when the user unticks a repository in the list of `frip setup --pr`, in a pull request, or leaves a unit out of a repository that `frip new` makes, and SHALL never remove one.
+The user SHALL write the `not_needed` entries. frip SHALL add one only when the user unticks a row in the list of `frip update`, on the branch or in the pull request it makes, or leaves a unit out of a repository that `frip new` makes, and SHALL never remove one.
 
 #### Scenario: Unit set up elsewhere
-- **WHEN** the user runs `frip setup`, `frip update`, `frip adopt` or `frip status` without unticking a repository
+- **WHEN** the user runs `frip update`, `frip provision`, `frip adopt` or `frip status` without unticking a row
 - **THEN** no `not_needed` entry changes
 
 #### Scenario: Left out of a new repository

@@ -159,13 +159,13 @@ func startOf(ctx context.Context, opts Options, h hub.Hub, dir string) (pulls.St
 		if err == nil && start.Open != "" {
 			err = fmt.Errorf("a pull request from frip is still open, so merge or close it first: %s", start.Open)
 		} else if errors.Is(err, pulls.ErrNoOrigin) {
-			err = fmt.Errorf("%s: %w", h.NameOf(dir), err)
+			err = notOnGitHub(h.NameOf(dir))
 		}
 		return start, err
 	}
 	start := pulls.Start{Repo: opts.Git.Facts(ctx, dir).GitHub}
 	if start.Repo == "" {
-		return start, fmt.Errorf("%s: %w", h.NameOf(dir), pulls.ErrNoOrigin)
+		return start, notOnGitHub(h.NameOf(dir))
 	}
 	if clean, err := opts.Git.PathClean(ctx, dir, instance.FileName); err != nil {
 		return start, err
@@ -273,4 +273,8 @@ func Apply(ctx context.Context, p Plan, say func(string)) (*pulls.Pull, error) {
 		}
 	}
 	return opened, nil
+}
+
+func notOnGitHub(name string) error {
+	return fmt.Errorf("%s: %w: put it there first, for example with gh repo create", name, pulls.ErrNoOrigin)
 }
