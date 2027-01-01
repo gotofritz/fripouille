@@ -39,6 +39,11 @@ type filesPlanner struct {
 	names, notStored []string
 	// from is where the pull request starts from; nil for a local branch.
 	from *pulls.Start
+	// before is what the strands planned before this one put on the branch, by
+	// file; nil deletes. In a repository that is not made yet, unmade, it is all
+	// there is.
+	before map[string][]byte
+	unmade bool
 
 	files map[string][]byte // what the branch changes; nil deletes
 	first []string          // starters among them
@@ -84,10 +89,12 @@ func inWords(units []placed) string {
 }
 
 // plan adds to p the step that makes the branch, when there is something to
-// put on it, and what is left to the user. settings are the repository's on
-// GitHub, for the strand that needs them.
-func (f *filesPlanner) plan(ctx context.Context, p *Plan, settings *strand.Settings) error {
-	branch := "frip/setup-" + f.opts.Strand.Name()
+// put on it, and what is left to the user.
+func (f *filesPlanner) plan(ctx context.Context, p *Plan) error {
+	branch := "frip/setup"
+	if f.opts.Strand != nil {
+		branch += "-" + f.opts.Strand.Name()
+	}
 	if named := path.Clean(filepath.ToSlash(f.opts.Component)); named != "." {
 		branch += "-" + strings.ReplaceAll(named, "/", "-")
 	}
@@ -97,29 +104,6 @@ func (f *filesPlanner) plan(ctx context.Context, p *Plan, settings *strand.Setti
 		branchExists = err == nil
 	}
 
-	f.files = map[string][]byte{}
-	committed, err := f.opts.Git.FilesAt(ctx, f.in.Dir, f.rev(), ".")
-	if err != nil {
-		return err
-	}
-	if f.yml, err = f.opts.Git.FileAt(ctx, f.in.Dir, f.rev(), instance.FileName); err != nil {
-		return err
-	}
-	f.without = f.yml
-	var computed []string
-	for _, comp := range f.comps {
-		last, err := f.component(ctx, p, comp, committed, settings)
-		if err != nil {
-			return err
-		}
-		computed = append(computed, last...)
-	}
-	if err := f.addAllComputed(ctx, computed); err != nil {
-		return err
-	}
-	if err := f.rework(ctx); err != nil {
-		return err
-	}
 	if branchExists && len(f.files) > 0 {
 		p.Notes = append(p.Notes, fmt.Sprintf("the branch %s has the files already: merge it, or delete it to start again", branch))
 		return nil
@@ -138,6 +122,32 @@ func (f *filesPlanner) plan(ctx context.Context, p *Plan, settings *strand.Setti
 		}
 	}
 	return err
+}
+
+// fill works out what the strand puts on the branch. settings are the
+// repository's on GitHub, for the strand that needs them.
+func (f *filesPlanner) fill(ctx context.Context, p *Plan, settings *strand.Settings) error {
+	f.files = map[string][]byte{}
+	committed, err := f.allCommitted(ctx)
+	if err != nil {
+		return err
+	}
+	if f.yml, err = f.fileAt(ctx, instance.FileName); err != nil {
+		return err
+	}
+	f.without = f.yml
+	var computed []string
+	for _, comp := range f.comps {
+		last, err := f.component(ctx, p, comp, committed, settings)
+		if err != nil {
+			return err
+		}
+		computed = append(computed, last...)
+	}
+	if err := f.addAllComputed(ctx, computed); err != nil {
+		return err
+	}
+	return f.rework(ctx)
 }
 
 // component puts on the branch what comp lacks. committed are the files in the
@@ -165,7 +175,8 @@ func (f *filesPlanner) component(ctx context.Context, p *Plan, comp string, comm
 	if err != nil {
 		return nil, err
 	}
-	for _, name := range names {
+	for i := 0; i < len(names); i++ {
+		name := names[i]
 		key := strand.UnitKey(f.opts.Strand, name)
 		n := f.hub.Units[key].Latest()
 		version, err := f.opts.Store.Verified(f.hub, key, n)
@@ -180,6 +191,9 @@ func (f *filesPlanner) component(ctx context.Context, p *Plan, comp string, comm
 		}
 		if err := f.added(placed{comp, key}, fmt.Sprintf(" version %d", n)); err != nil {
 			return nil, err
+		}
+		if wide && i == len(names)-1 { // a workflow among them can call for another unit
+			names = append(names, f.calledFor(ctx, comp, names)...)
 		}
 	}
 	if len(names) > 0 {
@@ -210,7 +224,12 @@ func (f *filesPlanner) component(ctx context.Context, p *Plan, comp string, comm
 
 // added records that the branch has the unit u. version is " version 1", or ""
 // for one without versions.
-func (f *filesPlanner) added(u placed, version string) (err error) {
+func (f *filesPlanner) added(u placed, version string) error {
+	return f.record(u, placed{u.comp, u.unit + version})
+}
+
+// record is added for a unit with its version, as in versions.
+func (f *filesPlanner) record(u, versioned placed) (err error) {
 	at := 0 // after the others of its component
 	for i, k := range f.keys {
 		if k.comp == u.comp {
@@ -221,7 +240,7 @@ func (f *filesPlanner) added(u placed, version string) (err error) {
 		at = len(f.keys)
 	}
 	f.keys = slices.Insert(f.keys, at, u)
-	f.versions = slices.Insert(f.versions, at, placed{u.comp, u.unit + version})
+	f.versions = slices.Insert(f.versions, at, versioned)
 	f.without, err = instance.WithNotNeeded(f.without, u.comp, u.unit)
 	return err
 }
@@ -286,7 +305,7 @@ func (f *filesPlanner) brief(step Step) string {
 
 // subject is a commit's: what verb is done to, or count when that is too long.
 func (f *filesPlanner) subject(verb, what, count string) string {
-	start := fmt.Sprintf("chore: frip setup %s: %s ", f.opts.Strand.Name(), verb)
+	start := fmt.Sprintf("chore: %s: %s ", command(f.opts.Strand), verb)
 	return pulls.Subject(start+what, start+count)
 }
 
@@ -297,8 +316,8 @@ func (f *filesPlanner) withoutStep(branch string) *Step {
 	c := pulls.Change{
 		Start: *f.from, Name: f.from.Repo, Dir: f.in.Dir, Files: map[string][]byte{instance.FileName: f.without}, Branch: branch + "-",
 		Title: f.subject("do without", keys, pulls.Count(len(f.keys), "unit")),
-		Body: fmt.Sprintf("From `frip setup %s`:\n\n- records %s as not needed, in `%s`\n\nfrip then stops offering it here. Delete the entry to change your mind.\n",
-			f.opts.Strand.Name(), keys, instance.FileName),
+		Body: fmt.Sprintf("From `%s`:\n\n- records %s as not needed, in `%s`\n\nfrip then stops offering it here. Delete the entry to change your mind.\n",
+			command(f.opts.Strand), keys, instance.FileName),
 	}
 	return &Step{
 		Text:    fmt.Sprintf("record %s as not needed in a pull request", keys),
@@ -318,7 +337,7 @@ func (f *filesPlanner) includes() bool {
 // of comp go.
 func (f *filesPlanner) places(ctx context.Context, comp string) map[string]strand.Place {
 	if strand.RepositoryWide(f.opts.Strand) {
-		return map[string]strand.Place{".": {Languages: report.Languages(f.in.Components), Files: f.in.Files, MacOSJob: strand.HasMacOSJob(f.workflows(ctx)), Tags: report.Tags(f.in.Components)}}
+		return map[string]strand.Place{".": {Languages: report.Languages(f.in.Components), Files: f.in.Files, MacOSJob: strand.HasMacOSJob(f.workflows(ctx, f.onBranch().Files)), Tags: report.Tags(f.in.Components)}}
 	}
 	places := map[string]strand.Place{".": {Files: f.owned(ctx, ".")}}
 	for c, found := range f.in.Components {
@@ -341,6 +360,13 @@ func (f *filesPlanner) startsMakefile(p strand.Place) bool {
 // lacks lists the units comp should have and does not.
 func (f *filesPlanner) lacks(ctx context.Context, comp string) []string {
 	return strand.Missing(f.opts.Strand, f.places(ctx, comp), stack.Languages(), func(string) bool { return true })[comp]
+}
+
+// calledFor lists the units that comp lacks now that the branch has names.
+func (f *filesPlanner) calledFor(ctx context.Context, comp string, names []string) []string {
+	return slices.DeleteFunc(f.lacks(ctx, comp), func(n string) bool {
+		return slices.Contains(names, n) || !slices.Contains(f.names, n) || f.notNeeded(comp, n) || strand.Computed(f.opts.Strand, n)
+	})
 }
 
 // notNeeded reports whether comp does without the unit called name on purpose.
@@ -485,7 +511,10 @@ func (f *filesPlanner) onBranch() scan.Located {
 	in := f.in
 	in.Files = slices.Clone(in.Files)
 	for _, p := range sortedKeys(f.files) {
-		if f.files[p] != nil && !slices.Contains(in.Files, p) {
+		switch there := slices.Index(in.Files, p); {
+		case f.files[p] == nil && there >= 0:
+			in.Files = slices.Delete(in.Files, there, there+1)
+		case f.files[p] != nil && there < 0:
 			in.Files = append(in.Files, p)
 		}
 	}
@@ -683,7 +712,7 @@ func (f *filesPlanner) settingsStarter(ctx context.Context, s strand.Settings, a
 		}
 	}
 	// One that cannot be read gives no checks; status warns about it.
-	s.Workflows, _ = strand.ReadWorkflows(f.workflows(ctx))
+	s.Workflows, _ = strand.ReadWorkflows(f.workflows(ctx, f.in.Files))
 	s.NotRequired = f.inst.NotRequired
 	starters := strand.SettingsFiles(s)
 	if len(there) == 0 {
@@ -705,11 +734,13 @@ func (f *filesPlanner) settingsStarter(ctx context.Context, s strand.Settings, a
 	return out
 }
 
-// workflows are the texts of the repository's workflows, by path.
-func (f *filesPlanner) workflows(ctx context.Context) map[string]string {
+// workflows are the texts of the workflows among files, by path.
+func (f *filesPlanner) workflows(ctx context.Context, files []string) map[string]string {
 	texts := map[string]string{}
-	for _, p := range f.in.Files {
-		if strand.IsWorkflow(p) {
+	for _, p := range files {
+		if data, added := f.files[p]; strand.IsWorkflow(p) && added {
+			texts[p] = string(data)
+		} else if strand.IsWorkflow(p) {
 			texts[p] = f.read(ctx, p)
 		}
 	}
@@ -742,7 +773,7 @@ func (f *filesPlanner) rev() string {
 // read is a file as it is in the working folder, or for a pull request in the
 // commit it starts from, "" when it cannot be read.
 func (f *filesPlanner) read(ctx context.Context, p string) string {
-	if f.from != nil {
+	if _, planned := f.before[p]; planned || f.from != nil || f.unmade {
 		return f.committed(ctx, p)
 	}
 	data, err := os.ReadFile(filepath.Join(f.in.Dir, filepath.FromSlash(p)))
@@ -752,14 +783,42 @@ func (f *filesPlanner) read(ctx context.Context, p string) string {
 	return string(data)
 }
 
-// committed is a file as it is in the commit the branch starts from, "" when it
-// is not there.
+// committed is a file as it is in the commit the branch starts from, with what
+// the strands before this one change; "" when it is not there.
 func (f *filesPlanner) committed(ctx context.Context, p string) string {
-	data, err := f.opts.Git.FileAt(ctx, f.in.Dir, f.rev(), p)
+	data, err := f.fileAt(ctx, p)
 	if err != nil {
 		return ""
 	}
 	return string(data)
+}
+
+func (f *filesPlanner) fileAt(ctx context.Context, p string) ([]byte, error) {
+	data, planned := f.before[p]
+	switch {
+	case data != nil:
+		return data, nil
+	case planned || f.unmade:
+		return nil, fmt.Errorf("%s: %w", p, os.ErrNotExist)
+	default:
+		return f.opts.Git.FileAt(ctx, f.in.Dir, f.rev(), p)
+	}
+}
+
+// allCommitted lists the files that fileAt has.
+func (f *filesPlanner) allCommitted(ctx context.Context) (files []string, err error) {
+	if !f.unmade {
+		if files, err = f.opts.Git.FilesAt(ctx, f.in.Dir, f.rev(), "."); err != nil {
+			return nil, err
+		}
+	}
+	files = slices.DeleteFunc(files, func(p string) bool { _, planned := f.before[p]; return planned })
+	for _, p := range sortedKeys(f.before) {
+		if f.before[p] != nil {
+			files = append(files, p)
+		}
+	}
+	return files, nil
 }
 
 // step is the commit of f.files on branch.

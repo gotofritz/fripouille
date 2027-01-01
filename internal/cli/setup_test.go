@@ -147,13 +147,41 @@ func TestSetup_misuse(t *testing.T) {
 		"--org is for":                            {"make", "--org", "x"},
 		"--renew is for":                          {"make", "--renew"},
 		"--workspace is for":                      {"make", "--workspace", "x"},
-		"accepts between 1 and 2 arg":             {},
+		"--org is for frip setup github":          {"--org", "x"},
+		"--component is for one strand":           {"--component", "ui"},
 		"ci is not a unit":                        {"github", "ci"},
 		"--org is for frip setup github settings": {"github", "pr-title", "--org", "x"},
 	} {
 		if _, _, err := e.run(t, "", args...); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("setup %v: error = %v, want %q", args, err, want)
 		}
+	}
+}
+
+func TestSetup_everyStrand(t *testing.T) {
+	e := newSetupEnv(t)
+	calls := fakeGH(t, map[string]string{})
+	stdout, stderr, err := e.run(t, "y\n")
+	if err != nil || !strings.Contains(stderr, "created branch frip/setup:") {
+		t.Errorf("stderr = %s, error = %v", stderr, err)
+	}
+	wantLines(t, stdout, "a: this will\n", "make/common", "github/pr-title", "tooling/gitignore", "run frip setup github for it")
+	if strings.Count(stderr, "Go ahead") != 1 {
+		t.Errorf("asked more or less than once: %s", stderr)
+	}
+	if _, err := os.Stat(calls); err == nil {
+		t.Error("frip setup ran gh")
+	}
+}
+
+func TestSetup_everyStrandPulls(t *testing.T) {
+	e := newSetupPullsEnv(t)
+	_, stderr, err := e.run(t, "", "--pr", "--yes")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, stderr)
+	}
+	if len(e.pulls.opened) != 2 {
+		t.Errorf("made %v, want one for each repository", e.pulls.opened)
 	}
 }
 

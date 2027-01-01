@@ -294,7 +294,7 @@ func New(components map[string][]string) []byte {
 	}
 	sort.Strings(paths)
 	var b strings.Builder
-	b.WriteString("# Created by frip discover. Declare or correct the tags of each component here.\n")
+	b.WriteString("# Created by frip. Declare or correct the tags of each component here.\n")
 	b.WriteString("# {} declares nothing: frip goes by the files.\n")
 	if len(paths) == 0 {
 		b.WriteString("components: {}\n")

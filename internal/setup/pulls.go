@@ -25,7 +25,7 @@ type description struct {
 func (f *filesPlanner) change(branch, title string, d description) pulls.Change {
 	return pulls.Change{
 		Start: *f.from, Name: f.from.Repo, Dir: f.in.Dir, Files: f.files,
-		Branch: branch, Title: title, Body: d.text(f.opts.Strand.Name()), LeaveOpen: d.leaveOpen(),
+		Branch: branch, Title: title, Body: d.text(command(f.opts.Strand)), LeaveOpen: d.leaveOpen(),
 	}
 }
 
@@ -45,9 +45,9 @@ func (f *filesPlanner) applies() bool {
 	return false
 }
 
-func (d description) text(strandName string) string {
+func (d description) text(command string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "From `frip setup %s`:\n\n", strandName)
+	fmt.Fprintf(&b, "From `%s`:\n\n", command)
 	for _, a := range d.adds {
 		fmt.Fprintf(&b, "- adds %s\n", a)
 	}

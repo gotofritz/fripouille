@@ -107,11 +107,15 @@ A repository's `.fripouille.yml` SHALL accept a `not_needed` map from component 
 - **THEN** the next `frip status` lists the unit as missing again
 
 ### Requirement: Who writes not_needed
-The user SHALL write the `not_needed` entries. frip SHALL add one only when the user unticks a repository in the list of `frip setup --pr`, in a pull request, and SHALL never remove one.
+The user SHALL write the `not_needed` entries. frip SHALL add one only when the user unticks a repository in the list of `frip setup --pr`, in a pull request, or leaves a unit out of a repository that `frip new` makes, and SHALL never remove one.
 
 #### Scenario: Unit set up elsewhere
 - **WHEN** the user runs `frip setup`, `frip update`, `frip adopt` or `frip status` without unticking a repository
 - **THEN** no `not_needed` entry changes
+
+#### Scenario: Left out of a new repository
+- **WHEN** the user unticks `docs/license` in `frip new`
+- **THEN** the new `.fripouille.yml` has `not_needed: { .: [docs/license] }`
 
 ### Requirement: Required targets a component does not need
 Under `not_needed`, a required target SHALL be written `<strand>/<target>`, such as `make/test`. It declares that the component does without the target on purpose. When the component has a target it declares as not needed, `frip status` SHALL warn, naming both, and report the target as if it were not declared.
