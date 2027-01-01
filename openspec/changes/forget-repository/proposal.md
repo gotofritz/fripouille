@@ -2,28 +2,29 @@
 
 ## Why
 
-To stop managing a repository takes three steps today: delete and commit its `.fripouille.yml`, answer a question of `frip discover`, and edit the hub by hand (#39). For a repository that is archived on GitHub the first cannot even be pushed. But only the hub decides which repositories frip looks at, so one change there is enough.
+To stop managing a repository takes three steps today: delete and commit its `.fripouille.yml`, answer a question of `frip discover`, and edit the hub by hand (#39).
 
 ## What Changes
 
-- **`frip forget [<name>]`** takes a repository out of the hub and adds its folder to the ignored list, in one commit of the store:
+- **`frip forget` does all of it.** Run in a repository, it means that one. Elsewhere, such as in the root, it needs the name:
 
   ```console
   $ frip forget docs
-  forgot docs: ~/work/docs is ignored from now on
-  nothing in the folder changed. To take it back, run frip discover there
+  docs: delete ~/work/docs/.fripouille.yml, and ignore the folder from now on. Go ahead? [y/N] y
+  forgot docs. Commit the deletion there when you are ready
+  to take it back, run frip discover in the folder
   ```
 
-- **Without a name** it means the repository you are in.
+- **`--pr`** deletes the file in a pull request instead, as the other commands do, and leaves the folder alone. It merges by itself when the checks pass.
+- **`--yes`** asks nothing. Without a terminal it is required.
+- **The hub changes in one commit** of the store: the entry goes, and the folder is added to the ignored list.
 - **A folder that is gone** is only taken out of the hub. So this also ends the "missing" report after a repository was deleted.
-- **Nothing in the repository changes**, and nothing on GitHub. It works the same for one that is archived.
-- **In an ignored repository**, `status`, `setup`, `update` and `adopt` say that it is ignored and how to take it back. Today each does something else there.
 - **Answering "ignore" in `frip discover`** also removes an entry the hub still has for that folder.
 
 Not part of this:
 
-- Deleting the shared files or `.fripouille.yml`. They do no harm, and the repository can be taken back as it was.
-- Archiving the repository on GitHub, or noticing that it is archived.
+- Deleting the shared files, such as `mk/` and the rules for agents. They go on working, and now belong to the repository.
+- Archiving the repository on GitHub.
 - Several names at once.
 
 ## Capabilities
@@ -38,7 +39,6 @@ Not part of this:
 
 ## Impact
 
-- A thin command in `internal/cli`. `internal/hub` has the two operations already.
-- `internal/scan`: one check where a command finds the repository it is in.
+- A new command in `internal/cli`, and a small package for its steps. `internal/hub` and `internal/pulls` have the operations already: a pull request can delete a file.
 - The user guide: "Stop managing a repository" becomes one command.
 - Closes #39, which called it `frip ignore`.
