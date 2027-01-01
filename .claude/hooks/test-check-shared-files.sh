@@ -18,7 +18,7 @@ git -C "$REPO" -c user.name=t -c user.email=t@example.com commit -q --allow-empt
 
 managed() {
   cat >"$REPO/.fripouille.yml" <<'YML'
-# Created by frip discover.
+# Created by frip.
 components:
   .: {function: unknown}
 synced:
