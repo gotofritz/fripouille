@@ -70,6 +70,8 @@ func (o *online) repo(t *testing.T, name string, files map[string]string) string
 	t.Helper()
 	dir := o.world.repo(t, name, files)
 	git(t, o.remotes, "init", "-q", "--bare", filepath.Join("me", name+".git"))
+	// Or a push starts a gc there that outlives the test.
+	git(t, o.remotes, "-C", filepath.Join("me", name+".git"), "config", "receive.autogc", "false")
 	git(t, dir, "push", "-q", "origin", "HEAD:main")
 	o.hub.Instances[name] = hub.Instance{Path: dir}
 	if err := o.store.Commit(context.Background(), name, o.hub, nil); err != nil {

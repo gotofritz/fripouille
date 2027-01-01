@@ -73,6 +73,8 @@ func (g *github) publish(t *testing.T, dir string) {
 	t.Helper()
 	write(t, filepath.Join(g.root, "me", "x"), "")
 	git(t, g.root, "init", "-q", "--bare", g.bare())
+	// Or a push starts a gc there that outlives the test.
+	git(t, g.root, "-C", g.bare(), "config", "receive.autogc", "false")
 	git(t, dir, "remote", "add", "origin", "git@github.com:me/api.git")
 	push(t, dir)
 }

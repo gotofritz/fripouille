@@ -27,6 +27,8 @@ func newGitHubEnv(t *testing.T) (e env, bare string) {
 		dir := filepath.Join(e.root, name)
 		cleanRepo(t, dir)
 		gitIn(t, bare, "init", "-q", "--bare", "me/"+name+".git")
+		// Or a push starts a gc there that outlives the test.
+		gitIn(t, bare, "-C", "me/"+name+".git", "config", "receive.autogc", "false")
 		gitIn(t, dir, "remote", "add", "origin", "git@github.com:me/"+name+".git")
 		gitIn(t, dir, "push", "-q", "origin", "HEAD:main")
 	}

@@ -38,34 +38,10 @@ func TestLoad_components(t *testing.T) {
 	}
 }
 
-func TestLoad_functions(t *testing.T) {
-	f, warnings := instance.Load(project(t, `components:
-  cli: { function: cli }
-  app: { function: app }
-  ext: { function: browser-extension }
-  django: { function: django-app }
-  fastapi: { function: fastapi-app }
-  spa: { function: spa }
-  infra: { function: unknown }
-  both: { function: cli, tags: [htmx] }
-  new: { tags: [cli] }
-synced:
-  cli: { make/go: { version: 3, path: mk/go.mk } }
-not_needed:
-  app: [make/test]
-`))
-	want := map[string][]string{
-		"cli": {"cli"}, "app": {"app"}, "ext": {"browser-extension"}, "django": {"django"}, "fastapi": {"fastapi"},
-		"spa": nil, "infra": nil, "both": {"htmx"}, "new": {"cli"},
-	}
-	if !reflect.DeepEqual(f.Components, want) {
-		t.Errorf("components = %#v, want %#v", f.Components, want)
-	}
-	if f.Synced["cli"]["make/go"].Version != 3 || len(f.NotNeeded["app"]) != 1 {
-		t.Errorf("synced = %v, not needed = %v: want both read", f.Synced, f.NotNeeded)
-	}
-	if len(warnings) != 1 || !strings.Contains(warnings[0], "tags") || !strings.Contains(warnings[0], "function") {
-		t.Errorf("warnings = %q, want one saying that tags replaces function", warnings)
+func TestLoad_functionIsNoField(t *testing.T) {
+	f, warnings := instance.Load(project(t, "components:\n  .: { function: cli }\n"))
+	if len(f.Components["."]) != 0 || len(warnings) != 1 || !strings.Contains(warnings[0], "function not found") {
+		t.Errorf("components = %v, warnings = %q: want one naming the field, as for any other", f.Components, warnings)
 	}
 }
 
