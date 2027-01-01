@@ -384,7 +384,8 @@ agent can do that.
    It stays open, and its description lists the lines to add to `AGENTS.md` and the
    hooks to run from `.claude/settings.json`.
 
-2. **Add the imports** at the top of `AGENTS.md`.
+2. **Add the imports** at the top of `AGENTS.md`. From then on, `frip update` adds those of new
+   rules.
 
 3. **Take out of `AGENTS.md` what the shared rules now say.** Keep what is only about
    this repository: what it is for, its architecture, and where it differs from a
@@ -1108,9 +1109,9 @@ a first version of the files that are the repository's own when there are none: 
 `Makefile`, `AGENTS.md`, `CLAUDE.md` and `.claude/settings.json`, the files that use the
 [tool settings](#tool-settings), or the `README.md` and guides.
 
-- **What is there stays.** frip leaves your `Makefile` or `AGENTS.md` alone, and prints the
-  lines to add. The blocks of [the tool settings](#tool-settings) go in files that are
-  there, and change no other line.
+- **What is there stays.** frip leaves your `Makefile` alone, and prints the lines to add.
+  The imports of [your `AGENTS.md`](#agent-setup) and the blocks of
+  [the tool settings](#tool-settings) go in files that are there, and change no other line.
 - **A file of a unit that is there and not recorded is replaced** by the shared one, and the
   plan names it. Two are left alone: a licence, and a shared include, which `frip adopt`
   records.
@@ -1187,8 +1188,8 @@ signed in with `gh auth login`.
 - **One pull request at a time.** A repository where one from `frip update`,
   `frip provision`, `frip adopt`, `frip discover` or `frip forget` is still open is skipped, and
   frip prints its address.
-- **What is left for you is in its description**, such as the lines for your `Makefile` or
-  `AGENTS.md`. Add them on its branch before you merge.
+- **What is left for you is in its description**, such as the lines for your `Makefile`
+  or a hook for `.claude/settings.json`. Add them on its branch before you merge.
 
 A pull request stays open for you, with the reason, when:
 
@@ -1756,10 +1757,14 @@ CLAUDE.md                      one line, @AGENTS.md
 ```
 
 - **The repository's own text wins** where it differs from a shared rule.
-- **frip never edits an `AGENTS.md`, a `CLAUDE.md` or a `.claude/settings.json` that is
-  there.** `frip update` writes the first ones, and otherwise gives you the lines
-  to add. `frip status` looks only for those lines: it does not read what else the files
-  say.
+- **`frip update` adds the import of each rule it adds**, below the imports that are there,
+  and changes no other line. When nothing else is left for you, the pull request merges by
+  itself. Look later whether your own text now repeats the rule. An `AGENTS.md` that
+  imports no shared rule yet, or that is a link, is left to you: frip gives you the lines.
+- **frip never edits a `CLAUDE.md` or a `.claude/settings.json` that is there.**
+  `frip update` writes the first ones, and otherwise gives you what to add.
+- **`frip status` names the imports and hooks that are missing**, also those of older rules,
+  which `frip update` does not add. It does not read what else the files say.
 - **To do without a unit**, write it under `not_needed` in
   [the instance file](#the-instance-file).
 - **Declare the [tags](#tags)** that frip does not detect: a Python tool without

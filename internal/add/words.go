@@ -44,6 +44,9 @@ func (p Plan) Lines() []string {
 	if len(p.Blocks) > 0 {
 		out = append(out, "puts a block in "+And(p.Blocks)+", and changes no other line")
 	}
+	for _, l := range p.Filled {
+		out = append(out, "adds "+And(l.Lines)+" to "+l.File+", and changes no other line")
+	}
 	return append(out, p.changes()...)
 }
 
@@ -78,13 +81,16 @@ func (p Plan) LeaveOpen() string {
 	return strings.Join(why, "; ")
 }
 
-// Left is the part of a pull request's description with what the user has to
-// do on its branch.
+// Left is the part of a pull request's description with what the user may do
+// at any time, and what they have to do on its branch.
 func (p Plan) Left() string {
-	if len(p.Leave) == 0 {
-		return ""
-	}
 	var b strings.Builder
+	for _, l := range p.Filled {
+		fmt.Fprintf(&b, "\n%s may now repeat what the shared files say. Take that out when it suits you: this pull request does not wait for it.\n", l.File)
+	}
+	if len(p.Leave) == 0 {
+		return b.String()
+	}
 	b.WriteString("\nThis is left for you, on this branch, before you merge.\n")
 	for _, m := range p.Leave {
 		fmt.Fprintf(&b, "\n%s\n\n~~~~\n%s\n~~~~\n", m.Title, strings.TrimRight(m.Text, "\n"))

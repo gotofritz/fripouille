@@ -18,7 +18,6 @@ import (
 	"github.com/gotofritz/fripouille/internal/gitx"
 	"github.com/gotofritz/fripouille/internal/instance"
 	"github.com/gotofritz/fripouille/internal/pulls"
-	"github.com/gotofritz/fripouille/internal/scan"
 	"github.com/gotofritz/fripouille/internal/update"
 )
 
@@ -75,10 +74,10 @@ func newUpdateCmd(deps updateDeps) *cobra.Command {
 		Short: "Bring repositories to the latest units and add what they lack, on a new branch",
 		Long: "Update merges each managed unit that is behind the store's latest version\n" +
 			"into the repository's committed files, adds the units that frip status lists as\n" +
-			"missing, with a first version of the files they need, and commits all of it on a\n" +
-			"new branch frip/update-<date>-<n>. Your checked-out branch, index and files are\n" +
-			"not changed, and nothing is pushed. Inside an instance it updates that one,\n" +
-			"elsewhere every instance under the root.\n\n" +
+			"missing, with a first version of the files they need and the import of a new rule in\n" +
+			"AGENTS.md, and commits all of it on a new branch frip/update-<date>-<n>. Your\n" +
+			"checked-out branch, index and files are not changed, and nothing is pushed. Inside\n" +
+			"an instance it updates that one, elsewhere every instance under the root.\n\n" +
 			"A strand, or a strand and a unit, limits it to those, and --component to one\n" +
 			"component.\n\n" +
 			"On a terminal it first lists what it would add. Untick what a repository can do\n" +
@@ -395,7 +394,7 @@ func renderPlan(cmd *cobra.Command, opts update.Options, ip update.InstancePlan)
 		fmt.Fprintf(&b, "  warning: %s\n", warning)
 	}
 	for _, p := range sortedPaths(ip.Files) {
-		if _, added := ip.Added.Files[p]; added && !edited(ip.Added, p) {
+		if _, added := ip.Added.Files[p]; added && p != instance.FileName && !ip.Added.Edits(p) {
 			continue
 		}
 		d, err := opts.Git.Diff(cmd.Context(), p, ip.Old[p], ip.Files[p])
@@ -410,12 +409,6 @@ func renderPlan(cmd *cobra.Command, opts update.Options, ip update.InstancePlan)
 	}
 	_, err := io.WriteString(cmd.OutOrStdout(), b.String())
 	return err
-}
-
-// edited reports whether p changes a file of the repository's own that is there.
-func edited(added add.Plan, p string) bool {
-	return p == instance.FileName || slices.Contains(added.Blocks, p) ||
-		slices.ContainsFunc(added.Again, func(r scan.Reworked) bool { return r.File == p })
 }
 
 func sortedPaths(m map[string][]byte) []string {

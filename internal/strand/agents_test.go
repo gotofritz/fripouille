@@ -204,6 +204,42 @@ func TestAgents_gaps(t *testing.T) {
 	}
 }
 
+// @openspec strand-agents#import-added
+// @openspec strand-agents#several-rules
+// @openspec strand-agents#imports-in-a-list
+// @openspec strand-agents#example-further-down
+func TestAgents_fill(t *testing.T) {
+	const tdd, cli, htmx = "@.agents/rules/tdd.md", "@.agents/rules/cli.md", "@.agents/rules/htmx.md"
+	f, ok := wirer(t).(strand.Filler)
+	if !ok {
+		t.Fatal("agents strand is not a Filler")
+	}
+	for name, tt := range map[string]struct {
+		content string
+		missing []string
+		want    string // "" when it is for the user
+	}{
+		"one":                  {"# x\n\n" + tdd + "\n\nOurs\n", []string{cli}, "# x\n\n" + tdd + "\n" + cli + "\n\nOurs\n"},
+		"several":              {tdd + "\nOurs\n", []string{cli, htmx}, tdd + "\n" + cli + "\n" + htmx + "\nOurs\n"},
+		"list and CRLF":        {"x\r\n  - " + tdd + "\r\n\r\nOurs\r\n", []string{cli}, "x\r\n  - " + tdd + "\r\n  - " + cli + "\r\n\r\nOurs\r\n"},
+		"example further down": {tdd + "\n\n~~~\n" + tdd + "\n~~~\n", []string{cli}, tdd + "\n" + cli + "\n\n~~~\n" + tdd + "\n~~~\n"},
+		"no newline at end":    {"x\n" + tdd, []string{cli, htmx}, "x\n" + tdd + "\n" + cli + "\n" + htmx},
+		"CRLF, none at end":    {"x\r\n" + tdd, []string{cli}, "x\r\n" + tdd + "\r\n" + cli},
+		"own import first":     {"@docs/a.md\n" + tdd + "\n@docs/b.md\n", []string{cli}, "@docs/a.md\n" + tdd + "\n" + cli + "\n@docs/b.md\n"},
+		"no imports":           {"# x\nSee " + tdd + "\n@docs/a.md\n", []string{cli}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, ok := f.Fill(strand.Gap{File: "AGENTS.md", Missing: tt.missing}, tt.content)
+			if ok != (tt.want != "") || ok && got != tt.want {
+				t.Errorf("Fill() = %q, %v, want %q", got, ok, tt.want)
+			}
+		})
+	}
+	if _, ok := f.Fill(strand.Gap{File: ".claude/settings.json", Missing: []string{"x.sh"}}, tdd+"\n"); ok {
+		t.Error("the settings of Claude Code are not left to the user")
+	}
+}
+
 func TestAgents_starters(t *testing.T) {
 	w := wirer(t)
 	units := []string{"common", "deai", "openspec", "python", "tdd", "troglodyte"}

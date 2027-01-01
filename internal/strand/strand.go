@@ -239,6 +239,13 @@ type Wirer interface {
 	Starters(units []string, read func(file string) string) map[string]string
 }
 
+// Filler is a Wirer that can put some of its gaps right.
+type Filler interface {
+	// Fill is content, the text of g.File, with what g says it lacks and no
+	// other change. It is false when that is for the user to do.
+	Fill(g Gap, content string) (string, bool)
+}
+
 // Documents says what is wrong with the documents that a repository writes
 // itself.
 type Documents struct {

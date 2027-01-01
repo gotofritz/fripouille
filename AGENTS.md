@@ -95,7 +95,8 @@ component search does not look there. The agents units are one row each in the t
 work only when a file of the repository's own names them implement `Wirer` (agents: imports in
 `AGENTS.md`, hooks in `.claude/settings.json`; tooling: the files in `tooling_own.go`): `Gaps` says which lines are missing, for `status`
 (`lacks`) and `add`, and `Starters` gives the first of such files (tooling: also those in
-`tooling_python.go`, which use no unit). The tooling units (`internal/strand/tooling.go`, one row each)
+`tooling_python.go`, which use no unit). One that is also a `Filler` puts some gaps right itself: agents adds the
+imports of the rules added now below the first run of them, the only change `add` makes to such a file besides blocks. The tooling units (`internal/strand/tooling.go`, one row each)
 belong to components, so a `Wirer` is asked about each component, with paths from its folder.
 Three of them are blocks (`strand.Block`, in `block.go`): lines between two markers in a file of the
 repository's own, which belong to component `.` (`strand.OfRepository`). A version holds those lines only:
