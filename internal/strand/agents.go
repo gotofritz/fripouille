@@ -85,6 +85,7 @@ func agentsUnits() []agentsUnit {
 		mode("troglodyte"),
 		mode("ponytail"),
 		{name: "deai", skill: true},
+		{name: "share-improvement", skill: true},
 		{name: "go", rule: true, languages: []string{"go"}},
 		{name: "python", rule: true, languages: []string{"python"}},
 		{name: "rust", rule: true, languages: []string{"rust"}},

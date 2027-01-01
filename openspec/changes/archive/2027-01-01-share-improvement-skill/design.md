@@ -59,15 +59,17 @@ A change travels in three steps:
 
 1. You edit the shared file in this repository, and the user merges that.
 2. `frip adopt`, run here, makes this copy the new version for everyone.
-3. `frip update` opens a pull request with it in each of the other repositories.
+3. `frip update` opens a pull request with it in each repository that has the
+   file, or should have it.
 
 If there is no `.fripouille.yml`, this repository shares nothing: say so, and
 stop.
 
 ## Before you start
 
-If the user asked for this, they agreed to the change to the shared file. If it
-is your own idea, propose it in one sentence and wait.
+If the user asked for this, they agreed to the change to the shared file, also
+where the file says not to edit it here. If it is your own idea, propose it in one
+sentence and wait.
 
 ## 1. Find the lesson
 
@@ -97,9 +99,10 @@ to run this here and merge the pull request it opens:
 frip update agents <name> --pr
 ```
 
-Carry on with the rest of your work. Once it is merged, merge the default branch
-into yours, add the line `@.agents/rules/<name>.md` to `AGENTS.md` if it is not
-there, and go on with step 3.
+Show them the text you would add, so that the lesson is not lost. The pull request
+in progress does not wait for this, and its description says nothing about it yet.
+Once frip's is merged, go on with step 3, from the default branch as it is then.
+Add the line `@.agents/rules/<name>.md` to `AGENTS.md` if it is not there.
 
 If frip says there is no such name, or the subject is neither a language, a tag
 nor in the table, **no shared file fits**. Put the lesson in this repository's
@@ -114,31 +117,30 @@ nor in the table, **no shared file fits**. Put the lesson in this repository's
   none of its files, classes or functions.
 - What is true only here goes in this repository's `AGENTS.md`.
 
-> In this repository: `_log.html` loses `#log-list`'s scrollTop after a delete.
+> In this repository: `test_day_log` fails after midnight, because `session.py`
+> calls `datetime.now()`.
 >
-> Shared: A swap keeps the user's place. When it replaces a scrolling list,
-> restore the scroll position, or swap only the row that changed.
+> Shared: Tests never read the real clock: pass the time in.
 
 ## 4. Put it in a pull request
 
-Use the one in progress, if the lesson comes from it. Otherwise open one of its
-own. Add to its description:
+Use the one in progress, if the lesson comes from it and it is still open.
+Otherwise open one of its own. Commit and push the change, and add to the
+description:
 
 ````text
 ## After the merge
 
 This changes a file shared with my other repositories: `<file>`. <The lesson in one sentence>.
 
-1. Here: `git switch <default branch> && git pull && frip adopt <name, as two words> --pr`, which makes it the version for all of them
-2. When that is merged, in the folder with all the repositories: `frip update --pr`, which opens a pull request in each
+1. Here: `git switch <default branch> && git pull && frip adopt <name, as two words> --pr`, which makes it the version for all of them. If it says to update first, run `frip update <name, as two words> --pr`, merge that, and try again
+2. When that is merged, in the folder with all the repositories: `frip update --pr`, which opens a pull request in each one that has the file
 ````
 
 ## 5. Tell the user
 
 Give them the new text, the pull request and the two commands, with the names
-filled in. Add: if `frip adopt` says to update first, this repository had an old
-version of the file. Run `frip update <name, as two words> --pr`, merge it, and run
-`frip adopt` again.
+filled in.
 
 Don't run `frip adopt` or `frip update` yourself: they affect every repository.
 `````

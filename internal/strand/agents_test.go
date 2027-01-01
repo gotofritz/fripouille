@@ -71,6 +71,7 @@ func TestAgents_units(t *testing.T) {
 		},
 		"common":            {".agents/rules/common.md", ".claude/hooks/check-branch-name.sh", ".claude/hooks/check-shared-files.sh"},
 		"cli":               {".agents/rules/cli.md"},
+		"share-improvement": {".agents/skills/share-improvement/SKILL.md", ".claude/skills/share-improvement"},
 		"django":            {".agents/rules/django.md"},
 		"fastapi":           {".agents/rules/fastapi.md"},
 		"browser-extension": {".agents/rules/browser-extension.md"},
@@ -110,7 +111,7 @@ func TestAgents_units(t *testing.T) {
 
 func TestAgents_expected(t *testing.T) {
 	uz := agentsUnits(t)
-	everywhere := []string{"common", "deai", "openspec", "ponytail", "tdd", "troglodyte"}
+	everywhere := []string{"common", "deai", "openspec", "ponytail", "share-improvement", "tdd", "troglodyte"}
 	for _, tt := range []struct {
 		place strand.Place
 		more  []string
@@ -131,7 +132,7 @@ func TestAgents_expected(t *testing.T) {
 			t.Errorf("Expected(%+v) = %v, want %v", tt.place, got, want)
 		}
 	}
-	want := []string{"browser-extension", "cli", "common", "deai", "django", "fastapi", "go", "htmx", "openspec", "ponytail", "python", "rust", "starlette", "swift", "tdd", "troglodyte", "typescript"}
+	want := []string{"browser-extension", "cli", "common", "deai", "django", "fastapi", "go", "htmx", "openspec", "ponytail", "python", "rust", "share-improvement", "starlette", "swift", "tdd", "troglodyte", "typescript"}
 	if got := uz.UnitNames(known); !reflect.DeepEqual(got, want) {
 		t.Errorf("UnitNames() = %v, want %v", got, want)
 	}
@@ -184,7 +185,7 @@ func TestAgents_gaps(t *testing.T) {
 			[]string{"troglodyte"}, map[string]string{settings: ".claude/hooks/troglodyte-activate.sh .claude/hooks/troglodyte-mode-tracker.sh"},
 			map[string][]string{},
 		},
-		"skill only": {[]string{"deai"}, nil, map[string][]string{}},
+		"skill only": {[]string{"deai", "share-improvement"}, nil, map[string][]string{}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got := map[string][]string{}
