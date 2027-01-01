@@ -57,7 +57,9 @@ type Options struct {
 	Cwd string
 	// Component is the path of the only component to set up; "" means all.
 	Component string
-	Strand    strand.Strand
+	// Strand is the strand to set up; nil means every one, without the units
+	// that need something outside the repository.
+	Strand strand.Strand
 	// Unit is the only unit to set up; "" means all of the strand's.
 	Unit   string
 	Config config.Config
@@ -177,21 +179,24 @@ func Make(ctx context.Context, opts Options) (Plan, error) {
 // pull requests. It skips an instance that needs the user for more than an
 // answer to the plan.
 func MakeAll(ctx context.Context, opts Options) ([]Plan, error) {
-	name := opts.Strand.Name()
 	switch {
+	case opts.Strand == nil && opts.Component != "":
+		return nil, errOneStrand
 	case opts.Component != "" && !strand.RepositoryWide(opts.Strand):
 		return nil, errors.New("--component is for one repository: run it there, without --all")
 	case opts.Component != "":
-		return nil, wholeRepository(name + " strand")
+		return nil, wholeRepository(opts.Strand.Name() + " strand")
 	}
 	h, err := opts.Store.Hub()
 	if err != nil {
 		return nil, err
 	}
 	// What would stop every instance stops here instead.
-	names, err := asked(opts, h)
-	if err != nil {
-		return nil, err
+	var names []string
+	if opts.Strand != nil {
+		if names, err = asked(opts, h); err != nil {
+			return nil, err
+		}
 	}
 	if err := opts.Pulls.GitHub.SignedIn(ctx); err != nil {
 		return nil, err
@@ -204,9 +209,9 @@ func MakeAll(ctx context.Context, opts Options) ([]Plan, error) {
 		opts.Outside.HCP = func() (HCP, error) { return client, nil }
 	}
 	opts.Outside.Pick = nil
-	command := "frip setup " + name
+	again := command(opts.Strand)
 	if opts.Unit != "" {
-		command += " " + opts.Unit
+		again += " " + opts.Unit
 	}
 
 	var plans []Plan
@@ -216,7 +221,7 @@ func MakeAll(ctx context.Context, opts Options) ([]Plan, error) {
 		if p.Subject == "" {
 			p.Subject = name
 		}
-		there := fmt.Sprintf("run %s --pr in %s", command, dir)
+		there := fmt.Sprintf("run %s --pr in %s", again, dir)
 		var no refusal
 		switch {
 		case errors.As(err, &no) && no.choice:
@@ -279,11 +284,14 @@ func fromGitHub(ctx context.Context, opts Options, h hub.Hub, dir string) (Plan,
 // makeIn plans for the instance in. start is where its pull request starts
 // from, nil for a local branch.
 func makeIn(ctx context.Context, opts Options, h hub.Hub, in scan.Located, start *pulls.Start) (Plan, error) {
+	if opts.Strand == nil {
+		return makeEvery(ctx, opts, h, in, start)
+	}
 	names, err := asked(opts, h)
 	if err != nil {
 		return Plan{}, err
 	}
-	f := filesPlanner{opts: opts, uz: opts.Strand.(strand.Unitizer), hub: h, in: in, from: start, comps: []string{"."}}
+	f := newFilesPlanner(opts, h, in, start, names)
 	f.inst, _ = instance.Parse([]byte(f.read(ctx, instance.FileName)))
 	wide := strand.RepositoryWide(opts.Strand)
 	named := path.Clean(filepath.ToSlash(opts.Component)) // "." also when empty
@@ -298,25 +306,11 @@ func makeIn(ctx context.Context, opts Options, h hub.Hub, in scan.Located, start
 			return Plan{}, err
 		}
 		f.comps = []string{comp}
-	case !wide:
-		// A folder comes before those in it.
-		for _, comp := range sortedKeys(in.Components) {
-			if comp != "." {
-				f.comps = append(f.comps, comp)
-			}
-		}
-	case named != ".":
+	case wide && named != ".":
 		return Plan{}, wholeRepository(opts.Strand.Name() + " strand")
 	}
 
 	p := Plan{Subject: in.Name}
-	for _, name := range names {
-		if stored(opts.Strand, name, h) {
-			f.names = append(f.names, name)
-		} else {
-			f.notStored = append(f.notStored, name)
-		}
-	}
 	if (wide || opts.Unit != "") && !slices.ContainsFunc(f.comps, func(comp string) bool {
 		return slices.ContainsFunc(f.names, func(n string) bool { return !f.notNeeded(comp, n) })
 	}) && len(f.names) > 0 {
@@ -340,8 +334,33 @@ func makeIn(ctx context.Context, opts Options, h hub.Hub, in scan.Located, start
 	case out.Renew || out.Org != "" || out.Workspace != "":
 		return Plan{}, errors.New("--renew, --org and --workspace are for github/settings, which is not set up here")
 	}
-	err = f.plan(ctx, &p, settings)
+	if err := f.fill(ctx, &p, settings); err != nil {
+		return p, err
+	}
+	err = f.plan(ctx, &p)
 	return p, err
+}
+
+// newFilesPlanner is the planner for the units called names of opts.Strand, in
+// all the components that can have them.
+func newFilesPlanner(opts Options, h hub.Hub, in scan.Located, start *pulls.Start, names []string) filesPlanner {
+	f := filesPlanner{opts: opts, uz: opts.Strand.(strand.Unitizer), hub: h, in: in, from: start, comps: []string{"."}}
+	if !strand.RepositoryWide(opts.Strand) && (opts.Unit == "" || !strand.OfRepository(opts.Strand, opts.Unit)) {
+		// A folder comes before those in it.
+		for _, comp := range sortedKeys(in.Components) {
+			if comp != "." {
+				f.comps = append(f.comps, comp)
+			}
+		}
+	}
+	for _, name := range names {
+		if stored(opts.Strand, name, h) {
+			f.names = append(f.names, name)
+		} else {
+			f.notStored = append(f.notStored, name)
+		}
+	}
+	return f
 }
 
 // asked are the names of the units to set up, whatever the instance: the one
@@ -388,6 +407,16 @@ func needsOutside(s strand.Strand, name string) bool {
 	_, needs := n.Needs(name)
 	return needs
 }
+
+// command is how the user sets s up; nil is every strand.
+func command(s strand.Strand) string {
+	if s == nil {
+		return "frip setup"
+	}
+	return "frip setup " + s.Name()
+}
+
+var errOneStrand = errors.New("--component is for one strand: name it, as in frip setup make --component ui")
 
 func wholeRepository(what string) error {
 	return fmt.Errorf("the %s belongs to the whole repository: leave --component out", what)

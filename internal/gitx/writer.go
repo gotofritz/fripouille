@@ -15,8 +15,9 @@ import (
 
 // Writer makes the few git writes frip does in a user's repository: new
 // objects, a commit built without touching the checkout, a new branch here
-// or on origin, a new worktree, and a fetch of one branch. It has no way to run any other git command, and it never
-// changes HEAD, the index or the working files of an existing checkout.
+// or on origin, a new worktree, a fetch of one branch, and a new repository.
+// It has no way to run any other git command, and it never changes HEAD, the
+// index or the working files of an existing checkout.
 // Hooks are off and commits are made by a fixed frip identity.
 type Writer struct {
 	r *Runner
@@ -110,7 +111,28 @@ func conflictRanges(merged string) []LineRange {
 	return ranges
 }
 
-// CommitFiles commits, on top of parent, files (slash-separated paths
+// Create makes dir, a folder that is there and is no repository yet, a
+// repository whose branch main has one commit, with files as in CommitFiles,
+// checked out.
+func (w *Writer) Create(ctx context.Context, dir string, files map[string][]byte, msg string) error {
+	if _, err := os.Lstat(filepath.Join(dir, ".git")); err == nil {
+		return fmt.Errorf("%s is a repository already", dir)
+	}
+	if _, err := w.run(ctx, dir, nil, nil, "-c", "init.defaultBranch=main", "init", "-q"); err != nil {
+		return err
+	}
+	commit, err := w.CommitFiles(ctx, dir, "", files, msg)
+	if err != nil {
+		return err
+	}
+	if err := w.CreateBranch(ctx, dir, "main", commit); err != nil {
+		return err
+	}
+	_, err = w.run(ctx, dir, nil, nil, "reset", "-q", "--hard")
+	return err
+}
+
+// CommitFiles commits, on top of parent (none when ""), files (slash-separated paths
 // relative to dir; nil content deletes the path), and returns the new
 // commit's id. It builds the tree in a temporary index, so the
 // repository's own index and working files are not read or changed, and
@@ -122,8 +144,12 @@ func (w *Writer) CommitFiles(ctx context.Context, dir, parent string, files map[
 	}
 	defer os.RemoveAll(tmp) //nolint:errcheck // best-effort cleanup of a temp folder
 	env := []string{"GIT_INDEX_FILE=" + filepath.Join(tmp, "index")}
-	if _, err := w.run(ctx, dir, env, nil, "read-tree", parent); err != nil {
-		return "", err
+	from := []string{}
+	if parent != "" {
+		from = []string{"-p", parent}
+		if _, err := w.run(ctx, dir, env, nil, "read-tree", parent); err != nil {
+			return "", err
+		}
 	}
 	paths := make([]string, 0, len(files))
 	for p := range files {
@@ -160,7 +186,8 @@ func (w *Writer) CommitFiles(ctx context.Context, dir, parent string, files map[
 	if err != nil {
 		return "", err
 	}
-	commit, err := w.run(ctx, dir, nil, nil, "commit-tree", strings.TrimSpace(tree), "-p", parent, "-m", msg)
+	args := append([]string{"commit-tree", strings.TrimSpace(tree), "-m", msg}, from...)
+	commit, err := w.run(ctx, dir, nil, nil, args...)
 	if err != nil {
 		return "", err
 	}

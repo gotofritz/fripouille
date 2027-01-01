@@ -46,12 +46,13 @@ internal/refresh/   the copies status found behind GitHub: which to pull, and wh
 internal/adopt/     orchestration: scan + strand + store -> new unit versions; with --pr and pulls, recorded in a pull request
 internal/pulls/      a commit on a new branch on GitHub and its pull request, and which ones merge by themselves; gitx writer + ghx
 internal/setup/     orchestration: scan + store + strand + gitx writer, and for github ghx + hcp -> a strand a repository lacks; with --pr and pulls, in a pull request
+internal/newrepo/   orchestration: store + setup + gitx writer -> a new repository with a bare manifest and the units it should have, in the hub
 internal/forget/    orchestration: store + gitx -> a repository out of the hub and its instance file deleted; with --pr and pulls, deleted in a pull request
 internal/update/    orchestration: store + strand + gitx writer -> merged units on a new branch; with --pr and pulls, on GitHub in a pull request
 ```
 
-`scan`, `status`, `refresh`, `adopt`, `setup`, `update`, `forget` and `store` sit above the leaf packages
-(`status`, `adopt` and `setup` use `scan`, and `refresh` uses `status`); the leaf packages do not depend on each other. Scan is read-only: it never writes under the root, never runs
+`scan`, `status`, `refresh`, `adopt`, `setup`, `newrepo`, `update`, `forget` and `store` sit above the leaf packages
+(`status`, `adopt` and `setup` use `scan`, `refresh` uses `status`, and `newrepo` uses `setup`); the leaf packages do not depend on each other. Scan is read-only: it never writes under the root, never runs
 anything from a project, and calls git only through `gitx` for read-only
 queries. Writing is a separate step in `cli` (the `discover` command): it
 creates a new repository's `.fripouille.yml` only with the user's consent or
@@ -124,7 +125,13 @@ in the same languages; units do not depend on that.
 `setup` plans everything first, as steps with a text, and `Apply` runs them in order
 and stops at a failure. The files of all components go in one commit: `filesPlanner` takes the outer folders
 first, and sees each component as the ones before it leave the branch. A step is left out of the plan when its result is there,
-so running it again finishes the rest. One function, `strand.Missing`, says which
+so running it again finishes the rest. Without a strand, `every.go` plans each one for the branch as the
+strands before it leave it (`filesPlanner.before`), all in memory, and leaves out the units with `Needs`.
+`setup.MakeFirst` is that plan for a repository that is not there yet, whose only files are those that
+`newrepo` gives it: the manifest (`newrepo/base.go`, kept to what the tools cannot do without) and the
+instance file. `newrepo` builds in a hidden folder in the root and renames it last, so that nothing half
+done has the new name. There are no templates or starter apps: an agent copies from a repository in use.
+One function, `strand.Missing`, says which
 units are missing, for `status` and `setup`. Starters (`strand.Makefile`,
 `strand.SettingsFiles`) are pure functions of plain data. The steps outside the
 repository and the settings' starters belong to units with `Needs`, not to the github
@@ -144,7 +151,7 @@ things there through `ghx.Writer` (set a variable, set a secret) and `hcp`.
 to a file, or put in an argument or an error: the HCP Terraform one goes to `gh` on
 standard input, and `gh` itself asks for the GitHub one.
 
-frip commits in two places only. The store (`internal/store`) runs
+frip commits in three places only. The store (`internal/store`) runs
 `init`, `add`, `reset` and `commit`, inside the store only, after
 checking it is clean, with hooks off and a fixed `frip` author. In users'
 repositories, only `setup`, `update`, `adopt --pr`, `discover --pr` and `forget --pr` commit, and only through `gitx.Writer`, whose
@@ -152,7 +159,8 @@ fixed methods make objects, a commit built in a temporary index, a new
 branch (refusing an existing one) and a new worktree: never a checkout, an
 index change or a working-file change, with hooks off and a fixed `frip`
 author. Its only push makes a new branch on `origin` (refusing an existing one),
-and only `internal/pulls` uses it. The read-only `Runner` has no write method. Every command except `init`, `doctor`, `version` and
+and only `internal/pulls` uses it. The third is a new repository, which `newrepo` makes with
+`gitx.Writer.Create`, in a folder that is no repository yet. The read-only `Runner` has no write method. Every command except `init`, `doctor`, `version` and
 `help` stops until the store exists. A unit is a shared include
 with its helper files (`make/go`), the repository's settings
 (`github/settings`), a shared workflow (`github/pr-title`) or a part of the agent setup (`agents/tdd`), and a version is a folder holding its files
@@ -174,8 +182,8 @@ requires checks, and one that changes a unit with a workflow (`strand.Needs`) on
 when the Terraform plan is empty. A setup's merges only when it just adds shared files (`setup.description.leaveOpen`), and one of `discover` never does.
 In doubt it stays open, with the reason.
 Over every repository, `cli` has the user choose from a list first (`choose.go`), without
-a terminal library. A repository unticked there gets `Plan.DoWithout`: the only place where frip
-writes `not_needed`.
+a terminal library. A repository unticked there gets `Plan.DoWithout`. That and the units left out of
+`frip new` are the only places where frip writes `not_needed`.
 
 Deterministic commands come first. Do not add a model call, an agent or a
 daemon outside an accepted OpenSpec change that is about adding one.
