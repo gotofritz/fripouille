@@ -51,4 +51,4 @@ Not part of this:
 - The first manifests, as pure functions, one for each language.
 - A new package that puts these together with `store`, `hub` and `instance`, and a thin command in `cli`, which asks. The checkbox list of `frip setup --pr` is used for units too.
 - The user guide ("Seed a new repository" becomes "Start a new repository"), the glossary and the Architecture section.
-- `copier-python-template` has no use after this, and can be archived.
+- `copier-python-template`, which was archived, has no other successor.

@@ -77,5 +77,4 @@ In the user guide, not printed by frip:
 
 ## Migration Plan
 
-1. After the merge, make the next real project with it, and adjust the text for the agent.
-2. Archive `copier-python-template`.
+After the merge, make the next real project with it, and adjust the text for the agent.
