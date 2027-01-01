@@ -15,10 +15,10 @@ Test first (see the `tdd` skill).
 - [ ] 2.2 `status` and `setup`: places with every tag; the summary and the verbose report
 - [ ] 2.3 `cli`: the summary line, the registration and its pull request
 
-## 3. The HTMX rule
+## 3. The HTMX and Starlette rules
 
-- [ ] 3.1 `agents/htmx` in the table, with its tests
-- [ ] 3.2 `.agents/rules/htmx.md`, and shorter `django.md` and `fastapi.md`; check that nothing they said is lost, and that `check-shared-files.sh` knows the file
+- [ ] 3.1 `agents/htmx` and `agents/starlette` in the table, with their tests
+- [ ] 3.2 `.agents/rules/htmx.md` and `starlette.md`, and shorter `django.md` and `fastapi.md`; check that nothing they said is lost, and that `check-shared-files.sh` knows the files
 
 ## 4. Integration
 

@@ -32,7 +32,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Agents units
-The agents units, held by component `.` for the whole instance, SHALL be `common`, `go`, `python`, `rust`, `swift`, `typescript`, `cli`, `django`, `fastapi`, `htmx`, `browser-extension`, `tdd`, `openspec`, `troglodyte`, `ponytail` and `deai`. A unit SHALL be its rule `.agents/rules/<name>.md`, its skills in `.agents/skills/` with their links in `.claude/skills/`, and its hooks in `.claude/hooks/`, where it has them. Its rule makes it exist or, without one, the `SKILL.md` of its name.
+The agents units, held by component `.` for the whole instance, SHALL be `common`, `go`, `python`, `rust`, `swift`, `typescript`, `cli`, `django`, `fastapi`, `starlette`, `htmx`, `browser-extension`, `tdd`, `openspec`, `troglodyte`, `ponytail` and `deai`. A unit SHALL be its rule `.agents/rules/<name>.md` and, where it has them, its skills in `.agents/skills/` with their links in `.claude/skills/`, and its hooks in `.claude/hooks/`. Its rule makes it exist or, without one, its `SKILL.md`.
 
 #### Scenario: Skill with its rule and hook
 - **WHEN** an instance has `.agents/rules/tdd.md`, `.agents/skills/tdd/SKILL.md`, `.agents/skills/tdd/references/more.md`, the link `.claude/skills/tdd` and `.claude/hooks/check-tdd.sh`
@@ -51,15 +51,15 @@ The agents units, held by component `.` for the whole instance, SHALL be `common
 - **THEN** the file belongs to no unit
 
 ### Requirement: Who should have which agents unit
-An instance SHALL be expected to have a unit named after a language when one of its components is in that language, and each of the units `cli`, `django`, `fastapi`, `htmx` and `browser-extension` when one of its components has the tag of that name. It SHALL be expected to have every other unit always.
+An instance SHALL be expected to have a unit named after a language when one of its components is in that language, and each of the units `cli`, `django`, `fastapi`, `starlette`, `htmx` and `browser-extension` when one of its components has the tag of that name. It SHALL be expected to have every other unit always.
 
 #### Scenario: FastAPI app
-- **WHEN** the hub has versions of every agents unit, and `music-tools` has one component, in Python and declared with the tags `fastapi` and `htmx`, and none of the units
-- **THEN** `fastapi`, `htmx` and `python` are among the units it is missing, and `django` is not
+- **WHEN** the hub has versions of every agents unit, and `music-tools` has one component, in Python and declared with the tags `fastapi`, `starlette` and `htmx`, and none of the units
+- **THEN** `fastapi`, `starlette`, `htmx` and `python` are among the units it is missing, and `django` is not
 
 #### Scenario: Command line with a web page
-- **WHEN** the hub has versions of every agents unit, and `miyagi` has one component, in Python and declared with the tags `cli` and `htmx`, and none of the units
-- **THEN** `cli`, `htmx` and `python` are among the units it is missing, and neither `django` nor `fastapi` is
+- **WHEN** the hub has versions of every agents unit, and `miyagi` has one component, in Python and declared with the tags `cli`, `starlette` and `htmx`, and none of the units
+- **THEN** `cli`, `starlette`, `htmx` and `python` are among the units it is missing, and neither `django` nor `fastapi` is
 
 #### Scenario: Browser extension
 - **WHEN** the hub has versions of every agents unit, `anklipper` has a component in TypeScript with `wxt.config.ts`, `site` has one in TypeScript without tags, and neither has any of the units

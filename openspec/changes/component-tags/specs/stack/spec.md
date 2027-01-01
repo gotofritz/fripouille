@@ -54,7 +54,7 @@ An unreadable or invalid `.fripouille.yml`, an unknown key in it, or an unknown 
 - **THEN** a warning names the project's `.fripouille.yml`, its components come from detection only, and the other projects are discovered as usual
 
 ### Requirement: Known tags
-The tags SHALL be `app`, `browser-extension`, `cli`, `django`, `fastapi` and `htmx`. frip SHALL know a tag only when a unit is for components that have it. One that no rule detects MAY be declared.
+The tags SHALL be `app`, `browser-extension`, `cli`, `django`, `fastapi`, `htmx` and `starlette`. frip SHALL know a tag only when a unit is for components that have it. One that no rule detects MAY be declared.
 
 #### Scenario: Several things at once
 - **WHEN** component `.` has only `pyproject.toml` and `uv.lock`, and `.fripouille.yml` declares `.: { tags: [cli, htmx] }`
