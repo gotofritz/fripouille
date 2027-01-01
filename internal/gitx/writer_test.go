@@ -190,3 +190,35 @@ func TestDiff(t *testing.T) {
 		t.Errorf("diff of a deleted file = %q, %v", out, err)
 	}
 }
+
+func TestCreate(t *testing.T) {
+	ctx := context.Background()
+	w := gitx.NewWriter(gitx.NewRunner())
+	dir := filepath.Join(t.TempDir(), "new")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	files := map[string][]byte{"go.mod": []byte("module x\n"), ".agents/a.md": []byte("a\n"), "link": gitx.Link(".agents/a.md")}
+	if err := w.Create(ctx, dir, files, "chore: start"); err != nil {
+		t.Fatal(err)
+	}
+	if got := gitOut(t, dir, "log", "--format=%s %an %P", "main"); got != "chore: start frip \n" {
+		t.Errorf("log = %q", got)
+	}
+	if got := gitOut(t, dir, "symbolic-ref", "--short", "HEAD") + gitOut(t, dir, "status", "--porcelain"); got != "main\n" {
+		t.Errorf("branch and status = %q", got)
+	}
+	// What is committed: the status says that the folder is the same, and on
+	// Windows git may check a link out as a file.
+	for p, want := range files {
+		if got, err := gitx.NewRunner().FileAt(ctx, dir, "main", p); err != nil || string(got) != string(want) {
+			t.Errorf("%s = %q, %v; want %q", p, got, err, want)
+		}
+	}
+	if err := w.Create(ctx, dir, files, "again"); err == nil || !strings.Contains(err.Error(), "is a repository already") {
+		t.Errorf("again: error = %v", err)
+	}
+	if got := gitOut(t, dir, "rev-list", "--count", "main"); got != "1\n" {
+		t.Errorf("commits = %q", got)
+	}
+}

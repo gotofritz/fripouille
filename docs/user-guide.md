@@ -23,7 +23,7 @@ it works, how to do the usual tasks, and what each command does.
   - [Give a repository its documents](#give-a-repository-its-documents)
   - [Improve something once and copy it everywhere](#improve-something-once-and-copy-it-everywhere)
   - [Resolve an update conflict](#resolve-an-update-conflict)
-  - [Seed a new repository](#seed-a-new-repository)
+  - [Start a new repository](#start-a-new-repository)
   - [Ask questions with yq](#ask-questions-with-yq)
   - [Leave a repository out](#leave-a-repository-out)
   - [Stop managing a repository](#stop-managing-a-repository)
@@ -31,6 +31,7 @@ it works, how to do the usual tasks, and what each command does.
 - [Commands](#commands)
   - [frip init](#frip-init)
   - [frip discover](#frip-discover)
+  - [frip new](#frip-new)
   - [frip status](#frip-status)
   - [frip setup](#frip-setup)
   - [frip adopt](#frip-adopt)
@@ -549,25 +550,36 @@ sets, or define that target in the `Makefile`.
 
 If the new version removed helper files, delete them by hand: `cp` does not.
 
-### Seed a new repository
+### Start a new repository
 
-[TBD] There is no command that creates a repository from templates yet
-([#17](https://github.com/gotofritz/fripouille/issues/17)). For now:
+`frip new` makes the repository with the shared files, and an agent or you put the code in.
+There is no template: a repository that you use and improve is a better example than one
+that nobody runs.
 
-1. Create the repository with its manifest (`go.mod`, `package.json`, ...) and
-   make a first commit.
-2. Run `frip discover` and answer `c` to register it. Check the [tags](#tags) in
-   `.fripouille.yml`, and commit the file.
-3. Run `frip setup make`. With no old targets to move, all that is left is to give
-   the settings the new `Makefile` asks for, such as `BIN`.
-4. If the repository is on GitHub and public, run `frip setup github` too, for its
-   [GitHub settings](#github-settings) and [shared workflows](#shared-workflows).
-5. If you work with coding agents, run `frip setup agents` for the
-   [shared rules, skills and hooks](#agent-setup).
+1. Make it, with its language and [tags](#tags):
 
-6. Run `frip setup tooling` for the [tool settings](#tool-settings): those of its language, and
-   the shared lines of `.gitignore` and `.pre-commit-config.yaml`. In Python you also get a first `pytest.toml`,
-   `.coveragerc.toml` and `ty.toml`.
+   ```bash
+   frip new other-tool go cli
+   ```
+
+   `frip new` alone asks for both, and lists the units for you to untick.
+2. Start your agent in the new folder, and name the repository to follow. For example:
+
+   > Read `~/work/timbuktu`. Start an app here that is built the same way: layout, commands,
+   > configuration, tests. Leave out everything about what timbuktu does. Copy no data,
+   > secrets or history. Follow `AGENTS.md`, fill in the `Makefile` and the documents, and
+   > stop when `make qa` passes.
+
+   The shared rules, skills and hooks are there already, so the agent works by them from
+   the start. Until there is code, `make qa` fails.
+3. Commit the code, and put the repository on GitHub with the command that `frip new` printed:
+
+   ```bash
+   gh repo create other-tool --public --source . --push
+   ```
+
+4. Run `frip setup github` for its [GitHub settings](#github-settings). Do this after the first
+   push: once they are in use, `main` takes pull requests only.
 
 From then on `frip update` keeps it current, like the others.
 
@@ -698,6 +710,7 @@ until the store exists, and tell you to run `frip init`.
 |---|---|---|
 | [`frip init`](#frip-init) | set frip up on this machine | the store, sometimes the config |
 | [`frip discover`](#frip-discover) | find repositories and register new ones | the hub, and new `.fripouille.yml` files you agree to; with `--pr`, a branch and a pull request on GitHub instead of each file |
+| [`frip new`](#frip-new) | make a new repository with the units it should have | the repository, and the hub |
 | [`frip status`](#frip-status) | show how the repositories compare | nothing; with `--pull`, it first pulls the default branch of old copies |
 | [`frip setup`](#frip-setup) | give a repository the units it is missing | a new branch in the repository; for GitHub settings, also a workspace in HCP Terraform, and Actions variables and secrets; with `--pr`, a branch and a pull request on GitHub instead |
 | [`frip adopt`](#frip-adopt) | make a repository's units the next version | the store, the repository's `.fripouille.yml`; with `--pr`, a branch and a pull request on GitHub instead of that file |
@@ -848,6 +861,37 @@ With yq, for example to list the new projects:
 ```bash
 frip discover | yq '.by_project | with_entries(select(.value.status == "new")) | keys'
 ```
+
+### `frip new`
+
+```bash
+frip new                                  # asks for everything
+frip new other-tool go cli                # a name, a language and any tags
+frip new shop python django htmx
+frip new notes none                       # a repository without code
+frip new other-tool go cli --without docs/license,github/release-go
+```
+
+The language is `go`, `javascript`, `python`, `rust`, `swift`, `typescript` or `none`, and the
+[tags](#tags) are those that frip knows. The name has lower-case letters, digits, `-` and `_`,
+starts with a letter, and can have dots when the language is `none`.
+
+frip makes the repository in the hub's root, or in `<name>/<root_subpath>` if the
+[config](#the-config) has one, and records it in the hub. It has one commit on `main`, with:
+
+- **the manifest**, with no more than its tools need, such as a `go.mod` with the module and
+  the version of Go. The module's owner and the version come from your other repositories.
+- **the units** that [`frip setup`](#frip-setup) would add, with their first files, such as
+  the `Makefile`, `AGENTS.md` and `README.md`. The [GitHub settings](#github-settings) come
+  later, because they need the repository on GitHub.
+- **`.fripouille.yml`**, with the tags and the version of each unit.
+
+On a terminal frip asks for what you leave out, and lists the units. Type a number to untick one,
+as [here](#choosing-the-repositories), and press Enter to go on. Without a terminal, or with
+`--yes`, it asks nothing and adds them all. A unit that you untick or name in `--without` goes under
+`not_needed`, so that `frip status` does not call it missing.
+
+It uses no network, and ends with what to do next. If it fails or you stop it, no folder is left.
 
 ### `frip status`
 
@@ -1019,9 +1063,11 @@ not run the repository's git hooks.
 
 ### `frip setup`
 
-`frip setup <strand>` gives the repository you are in a strand:
+`frip setup` gives the repository you are in the units it is missing, of every strand or of one:
 
 ```bash
+cd ~/work/worker && frip setup         # every strand, in one commit
+frip setup --pr                        # the same in a pull request; in the root, for every repository
 cd ~/work/worker && frip setup make    # every component of it
 frip setup make --component ui         # only one component
 frip setup github                      # shared workflows, and the settings with what they need
@@ -1033,6 +1079,9 @@ frip setup tooling gitignore           # the shared lines of .gitignore
 frip setup make --pr                   # open a pull request instead
 frip setup github --pr                 # in the root: every repository that lacks something
 ```
+
+Without a strand, it leaves out the [GitHub settings](#github-settings), which need more than
+files, and names the command for them.
 
 For make and tooling it looks at every component of the repository, whatever folder you
 are in, so it offers what `frip status` lists as missing. `--component server` does only
@@ -1046,7 +1095,7 @@ first version of the files that are its own when there are none: the `Makefile`,
 `infra/main.tf` and `infra/imports.tf`, `AGENTS.md`, `CLAUDE.md` and
 `.claude/settings.json`, the files that use the [tool settings](#tool-settings), or the
 `README.md` and guides. All of it is one commit on a new branch, such as
-`frip/setup-make`, made as [`frip update`](#frip-update)
+`frip/setup-make`, or `frip/setup` for every strand, made as [`frip update`](#frip-update)
 makes its own: nothing you have checked out changes, and nothing is pushed.
 
 On a terminal frip lists everything it will do, including the files it replaces, and
@@ -1064,7 +1113,7 @@ What `frip setup github` does outside the repository, and its options, is under
 
 #### Setup pull requests
 
-`frip setup <strand> --pr` opens a pull request with what the repository is missing. As
+`frip setup --pr`, with or without a strand, opens a pull request with what the repository is missing. As
 with [`frip update --pr`](#pull-requests), it starts from GitHub's default branch,
 leaves your copy as it is, asks once, and needs `gh`, signed in.
 
