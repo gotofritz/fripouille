@@ -115,7 +115,7 @@ An older frip refuses `tags`, and a strict new one would refuse `function` and l
    | crm-jobs, nutrisho `server` | `django`, `htmx` |
    | anklipper, nutrisho `extension` | `browser-extension` |
    | luthor `App` | `app` |
-   | copier-python-template, gotofritz.github.io, luthor `.`, every `infra` | none (`{}`) |
+   | gotofritz.github.io, luthor `.`, every `infra` | none (`{}`) |
 
 3. `frip setup agents --pr`, for the rules that are missing now, then `frip update`.
 4. Stop reading `function` (#116).

@@ -53,7 +53,7 @@ None.
 - `internal/stack`, `instance`, `report`, `scan`, `strand`, `status`, `setup` and `cli`: a list where there was one name.
 - `.agents/rules/htmx.md` and `starlette.md`, and the sections it replaces in `django.md` and `fastapi.md`.
 - The user guide, the glossary (**tag** in place of **function**, **group**) and the Architecture section.
-- The `.fripouille.yml` of 13 repositories, each in a small pull request after the merge.
+- The `.fripouille.yml` of 12 repositories, each in a small pull request after the merge.
 - Scripts that read `function` from the reports: the two `yq` lines in the user guide.
 - #18 has no reason left: unit keys no longer hold the function.
 - `frip new` (#17) takes tags after the language, so this comes first.
