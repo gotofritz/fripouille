@@ -46,10 +46,11 @@ internal/refresh/   the copies status found behind GitHub: which to pull, and wh
 internal/adopt/     orchestration: scan + strand + store -> new unit versions; with --pr and pulls, recorded in a pull request
 internal/pulls/      a commit on a new branch on GitHub and its pull request, and which ones merge by themselves; gitx writer + ghx
 internal/setup/     orchestration: scan + store + strand + gitx writer, and for github ghx + hcp -> a strand a repository lacks; with --pr and pulls, in a pull request
+internal/forget/    orchestration: store + gitx -> a repository out of the hub and its instance file deleted; with --pr and pulls, deleted in a pull request
 internal/update/    orchestration: store + strand + gitx writer -> merged units on a new branch; with --pr and pulls, on GitHub in a pull request
 ```
 
-`scan`, `status`, `refresh`, `adopt`, `setup`, `update` and `store` sit above the leaf packages
+`scan`, `status`, `refresh`, `adopt`, `setup`, `update`, `forget` and `store` sit above the leaf packages
 (`status`, `adopt` and `setup` use `scan`, and `refresh` uses `status`); the leaf packages do not depend on each other. Scan is read-only: it never writes under the root, never runs
 anything from a project, and calls git only through `gitx` for read-only
 queries. Writing is a separate step in `cli` (the `discover` command): it
@@ -135,7 +136,7 @@ only code that changes a user's checkout, and only `refresh` uses it: a fetch an
 fast-forward, hooks off, never with changed tracked files or on another branch. Git decides about
 untracked and ignored files, as in `git pull`.
 
-Only `status`, `setup` of `github/settings` and, with `--pr`, `discover`, `setup`, `update` and `adopt` use the network, through `ghx`,
+Only `status`, `setup` of `github/settings` and, with `--pr`, `discover`, `setup`, `update`, `adopt` and `forget` use the network, through `ghx`,
 `hcp` and git's `origin`; every other command stays offline. `setup github` changes
 things there through `ghx.Writer` (set a variable, set a secret) and `hcp`.
 `--pr` pushes a new branch, opens a pull request and sets it to merge
@@ -146,7 +147,7 @@ standard input, and `gh` itself asks for the GitHub one.
 frip commits in two places only. The store (`internal/store`) runs
 `init`, `add`, `reset` and `commit`, inside the store only, after
 checking it is clean, with hooks off and a fixed `frip` author. In users'
-repositories, only `setup`, `update`, `adopt --pr` and `discover --pr` commit, and only through `gitx.Writer`, whose
+repositories, only `setup`, `update`, `adopt --pr`, `discover --pr` and `forget --pr` commit, and only through `gitx.Writer`, whose
 fixed methods make objects, a commit built in a temporary index, a new
 branch (refusing an existing one) and a new worktree: never a checkout, an
 index change or a working-file change, with hooks off and a fixed `frip`
@@ -159,6 +160,10 @@ with its helper files (`make/go`), the repository's settings
 the instance's `synced` entry, which it never commits. With `--pr` it takes the unit
 from the default branch on GitHub, refuses when the folder's copy differs, and records
 the entry in a pull request instead.
+
+`forget` is the only command that deletes a file in a user's folder: the instance file, never
+with changes that git does not have, and after the hub's commit. With `--pr` the hub comes last.
+`hub.Ignore` removes the instance at that path, so that a folder is never both.
 
 `--pr` plans from the default branch on GitHub (`Options.Pulls` of `update`,
 `setup` and `adopt`; `register_pulls.go` in `cli` for `discover`), so the local copy's state does not matter and does not change. The setup

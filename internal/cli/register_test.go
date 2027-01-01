@@ -651,3 +651,26 @@ func TestDiscover_summaryNamesTags(t *testing.T) {
 	}
 	wantLines(t, stderr, "yarkie: tools (cli), ui (cli, htmx), web (no tags)\n")
 }
+
+func TestDiscover_ignoreForgetsInstance(t *testing.T) {
+	for name, tt := range map[string]struct {
+		p    *scripted
+		args []string
+	}{
+		"answer": {p: &scripted{answers: []Choice{Ignore}}},
+		"flag":   {args: []string{"--ignore"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			docs := filepath.Join(e.root, "docs")
+			cleanRepo(t, docs)
+			e.saveHub(t, hub.Hub{Instances: map[string]hub.Instance{"docs": {Path: docs}}})
+			if _, _, err := e.run(t, tt.p, tt.p != nil, tt.args...); err != nil {
+				t.Fatal(err)
+			}
+			if h := e.hub(t); len(h.Instances) != 0 || !h.IsIgnored(docs) {
+				t.Errorf("hub = %+v, want docs ignored and no instance", h)
+			}
+		})
+	}
+}
