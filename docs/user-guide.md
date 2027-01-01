@@ -35,6 +35,7 @@ it works, how to do the usual tasks, and what each command does.
   - [frip setup](#frip-setup)
   - [frip adopt](#frip-adopt)
   - [frip update](#frip-update)
+  - [frip forget](#frip-forget)
   - [frip doctor](#frip-doctor)
   - [frip version](#frip-version)
 - [Files and settings](#files-and-settings)
@@ -268,10 +269,11 @@ Do this once, to go from a folder of unrelated repositories to one frip knows.
    changes do not matter. In the next step, you then review, merge and pull.
 
 3. **Review and commit each `.fripouille.yml`.** frip lists the repositories
-   where it made one. Correct any function it got wrong, or could not work out:
+   where it made one. Correct any [tags](#tags) it got wrong, and add those it could
+   not work out. None is right for some components, such as a library:
 
    ```bash
-   frip status | yq '.by_instance | with_entries(select([.value.components[].function] | contains(["unknown"]))) | keys'
+   frip status | yq '.by_instance | map_values(.components | map_values(.tags))'
    ```
 
 4. **Decide what should be shared.** See which repositories have which targets,
@@ -554,7 +556,7 @@ If the new version removed helper files, delete them by hand: `cp` does not.
 
 1. Create the repository with its manifest (`go.mod`, `package.json`, ...) and
    make a first commit.
-2. Run `frip discover` and answer `c` to register it. Check the function in
+2. Run `frip discover` and answer `c` to register it. Check the [tags](#tags) in
    `.fripouille.yml`, and commit the file.
 3. Run `frip setup make`. With no old targets to move, all that is left is to give
    the settings the new `Makefile` asks for, such as `BIN`.
@@ -580,11 +582,11 @@ From then on `frip update` keeps it current, like the others.
 frip status | yq '.by_instance | keys'
 ```
 
-**Which have a component whose function is unknown?** Declare it in their
-`.fripouille.yml`.
+**What are the components of each?** If [a tag](#tags) is missing, declare it in the
+repository's `.fripouille.yml`.
 
 ```bash
-frip status | yq '.by_instance | with_entries(select([.value.components[].function] | contains(["unknown"]))) | keys'
+frip status | yq '.by_instance | map_values(.components | map_values(.tags))'
 ```
 
 **Which have an empty component list?** They hold no manifest and no Makefile:
@@ -646,42 +648,24 @@ If the entry has wildcards, everything else it matches comes back too.
 
 ### Stop managing a repository
 
-For a repository frip already knows, such as `docs`:
+Run `frip forget` in it, or name it from anywhere else:
 
-1. **Delete its `.fripouille.yml`** and commit that:
+```text
+$ frip forget docs
+docs: delete /home/me/work/docs/.fripouille.yml, and ignore the folder from now on. Go ahead? [y/N] y
+forgot docs
+deleted /home/me/work/docs/.fripouille.yml: commit that when you are ready
+to take it back, restore that file with git, then run frip discover in the folder
+```
 
-   ```bash
-   cd ~/work/docs
-   git rm .fripouille.yml
-   git commit -m "chore: stop managing this repository with frip"
-   ```
+To have nothing to commit, add `--pr`: the file then goes in a pull request.
 
-2. **Tell frip to ignore it.** The repository now counts as new, so answer `i`.
-   If you skip this step, frip asks about it on every `frip discover`.
+The repository keeps its `mk/` files and everything else frip copied there. They
+still work, and are its own from now on: they just stop getting updates. Versions
+adopted from it stay in the store.
 
-   ```text
-   $ frip discover > /dev/null
-   docs is new (components: none). [c]reate .fripouille.yml, [i]gnore, [s]kip? i
-   ```
-
-3. **Delete its entry from the hub**, and commit the hub. `frip update` and
-   `frip status` already leave the repository alone, but if you later move or
-   delete its folder, frip would report it as missing.
-
-   ```bash
-   cd ~/.local/share/fripouille
-   yq -i 'del(.instances.docs)' hub.yml
-   git commit -am "remove docs"
-   ```
-
-   Put a name with a dash, dot or slash in quotes:
-   `del(.instances."my-docs")`.
-
-The repository keeps its `mk/` files, which still work: they just stop getting
-updates. Versions adopted from it stay in the store.
-
-[TBD] A `frip ignore` command, run inside the repository, will do all of this
-([#39](https://github.com/gotofritz/fripouille/issues/39)).
+If you deleted the folder, `frip forget docs` removes the entry that `frip discover`
+reports as missing.
 
 ### Back up the store, or use it on another machine
 
@@ -718,6 +702,7 @@ until the store exists, and tell you to run `frip init`.
 | [`frip setup`](#frip-setup) | give a repository the units it is missing | a new branch in the repository; for GitHub settings, also a workspace in HCP Terraform, and Actions variables and secrets; with `--pr`, a branch and a pull request on GitHub instead |
 | [`frip adopt`](#frip-adopt) | make a repository's units the next version | the store, the repository's `.fripouille.yml`; with `--pr`, a branch and a pull request on GitHub instead of that file |
 | [`frip update`](#frip-update) | bring repositories to the latest versions | a new branch in each repository; with `--pr`, a branch and a pull request on GitHub instead |
+| [`frip forget`](#frip-forget) | stop managing a repository | the hub, and deletes the repository's `.fripouille.yml`; with `--pr`, a branch and a pull request on GitHub instead of that deletion |
 | [`frip doctor`](#frip-doctor) | show where frip's files are | nothing |
 | [`frip version`](#frip-version) | print the version | nothing |
 
@@ -775,7 +760,7 @@ that matches and, on a terminal, asks whether to remove it.
 
 Known and created projects are recorded in the hub, and the change is committed
 in the store. A recorded repository whose folder is gone is reported, not
-removed.
+removed: [`frip forget`](#frip-forget) does that.
 
 #### Discover pull requests
 
@@ -792,8 +777,8 @@ waiting: api: merge https://github.com/me/api/pull/12, then run git pull; if you
 
 - **It lists the components of GitHub's default branch.** Your branches and files stay
   as they are, so uncommitted changes do not matter.
-- **You merge it.** frip works out the functions from file names, so check them first.
-  The description names the ones it could not work out: fill those in on the branch.
+- **You merge it.** frip works out the [tags](#tags) from file names, so check them first.
+  The description names the components without any: add what fits on the branch.
 - **Until you merge and pull, the repository is `waiting`.** `frip discover` prints the
   address and does not ask about it again. `frip status` lists it under `new`.
 - **If you close the pull request**, run `frip discover --pr`: it sees that, and asks
@@ -810,7 +795,7 @@ Each project is split into **components**: folders holding a manifest
 (`go.mod`, `package.json`, `pyproject.toml`, `Package.swift`, `Cargo.toml`, a
 Lean lakefile, an Xcode project, Terraform files), the project root included.
 For each one the report gives its languages, tools (package managers, make,
-docker), function and the files that gave them away:
+docker), tags and the files that gave them away:
 
 ```yaml
 by_project:
@@ -820,25 +805,43 @@ by_project:
         exists: true
         languages: [python]
         tools: [uv]
-        function: cli               # declared in .fripouille.yml
-        function_detected: unknown
-        function_declared: cli
+        tags: [cli, htmx]           # what counts
+        tags_detected: []
+        tags_declared: [cli, htmx]  # in .fripouille.yml
         evidence: [tools/pyproject.toml, tools/uv.lock]
       ui:
         exists: true
         languages: [typescript]
         tools: [pnpm]
-        function: spa               # vite.config.ts
-        function_detected: spa
-        function_declared: ""
-        evidence: [ui/package.json, ui/pnpm-lock.yaml, ui/tsconfig.json, ui/vite.config.ts]
+        tags: [browser-extension]
+        tags_detected: [browser-extension]
+        tags_declared: null         # nothing declared, so the detected ones count
+        evidence: [ui/package.json, ui/pnpm-lock.yaml, ui/tsconfig.json, ui/wxt.config.ts]
 ```
 
 Detection uses file names only, and only the files git reports (so
-`.gitignore` applies). Functions are `cli`, `django-app`, `spa`,
-`browser-extension`, `app`, `fastapi-app`, `rest-server`, `library`,
-`github-settings` or `unknown`. The four before `unknown` are never detected, only
-declared: a FastAPI app has no file whose name tells. A repository can declare its own in [`.fripouille.yml`](#the-instance-file).
+`.gitignore` applies).
+
+#### Tags
+
+A component's tags say what it is, and with its languages they decide which units it
+should have. It can have several, or none:
+
+| Tag | For | Detected from |
+|---|---|---|
+| `app` | a Mac or iOS app | an Xcode project |
+| `browser-extension` | a browser extension | `wxt.config.*` |
+| `cli` | a command-line tool | `main.go`, `cmd/*/main.go` |
+| `django` | a Django app | `manage.py` |
+| `fastapi` | a FastAPI app | never: declare it |
+| `htmx` | pages made on the server, with HTMX | never: declare it |
+| `starlette` | a Starlette app, and so also a FastAPI one | never: declare it |
+
+- **Declare them in [`.fripouille.yml`](#the-instance-file)**, such as
+  `.: {tags: [cli, htmx]}`. The list replaces what frip detects, so name all that fit.
+- **No tag brings another.** A FastAPI app with HTMX has `fastapi`, `starlette` and `htmx`.
+- **These are all there are.** frip warns about any other, and the rest of the list still
+  counts.
 
 With yq, for example to list the new projects:
 
@@ -861,7 +864,7 @@ frip status --pull             # pull the old copies first
 ```
 
 By default it prints a summary: each instance's path, GitHub repository and
-components (languages, function and the strands they have files in), with
+components (languages, tags and the strands they have files in), with
 an `issues` list of what needs attention: a copy that is behind GitHub, missing required targets,
 missing units, units that are behind, modified or unsynced, GitHub settings
 that do not work, workflows `main` does not wait for, and shared agent files that
@@ -878,8 +881,7 @@ The make strand reads every `Makefile`, `makefile`, `GNUmakefile` and
 `help`, `qa`, `lint` and `test` everywhere, and `install` for go, rust and
 swift. Each component lists its targets as `shared`, `required` or `local`, and the
 required ones it lacks under `missing`. Under `by_strand`, components with
-the same languages and function (for example `go/cli` or
-`typescript/browser-extension`) are compared: each file path and required
+the same languages (for example `go` or `python+typescript`) are compared: each file path and required
 target lists its variants, most shared first, with the components that
 have each one.
 
@@ -1251,6 +1253,39 @@ others carry on, and the exit status is not zero.
 `frip status` reads the files on your machine, so it still says `behind` until you
 pull the merged changes: [`frip status --pull`](#copies-behind-github) does it for all of them.
 
+### `frip forget`
+
+```bash
+frip forget                # the repository you are in
+frip forget docs           # another one, by its name in the hub
+frip forget docs --pr      # delete the file in a pull request
+frip forget docs --yes     # ask nothing; needed without a terminal
+```
+
+Deletes the repository's `.fripouille.yml`, which it leaves for you to commit, removes
+its entry from the hub, and adds its folder to the `ignored` list. No other file
+changes.
+
+- **It asks once.** Any answer but yes changes nothing.
+- **It refuses when `.fripouille.yml` has changes that are not committed**, or git does
+  not have the file. Other uncommitted work does not matter.
+- **If the folder is gone**, it only removes the entry from the hub.
+
+With `--pr`, it deletes the file on GitHub's default branch instead, and your folder
+stays as it is until your next `git pull`. This needs
+[`gh`](https://cli.github.com), signed in.
+
+- **The pull request merges by itself** under the same rules as
+  [an update](#pull-requests).
+- **If frip has another pull request open there**, it changes nothing and prints the
+  address.
+- **If GitHub refuses**, as it does for an archived repository, the hub stays as it was.
+  Run it without `--pr`.
+
+To take the repository back, bring `.fripouille.yml` back with git, if it is gone, and run
+`frip discover` in the folder. Without the old file, frip offers to register the
+repository as a new one.
+
 ### `frip doctor`
 
 `frip doctor` shows where frip's files are and which strands it supports.
@@ -1321,8 +1356,9 @@ yours to edit and commit:
 
 ```yaml
 components:
-  tools:  {function: cli}
-  server: {function: django-app}
+  tools:  {tags: [cli]}
+  server: {tags: [django, htmx]}
+  infra:  {} # nothing declared: frip goes by the files
 synced:
   server:
     make/python: {version: 1, path: mk/python.mk}
@@ -1332,10 +1368,10 @@ not_needed:
 not_required: [site.yaml] # the weekly update's pull request starts no checks
 ```
 
-- `components` declares what each component is for: `cli`, `django-app`, `spa`,
-  `browser-extension`, `app`, `fastapi-app`, `rest-server`, `library`,
-  `github-settings` or `unknown`. A declaration wins over what frip detects, except `unknown`, which means "not
-  decided". A declared component that does not exist yet is reported by
+- `components` declares the [tags](#tags) of each component. They replace the ones frip
+  detects, also when the list is empty. Without `tags`, the detected ones count.
+  Files from before tags have `function` instead. frip still reads it, and says what to
+  write in its place. A declared component that does not exist yet is reported by
   `frip discover` with `exists: false`.
 - `synced` records which version of each unit a component has. frip writes it.
   Adding `mode: local` or `mode: seeded` to an entry makes `frip update` skip
@@ -1662,10 +1698,12 @@ CLAUDE.md                      one line, @AGENTS.md
 | `agents/troglodyte`, `agents/ponytail` | the skills, and hooks that switch them on in each session | every repository |
 | `agents/deai` | the skill | every repository |
 | `agents/go`, `agents/python`, `agents/rust`, `agents/swift`, `agents/typescript` | a rule: tools, code, how tests are organised | one with a component in the language |
-| `agents/cli` | a rule for command-line tools | one with a component whose function is `cli` |
-| `agents/django` | a rule for Django apps with HTMX: views, assets, APIs, data | one with a component whose function is `django-app` |
-| `agents/fastapi` | a rule for FastAPI apps with HTMX: routes, templates, data, tests | one with a component declared `fastapi-app` |
-| `agents/browser-extension` | a rule for browser extensions: layers, permissions, privacy | one with a component whose function is `browser-extension` |
+| `agents/cli` | a rule for command-line tools | one with a component tagged `cli` |
+| `agents/django` | a rule for Django apps: views, APIs, data | one with a component tagged `django` |
+| `agents/fastapi` | a rule for what FastAPI adds to Starlette | one with a component tagged `fastapi` |
+| `agents/starlette` | a rule for Starlette apps: routes, data, access, tests | one with a component tagged `starlette` |
+| `agents/htmx` | a rule for pages made on the server: fragments, templates, assets | one with a component tagged `htmx` |
+| `agents/browser-extension` | a rule for browser extensions: layers, permissions, privacy | one with a component tagged `browser-extension` |
 
 `AGENTS.md` starts with an import for each rule:
 
@@ -1682,8 +1720,8 @@ CLAUDE.md                      one line, @AGENTS.md
   say.
 - **To do without a unit**, write it under `not_needed` in
   [the instance file](#the-instance-file).
-- **Say what a component is for** when frip does not detect it: without
-  `function: cli`, a repository is not offered `agents/cli`.
+- **Declare the [tags](#tags)** that frip does not detect: a Python tool without
+  `tags: [cli]` is not offered `agents/cli`.
 - **Agents don't need frip, or its repository.** `common.md` tells them which files are
   shared, how to add to the shared make targets, and what to do when a shared file
   should change.

@@ -91,8 +91,8 @@ func TestRun_makeWithoutFiles(t *testing.T) {
 
 func TestRun_toolingSwiftAndTypeScript(t *testing.T) {
 	root := t.TempDir()
-	const functions = "components:\n  extension: { function: browser-extension }\n"
-	repoWith(t, filepath.Join(root, "nutrisho"), functions, map[string][]byte{
+	const tags = "components:\n  extension: { tags: [browser-extension] }\n"
+	repoWith(t, filepath.Join(root, "nutrisho"), tags, map[string][]byte{
 		"extension/package.json": []byte("{}\n"), "extension/tsconfig.json": []byte("{}\n"), "extension/wxt.config.ts": []byte("x\n"),
 	})
 	repoWith(t, filepath.Join(root, "luthor"), "components: {}\n", map[string][]byte{

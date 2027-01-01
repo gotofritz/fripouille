@@ -150,8 +150,9 @@ func (h Hub) Under(root string) []string {
 	return names
 }
 
-// Ignore adds path to the ignored list, once.
+// Ignore adds path to the ignored list, once, and removes an instance there.
 func (h *Hub) Ignore(path string) {
+	h.Forget(path)
 	if !h.IsIgnored(path) {
 		h.Ignored = append(h.Ignored, path)
 	}

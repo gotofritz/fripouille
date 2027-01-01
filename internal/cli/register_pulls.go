@@ -62,7 +62,7 @@ func (g *registration) lookUp(ctx context.Context, name string, p *report.Projec
 func (g *registration) open(ctx context.Context, name string, p *report.Project, start pulls.Start) error {
 	pull, err := pulls.Open(ctx, g.gh.opts, pulls.Change{
 		Start: start, Name: name, Dir: p.Path,
-		Files:  map[string][]byte{instance.FileName: instance.New(functions(*p))},
+		Files:  map[string][]byte{instance.FileName: instance.New(tagsOf(*p))},
 		Branch: pulls.DiscoverPrefix,
 		Title:  "chore: register this repository with frip",
 		Body:   registrationBody(p.Components),
@@ -105,22 +105,22 @@ func registrationBody(comps map[string]report.Component) string {
 	}
 	sort.Strings(paths)
 	var list strings.Builder
-	var unknown []string
+	var without []string
 	for _, p := range paths {
-		fmt.Fprintf(&list, "- `%s`: %s\n", p, comps[p].Function)
-		if comps[p].Function == stack.Unknown {
-			unknown = append(unknown, "`"+p+"`")
+		fmt.Fprintf(&list, "- `%s`: %s\n", p, tagList(comps[p]))
+		if len(comps[p].Tags) == 0 {
+			without = append(without, "`"+p+"`")
 		}
 	}
 	if len(paths) == 0 {
 		return "Adds `" + instance.FileName + "`, so that frip manages this repository. frip found no components in it.\n"
 	}
 	body := "Adds `" + instance.FileName + "`, so that frip manages this repository. " +
-		"It says what each component is for:\n\n" + list.String() +
-		"\nfrip worked these out from file names, so check them before you merge.\n"
-	if len(unknown) > 0 {
-		body += "\nfrip could not work out " + strings.Join(unknown, ", ") + ": fill in the function on this branch. " +
-			"It is one of " + strings.Join(stack.Functions(), ", ") + ".\n"
+		"It says what each component is, in tags:\n\n" + list.String() +
+		"\nfrip worked these out from file names, so check them before you merge. " +
+		"The tags it knows are " + strings.Join(stack.Tags(), ", ") + ".\n"
+	if len(without) > 0 {
+		body += "\nfrip found no tags for " + strings.Join(without, ", ") + ": if any fit, add them on this branch.\n"
 	}
 	return body
 }

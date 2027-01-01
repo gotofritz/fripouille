@@ -1,6 +1,6 @@
 // Package status builds the status report: for each instance under the
 // root, the files of each strand by component, and how they compare across
-// components with the same languages and function, and whether the units
+// components with the same languages, and whether the units
 // that need something on GitHub have it. It also says which copies are behind
 // GitHub. It only reads.
 package status
@@ -84,10 +84,11 @@ type Instance struct {
 	Strands    map[string]*InstanceStrand `yaml:"strands" json:"strands"`
 }
 
-// ComponentInfo is what groups a component: its languages and function.
+// ComponentInfo is what groups a component: its languages. Its tags
+// say which units it should have.
 type ComponentInfo struct {
 	Languages []string `yaml:"languages,flow" json:"languages"`
-	Function  string   `yaml:"function" json:"function"`
+	Tags      []string `yaml:"tags,flow" json:"tags"`
 }
 
 // InstanceStrand is one strand's files in an instance, by component.
@@ -197,11 +198,11 @@ const (
 type StrandReport struct {
 	// Without lists the instances with no file of the strand.
 	Without []string `yaml:"without" json:"without"`
-	// Groups are keyed by "<languages>/<function>".
+	// Groups are keyed by languages, joined with "+".
 	Groups map[string]Group `yaml:"groups" json:"groups"`
 }
 
-// Group compares the components of one languages/function pair.
+// Group compares the components with the same languages.
 type Group struct {
 	Files   map[string][]Variant `yaml:"files" json:"files"`
 	Targets map[string][]Variant `yaml:"targets,omitempty" json:"targets,omitempty"`
@@ -255,7 +256,7 @@ func mapOrEmpty[V any](m map[string]V) map[string]V {
 
 // noComponent is the group of files under "." when the root is not a
 // component.
-var noComponent = report.Component{Languages: []string{}, Function: stack.Unknown}
+var noComponent = report.Component{Languages: []string{}, Tags: []string{}}
 
 // Run builds the status report for the instances under opts.Root.
 func Run(ctx context.Context, opts Options) (Result, error) {
@@ -335,11 +336,7 @@ func componentInfo(comps map[string]report.Component) map[string]ComponentInfo {
 	for path, c := range comps {
 		langs := append([]string{}, c.Languages...)
 		sort.Strings(langs)
-		fn := c.Function
-		if fn == "" {
-			fn = stack.Unknown
-		}
-		out[path] = ComponentInfo{Languages: langs, Function: fn}
+		out[path] = ComponentInfo{Languages: langs, Tags: append([]string{}, c.Tags...)}
 	}
 	return out
 }
@@ -459,12 +456,12 @@ func (b *builder) instanceStrand(name string, p report.Project, files []string, 
 	places := map[string]strand.Place{".": {}}
 	if wide {
 		places["."] = strand.Place{
-			Languages: report.Languages(p.Components), Functions: report.Functions(p.Components),
+			Languages: report.Languages(p.Components), Tags: report.Tags(p.Components),
 			MacOSJob: strand.HasMacOSJob(workflowTexts(p.Path, files)),
 		}
 	} else {
 		for comp, info := range p.Components {
-			places[comp] = strand.Place{Languages: info.Languages, Functions: []string{info.Function}}
+			places[comp] = strand.Place{Languages: info.Languages, Tags: info.Tags}
 		}
 	}
 	if w, ok := s.(strand.Wirer); ok {
@@ -698,7 +695,7 @@ func (b *builder) component(inst, dir, comp string, info report.Component, paths
 		return c
 	}
 	c.Missing = []string{}
-	for _, name := range req.Required(info.Languages, info.Function) {
+	for _, name := range req.Required(info.Languages) {
 		t, ok := c.Targets[name]
 		if !ok && slices.Contains(b.inst.NotNeeded[comp], strand.UnitKey(s, name)) {
 			continue
@@ -750,7 +747,7 @@ func includesAbove(dir, comp string, s strand.Strand, content map[string]string,
 }
 
 func groupKey(c report.Component) string {
-	return strand.Group(c.Languages, c.Function)
+	return strand.Group(c.Languages)
 }
 
 func (b *builder) group(strandName, key string) *groupAcc {

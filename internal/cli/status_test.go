@@ -46,7 +46,7 @@ func TestStatus(t *testing.T) {
 			t.Errorf("stdout lacks %q:\n%s", want, stdout)
 		}
 	}
-	for _, unwanted := range []string{"go/cli:", "fingerprint", "last_commit"} {
+	for _, unwanted := range []string{"      go:", "fingerprint", "last_commit"} {
 		if strings.Contains(stdout, unwanted) {
 			t.Errorf("the summary holds %q:\n%s", unwanted, stdout)
 		}
@@ -55,7 +55,7 @@ func TestStatus(t *testing.T) {
 	if err != nil {
 		t.Fatalf("status --verbose error = %v", err)
 	}
-	for _, want := range []string{"go/cli:", "fingerprint:", "last_commit:", "new:\n  fresh: "} {
+	for _, want := range []string{"      go:", "fingerprint:", "last_commit:", "new:\n  fresh: "} {
 		if !strings.Contains(verbose, want) {
 			t.Errorf("verbose lacks %q:\n%s", want, verbose)
 		}

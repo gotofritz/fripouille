@@ -32,9 +32,13 @@
           "tools": [
             "make"
           ],
-          "function": "cli",
-          "function_detected": "cli",
-          "function_declared": "",
+          "tags": [
+            "cli"
+          ],
+          "tags_detected": [
+            "cli"
+          ],
+          "tags_declared": null,
           "evidence": [
             "Makefile",
             "cmd/frip/main.go",
@@ -45,9 +49,26 @@
           "exists": false,
           "languages": [],
           "tools": [],
-          "function": "rest-server",
-          "function_detected": "unknown",
-          "function_declared": "rest-server",
+          "tags": [
+            "fastapi",
+            "htmx"
+          ],
+          "tags_detected": [],
+          "tags_declared": [
+            "fastapi",
+            "htmx"
+          ],
+          "evidence": []
+        },
+        "ui": {
+          "exists": true,
+          "languages": [],
+          "tools": [],
+          "tags": [],
+          "tags_detected": [
+            "cli"
+          ],
+          "tags_declared": [],
           "evidence": []
         }
       },

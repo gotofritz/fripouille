@@ -8,8 +8,8 @@ import (
 // Place is a component as far as the units it should have go.
 type Place struct {
 	Languages []string
-	// Functions are those of its components, for a whole repository.
-	Functions []string
+	// Tags are those of all its components, for a whole repository.
+	Tags []string
 	// Files are slash separated and relative to the component.
 	Files []string
 	// MacOSJob is whether one of its workflows has a job on macOS.

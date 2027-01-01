@@ -33,7 +33,7 @@ internal/discover/  find project roots under a root
 internal/gitx/      git runner (read-only: no shell, timeouts, fsmonitor and pager off) and a write-limited writer, which also fetches a branch and pushes a new one; a puller, which fast-forwards a checkout
 internal/ghx/       gh runner: read-only questions to GitHub (no shell, timeouts, no prompts) and a writer for variables, secrets and pull requests
 internal/hcp/       the few HCP Terraform API requests frip setup github needs; never state
-internal/stack/     components and their languages, tools, function, from a path list
+internal/stack/     components and their languages, tools, tags, from a path list
 internal/instance/  read and create a repository's own .fripouille.yml
 internal/hub/       load / save hub.yml: the root, known and ignored repositories, unit versions
 internal/store/     the git repository frip owns: holds the hub and unit version content
@@ -46,10 +46,11 @@ internal/refresh/   the copies status found behind GitHub: which to pull, and wh
 internal/adopt/     orchestration: scan + strand + store -> new unit versions; with --pr and pulls, recorded in a pull request
 internal/pulls/      a commit on a new branch on GitHub and its pull request, and which ones merge by themselves; gitx writer + ghx
 internal/setup/     orchestration: scan + store + strand + gitx writer, and for github ghx + hcp -> a strand a repository lacks; with --pr and pulls, in a pull request
+internal/forget/    orchestration: store + gitx -> a repository out of the hub and its instance file deleted; with --pr and pulls, deleted in a pull request
 internal/update/    orchestration: store + strand + gitx writer -> merged units on a new branch; with --pr and pulls, on GitHub in a pull request
 ```
 
-`scan`, `status`, `refresh`, `adopt`, `setup`, `update` and `store` sit above the leaf packages
+`scan`, `status`, `refresh`, `adopt`, `setup`, `update`, `forget` and `store` sit above the leaf packages
 (`status`, `adopt` and `setup` use `scan`, and `refresh` uses `status`); the leaf packages do not depend on each other. Scan is read-only: it never writes under the root, never runs
 anything from a project, and calls git only through `gitx` for read-only
 queries. Writing is a separate step in `cli` (the `discover` command): it
@@ -62,7 +63,9 @@ project is `waiting`, and never offered again offline. `stack` never touches the
 filesystem: `scan` gives it the files
 git lists (`ls-files`, so each repository's ignore rules apply), or a
 bounded walk when there is no git. Detection rules are tables in `stack`:
-a new language, tool or function is one row plus a test.
+a new language or tool is one row plus a test. A tag exists only while a unit is for it (a test in
+`strand` checks that): add it to `stack.Tags`, and a row to detect it if a file name can tell. The tags an
+instance declares replace the detected ones. `instance` still reads the old `function` as tags (#116).
 
 `status` is read-only like scan. It takes each instance's file list from
 `scan`, offers every file to each strand's `Includes`, and gives each kept
@@ -77,7 +80,7 @@ and required targets (`make/test`), so no required target may be named like a un
 `Unitizer` (make: shared includes, `mk/common.mk` and `mk/<language>.mk`
 with helper files in `mk/<name>/`; github: `github/settings` and
 shared workflows such as `github/pr-title`, one row each in the table in
-`internal/strand/github.go`, with the languages and functions it is for, or `macOS` when only a
+`internal/strand/github.go`, with the languages and tags it is for, or `macOS` when only a
 repository with a job on macOS needs it: callers give `strand.HasMacOSJob` the texts
 of the workflows); the caller passes the language names, since
 `strand` does not import `stack`. A unit names its own files, base folder and
@@ -86,7 +89,7 @@ belong to the whole repository (`strand.RepositoryWide`), callers give it every
 file and use component `.`. `scan` lists the files of the top `.github/`, `.agents/`,
 `.claude/` and `.gemini/`, but
 component search does not look there. The agents units are one row each in the table in
-`internal/strand/agents.go`, with the languages or functions they are for. Strands whose units
+`internal/strand/agents.go`, with the languages or tags they are for. Strands whose units
 work only when a file of the repository's own names them implement `Wirer` (agents: imports in
 `AGENTS.md`, hooks in `.claude/settings.json`; tooling: the files in `tooling_own.go`): `Gaps` says which lines are missing, for `status`
 (`lacks`) and `setup`, and `Starters` gives the first of such files (tooling: also those in
@@ -115,8 +118,8 @@ setup is `unchecked` with a warning, and the report and exit status stay as they
 were. The same units' `setup` names the
 workflows that run on every pull request and that the default branch does not wait for:
 `strand.Workflows` reads the files, `ghx` asks for the required checks, and a unit whose workflow
-need not be required is marked in the table in `github.go`. Components are compared within
-`<languages>/<function>` groups; units do not depend on the group.
+need not be required is marked in the table in `github.go`. Components are compared with those
+in the same languages; units do not depend on that.
 
 `setup` plans everything first, as steps with a text, and `Apply` runs them in order
 and stops at a failure. The files of all components go in one commit: `filesPlanner` takes the outer folders
@@ -133,7 +136,7 @@ only code that changes a user's checkout, and only `refresh` uses it: a fetch an
 fast-forward, hooks off, never with changed tracked files or on another branch. Git decides about
 untracked and ignored files, as in `git pull`.
 
-Only `status`, `setup` of `github/settings` and, with `--pr`, `discover`, `setup`, `update` and `adopt` use the network, through `ghx`,
+Only `status`, `setup` of `github/settings` and, with `--pr`, `discover`, `setup`, `update`, `adopt` and `forget` use the network, through `ghx`,
 `hcp` and git's `origin`; every other command stays offline. `setup github` changes
 things there through `ghx.Writer` (set a variable, set a secret) and `hcp`.
 `--pr` pushes a new branch, opens a pull request and sets it to merge
@@ -144,7 +147,7 @@ standard input, and `gh` itself asks for the GitHub one.
 frip commits in two places only. The store (`internal/store`) runs
 `init`, `add`, `reset` and `commit`, inside the store only, after
 checking it is clean, with hooks off and a fixed `frip` author. In users'
-repositories, only `setup`, `update`, `adopt --pr` and `discover --pr` commit, and only through `gitx.Writer`, whose
+repositories, only `setup`, `update`, `adopt --pr`, `discover --pr` and `forget --pr` commit, and only through `gitx.Writer`, whose
 fixed methods make objects, a commit built in a temporary index, a new
 branch (refusing an existing one) and a new worktree: never a checkout, an
 index change or a working-file change, with hooks off and a fixed `frip`
@@ -157,6 +160,10 @@ with its helper files (`make/go`), the repository's settings
 the instance's `synced` entry, which it never commits. With `--pr` it takes the unit
 from the default branch on GitHub, refuses when the folder's copy differs, and records
 the entry in a pull request instead.
+
+`forget` is the only command that deletes a file in a user's folder: the instance file, never
+with changes that git does not have, and after the hub's commit. With `--pr` the hub comes last.
+`hub.Ignore` removes the instance at that path, so that a folder is never both.
 
 `--pr` plans from the default branch on GitHub (`Options.Pulls` of `update`,
 `setup` and `adopt`; `register_pulls.go` in `cli` for `discover`), so the local copy's state does not matter and does not change. The setup

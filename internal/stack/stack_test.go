@@ -97,25 +97,25 @@ func TestFind_tools(t *testing.T) {
 	}
 }
 
-func TestFind_function(t *testing.T) {
+func TestFind_tags(t *testing.T) {
 	tests := []struct {
 		name  string
 		files []string
-		want  string
+		want  []string
 	}{
-		{"browser extension with a preview app", []string{"package.json", "wxt.config.ts", "preview/vite.config.ts"}, "browser-extension"},
-		{"django app", []string{"pyproject.toml", "manage.py"}, "django-app"},
-		{"xcode app", []string{"Package.swift", "L.xcodeproj/project.pbxproj"}, "app"},
-		{"single page app", []string{"package.json", "vite.config.ts"}, "spa"},
-		{"go command", []string{"go.mod", "cmd/frip/main.go"}, "cli"},
-		{"go main", []string{"go.mod", "main.go"}, "cli"},
-		{"wxt beats vite", []string{"package.json", "vite.config.ts", "wxt.config.ts"}, "browser-extension"},
-		{"nothing tells", []string{"pyproject.toml", "uv.lock"}, "unknown"},
+		{"browser extension with a preview app", []string{"package.json", "wxt.config.ts", "preview/vite.config.ts"}, []string{"browser-extension"}},
+		{"django app", []string{"pyproject.toml", "manage.py"}, []string{"django"}},
+		{"xcode app", []string{"Package.swift", "L.xcodeproj/project.pbxproj"}, []string{"app"}},
+		{"single page app", []string{"package.json", "vite.config.ts"}, []string{}},
+		{"go command", []string{"go.mod", "cmd/frip/main.go"}, []string{"cli"}},
+		{"go main", []string{"go.mod", "main.go"}, []string{"cli"}},
+		{"several", []string{"go.mod", "main.go", "manage.py", "wxt.config.ts"}, []string{"browser-extension", "cli", "django"}},
+		{"nothing tells", []string{"pyproject.toml", "uv.lock"}, []string{}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := byPath(t, find(tt.files...), ".").Function; got != tt.want {
-				t.Errorf("function = %q, want %q", got, tt.want)
+			if got := byPath(t, find(tt.files...), ".").Tags; !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("tags = %#v, want %#v", got, tt.want)
 			}
 		})
 	}
@@ -127,7 +127,7 @@ func TestFind_evidence(t *testing.T) {
 		t.Errorf("evidence = %v, want %v", c.Evidence, want)
 	}
 	c = byPath(t, find("ui/package.json", "ui/pnpm-lock.yaml", "ui/tsconfig.json", "ui/vite.config.ts", "ui/src/main.ts"), "ui")
-	want := []string{"ui/package.json", "ui/pnpm-lock.yaml", "ui/tsconfig.json", "ui/vite.config.ts"}
+	want := []string{"ui/package.json", "ui/pnpm-lock.yaml", "ui/tsconfig.json"} // vite.config.ts gives no tag
 	if !reflect.DeepEqual(c.Evidence, want) {
 		t.Errorf("evidence = %v, want %v", c.Evidence, want)
 	}
@@ -138,23 +138,20 @@ func TestFind_nestedComponentsKeepTheirOwnFiles(t *testing.T) {
 	if got := byPath(t, comps, ".").Languages; !reflect.DeepEqual(got, []string{"javascript"}) {
 		t.Errorf(". languages = %v", got)
 	}
-	if got := byPath(t, comps, "server").Function; got != "django-app" {
-		t.Errorf("server function = %q", got)
+	if got := byPath(t, comps, "server").Tags; !reflect.DeepEqual(got, []string{"django"}) {
+		t.Errorf("server tags = %q", got)
 	}
 }
 
-func TestFunctions(t *testing.T) {
-	got := stack.Functions()
-	want := []string{"app", "browser-extension", "cli", "django-app", "fastapi-app", "github-settings", "library", "rest-server", "spa", "unknown"}
+func TestTags(t *testing.T) {
+	got := stack.Tags()
+	want := []string{"app", "browser-extension", "cli", "django", "fastapi", "htmx", "starlette"}
 	if !reflect.DeepEqual(got, want) {
-		t.Errorf("Functions() = %v, want %v", got, want)
+		t.Fatalf("Tags() = %v, want %v", got, want)
 	}
 	got[0] = "x"
-	if stack.Functions()[0] != "app" {
-		t.Error("Functions() shares its slice between calls")
-	}
-	if !stack.IsFunction("spa") || stack.IsFunction("webapp") {
-		t.Error("IsFunction is wrong")
+	if stack.Tags()[0] != "app" {
+		t.Error("Tags() shares its slice between calls")
 	}
 }
 

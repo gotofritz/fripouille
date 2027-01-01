@@ -102,7 +102,7 @@ func (e *env) repo(t *testing.T, name string, files map[string]string) string {
 	t.Helper()
 	dir := filepath.Join(e.root, name)
 	if _, ok := files[".fripouille.yml"]; !ok {
-		put(t, dir, ".fripouille.yml", "# kept\ncomponents:\n  .: { function: cli }\n")
+		put(t, dir, ".fripouille.yml", "# kept\ncomponents:\n  .: { tags: [cli] }\n")
 	}
 	for p, c := range files {
 		put(t, dir, p, c)
@@ -266,7 +266,7 @@ func (e *env) wantCurrent(t *testing.T, name, strandName string, units ...string
 
 func twoComponents() map[string]string {
 	return map[string]string{
-		".fripouille.yml":      "components:\n  tools: { function: cli }\n  ui: { function: web }\n",
+		".fripouille.yml":      "components:\n  tools: { tags: [cli] }\n  ui: {}\n",
 		"tools/pyproject.toml": "[project]\nname = \"x\"\n", "tools/x.py": "x = 1\n",
 		"ui/package.json": "{}\n", "ui/tsconfig.json": "{}\n", "ui/a.ts": "let a = 1\n",
 	}

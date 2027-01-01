@@ -22,7 +22,7 @@ vocabulary.
 | **root_subpath** | a folder name that marks a project in worktree layouts, such as `main` in `project1/main/` |
 | **skipped** | a folder under the root with no project inside it within `max_depth` |
 | **instance** | a project frip knows: it has a `.fripouille.yml` and is listed in the hub |
-| **instance file** | a repository's own `.fripouille.yml`, declaring what its components are for, which unit versions they have and which units they do without |
+| **instance file** | a repository's own `.fripouille.yml`, declaring the tags of its components, which unit versions they have and which units they do without |
 | **copy** | an instance's folder on your machine, compared with the default branch on GitHub: `current`, `behind` (what is checked out lacks its latest commit) or `unchecked`. `frip status --pull` brings those that are behind up to date |
 | **status** | how discover reports a project: `known` (has a `.fripouille.yml`), `new` (has none), `created` (frip just wrote one) or `waiting` (the file is in a pull request that is not merged and pulled yet) |
 
@@ -34,8 +34,8 @@ vocabulary.
 | **manifest** | the file that makes a folder a component |
 | **language** | what a component is written in: go, python, typescript, javascript, swift, rust, lean, terraform |
 | **tool** | a package manager or build tool a component uses: uv, pnpm, make, docker, ... |
-| **function** | what a component is for: `cli`, `django-app`, `fastapi-app`, `rest-server`, `spa`, `browser-extension`, `app`, `library`, `github-settings` or `unknown`. Detected from files, or declared in the instance file; a declaration wins, except `unknown` |
-| **evidence** | the files that gave a component's languages, tools and function away |
+| **tag** | one thing that a component is: `app`, `browser-extension`, `cli`, `django`, `fastapi`, `htmx` or `starlette`. It can have several. Detected from files, or declared in the instance file, where the list replaces the detected ones. frip knows a tag only when a unit is for it |
+| **evidence** | the files that gave a component's languages, tools and detected tags away |
 
 ## Keeping repositories in sync
 
@@ -44,18 +44,18 @@ vocabulary.
 | **strand** | one kind of engineering config frip understands. make, github, agents, tooling and docs |
 | **fingerprint** | a hash of a file's, target's or unit's content, with line endings normalised, so equal content compares equal across repositories |
 | **variant** | one distinct fingerprint of the same file path or target across the components of a group |
-| **group** | the components that share languages and function, keyed `<languages>/<function>` (`go/cli`, `typescript/browser-extension`); only components in the same group are compared |
+| **group** | the components with the same languages, keyed by them (`go`, `python+typescript`); only components in the same group are compared |
 | **target** | a named rule in a Makefile or `.mk` file, with its recipe, the comments above it and its `##` help |
 | **shared include** | a file `mk/<name>.mk` in a component, named `common` or after a language, with its helper files in `mk/<name>/`. Kept the same in every repository; the repository's settings and own targets stay in its `Makefile` |
 | **shared target** | a target that comes from a shared include, in the component's folder or in one above it that its Makefile includes |
 | **override** | a repository's own definition of a target its shared include also has. A line with only prerequisites (`qa: scenarios`) adds to the shared target and is not an override |
-| **required target** | a target every component of some languages and functions should have: `help`, `qa`, `lint`, `test` everywhere; `install` for go, rust, swift |
+| **required target** | a target every component of some languages should have: `help`, `qa`, `lint`, `test` everywhere; `install` for go, rust, swift |
 | **required document** | what a repository writes itself for the people who use it, with a key such as `docs/user-guide`: `README.md`, and for one with code the two guides, and a screenshot and a link to the changelog in the README |
 | **local target** | a target that is neither shared nor required: listed, never compared |
 | **unit** | the piece of a strand that is versioned as a whole, keyed `<strand>/<name>`; for make, a shared include with its helper files (`make/go`); for github, the **settings unit** and each shared workflow, such as `github/pr-title`; for agents, a rule, a skill and hooks that belong together; such as `agents/tdd`; for tooling, one tool's shared settings (`tooling/ruff`); for docs, `docs/contributing` and `docs/license`. A single target, a `Makefile` and other `.mk` files are never units |
 | **block** | a unit that is some lines in a file of the repository's own, between `# frip:begin <unit>` and `# frip:end <unit>`: `tooling/gitignore`, `tooling/pre-commit`. It belongs to the whole repository and is recorded under component `.` |
 | **computed block** | a block whose lines frip works out for each repository, instead of taking them from a version: `tooling/dependabot`. It is never adopted or recorded, and is `current` or `behind` |
-| **rule** | a file `.agents/rules/<name>.md` with instructions for coding agents that hold in every repository, or in every one of a language or function. A repository's `AGENTS.md` imports it with a line `@.agents/rules/<name>.md` |
+| **rule** | a file `.agents/rules/<name>.md` with instructions for coding agents that hold in every repository, or in every one with a language or tag. A repository's `AGENTS.md` imports it with a line `@.agents/rules/<name>.md` |
 | **skill** | a folder `.agents/skills/<name>/` with a `SKILL.md`, which a coding agent reads when it needs it. `.claude/skills/<name>` is a link to it |
 | **hook** | a script in `.claude/hooks/` that Claude Code runs at set moments, as `.claude/settings.json` says |
 | **settings unit** | `github/settings`: the Terraform module in `infra/` with a repository's GitHub settings, and the workflow that applies it. It belongs to the whole repository and is recorded under component `.`; `infra/main.tf` is the repository's own |
@@ -70,4 +70,5 @@ vocabulary.
 | **adopt** | `frip adopt <strand> <name>`: make a repository's committed unit the next version of it. With `--pr`, the unit as on GitHub's default branch, recorded in a pull request |
 | **set up** | `frip setup <strand>`: give a repository the units of a strand it is missing, on a new branch `frip/setup-<strand>`, and for github also what the **setup** of the settings unit needs. With `--pr`, in a pull request on GitHub |
 | **starter** | the first version of a file that is the repository's own, which `frip setup` writes when there is none: a `Makefile`, `infra/main.tf` and `infra/imports.tf`, `AGENTS.md`, `CLAUDE.md` and `.claude/settings.json`, or the file that uses shared tool settings, such as `.ruff.toml` or `eslint.config.js`, and `pytest.toml`, `.coveragerc.toml` and `ty.toml` for Python, or `README.md` and the two guides. Never recorded or updated |
+| **forget** | `frip forget`: stop managing a repository. Deletes its instance file, removes it from the hub and adds its folder to the ignored list; the files frip copied there stay. With `--pr`, the file is deleted in a pull request on GitHub |
 | **update** | `frip update`: bring a repository's managed units to the latest versions with a 3-way merge of each file, committed on a new branch `frip/update-<date>-<n>`, or with `--pr` in a pull request on GitHub |

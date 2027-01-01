@@ -60,7 +60,7 @@ func TestLocate(t *testing.T) {
 
 func TestLocateAt(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "api")
-	write(t, filepath.Join(dir, ".fripouille.yml"), "components:\n  docs: { function: library }\n")
+	write(t, filepath.Join(dir, ".fripouille.yml"), "components:\n  docs: {}\n")
 	write(t, filepath.Join(dir, ".github", "workflows", "ci.yml"), "x\n")
 	write(t, filepath.Join(dir, ".hidden", "go.mod"), "module x\n")
 	write(t, filepath.Join(dir, "ui", "package.json"), "{}\n")

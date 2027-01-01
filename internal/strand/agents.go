@@ -50,9 +50,9 @@ type agentsUnit struct {
 	// has those whose names start with it: "openspec-explore".
 	skill, family bool
 	hooks         []agentHook
-	// languages and functions are those it is for; nil when it is for every
+	// languages and tags are those it is for; nil when it is for every
 	// repository.
-	languages, functions []string
+	languages, tags []string
 }
 
 // agentHook is a script in hooksDir.
@@ -90,10 +90,12 @@ func agentsUnits() []agentsUnit {
 		{name: "rust", rule: true, languages: []string{"rust"}},
 		{name: "swift", rule: true, languages: []string{"swift"}},
 		{name: "typescript", rule: true, languages: []string{"typescript"}},
-		{name: "cli", rule: true, functions: []string{"cli"}},
-		{name: "django", rule: true, functions: []string{"django-app"}},
-		{name: "fastapi", rule: true, functions: []string{"fastapi-app"}},
-		{name: "browser-extension", rule: true, functions: []string{"browser-extension"}},
+		{name: "cli", rule: true, tags: []string{"cli"}},
+		{name: "django", rule: true, tags: []string{"django"}},
+		{name: "fastapi", rule: true, tags: []string{"fastapi"}},
+		{name: "starlette", rule: true, tags: []string{"starlette"}},
+		{name: "htmx", rule: true, tags: []string{"htmx"}},
+		{name: "browser-extension", rule: true, tags: []string{"browser-extension"}},
 	}
 }
 
@@ -180,7 +182,7 @@ func (agentsStrand) Units(files, _ []string) []Unit {
 
 func (agentsStrand) Expected(p Place) []string {
 	return sortedNames(slices.DeleteFunc(agentsUnits(), func(u agentsUnit) bool {
-		return u.languages != nil && !overlaps(u.languages, p.Languages) || u.functions != nil && !overlaps(u.functions, p.Functions)
+		return u.languages != nil && !overlaps(u.languages, p.Languages) || u.tags != nil && !overlaps(u.tags, p.Tags)
 	}))
 }
 

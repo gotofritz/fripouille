@@ -36,8 +36,8 @@ type githubUnit struct {
 	main string
 	// scope are the files and folders that hold every file of the unit.
 	scope []string
-	// languages and functions are those it is for; nil when it is for all.
-	languages, functions []string
+	// languages and tags are those it is for; nil when it is for all.
+	languages, tags []string
 	// macOS is true when it is only for a repository with a job on macOS.
 	macOS bool
 	// needs is what it needs on GitHub; nil when nothing.
@@ -83,8 +83,8 @@ func githubUnits() []githubUnit {
 		workflow("pr-title", nil, "pr-title.yml"),
 		{
 			name: "release-extension", main: workflows + "release-extension.yml",
-			scope:     []string{workflows + "release-extension.yml", scripts + "release-extension.sh"},
-			functions: []string{"browser-extension"},
+			scope: []string{workflows + "release-extension.yml", scripts + "release-extension.sh"},
+			tags:  []string{"browser-extension"},
 		},
 		workflow("release-go", []string{"go"}, "auto-release.yml", "release.yml"),
 		{
@@ -95,7 +95,7 @@ func githubUnits() []githubUnit {
 		{
 			name: "release-swift", main: workflows + "release-swift.yml",
 			scope:     []string{workflows + "release-swift.yml", scripts + "release-swift"},
-			languages: []string{"swift"}, functions: []string{"app"}, // a library has nothing to zip
+			languages: []string{"swift"}, tags: []string{"app"}, // a library has nothing to zip
 		},
 		{
 			name: "retry", main: workflows + "retry.yml",
@@ -174,14 +174,14 @@ func (githubStrand) Units(files, _ []string) []Unit {
 	return out
 }
 
-// Expected is every unit for the languages, the functions, the macOS jobs or all
+// Expected is every unit for the languages, the tags, the macOS jobs or all
 // repositories, whatever units the repository holds: one that does without it
 // says so in its own file.
 func (githubStrand) Expected(p Place) []string {
 	var names []string
 	for _, u := range githubUnits() {
 		if (u.languages == nil || overlaps(u.languages, p.Languages)) &&
-			(u.functions == nil || overlaps(u.functions, p.Functions)) && (!u.macOS || p.MacOSJob) {
+			(u.tags == nil || overlaps(u.tags, p.Tags)) && (!u.macOS || p.MacOSJob) {
 			names = append(names, u.name)
 		}
 	}
