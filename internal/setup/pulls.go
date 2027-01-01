@@ -13,6 +13,8 @@ type description struct {
 	adds []placed
 	// first are starters, and blocks are files that get one.
 	first, blocks, replaced, removed []string
+	// again are the computed blocks written again: no reason to leave it open.
+	again string
 	// leave is what the user has to add on the branch.
 	leave []Manual
 	// applies is true when merging it changes live settings.
@@ -54,6 +56,9 @@ func (d description) text(strandName string) string {
 	}
 	if len(d.blocks) > 0 {
 		fmt.Fprintf(&b, "- puts a block in %s, and changes no other line: take out of the rest what the block repeats\n", and(d.blocks))
+	}
+	if d.again != "" {
+		fmt.Fprintf(&b, "- works out the block of %s again\n", d.again)
 	}
 	for _, c := range d.changes() {
 		fmt.Fprintf(&b, "- %s\n", c)

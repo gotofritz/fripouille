@@ -45,6 +45,8 @@ type filesPlanner struct {
 	// blocks are the files among them that are the repository's own and that
 	// get a block of shared lines.
 	blocks []string
+	// reworked are the blocks there already that frip works out again, by file.
+	reworked map[string]string
 	// yml is the instance file on the branch, and without the one that declares
 	// the units as not needed instead.
 	yml, without []byte
@@ -113,6 +115,9 @@ func (f *filesPlanner) plan(ctx context.Context, p *Plan, settings *strand.Setti
 		computed = append(computed, last...)
 	}
 	if err := f.addAllComputed(ctx, computed); err != nil {
+		return err
+	}
+	if err := f.rework(ctx); err != nil {
 		return err
 	}
 	if branchExists && len(f.files) > 0 {
@@ -235,6 +240,31 @@ func (f *filesPlanner) addAllComputed(ctx context.Context, names []string) error
 	return nil
 }
 
+// rework works out again, once the rest is on the branch, the blocks that are
+// there, of any strand. The branch is never for them alone.
+func (f *filesPlanner) rework(ctx context.Context) error {
+	if len(f.files) == 0 {
+		return nil
+	}
+	blocks, err := scan.Rework(f.planned(ctx), func() (strand.Repository, error) { return f.repository(ctx), nil })
+	f.reworked = map[string]string{}
+	for _, b := range blocks {
+		if b.Err == nil { // status reports broken markers
+			f.files[b.File], f.reworked[b.File] = b.Content, b.Key
+		}
+	}
+	return err
+}
+
+// again names the blocks that are worked out again.
+func (f *filesPlanner) again() string {
+	var keys []string
+	for _, file := range sortedKeys(f.reworked) {
+		keys = append(keys, f.reworked[file])
+	}
+	return and(keys)
+}
+
 // brief says what step does in a few words.
 func (f *filesPlanner) brief(step Step) string {
 	text := "adds a first " + and(f.first)
@@ -243,12 +273,15 @@ func (f *filesPlanner) brief(step Step) string {
 	}
 	switch len(step.changed) {
 	case 0:
-		return text
 	case 1:
-		return text + ", replacing " + step.changed[0]
+		text += ", replacing " + step.changed[0]
 	default:
-		return fmt.Sprintf("%s, replacing %d files", text, len(step.changed))
+		text += fmt.Sprintf(", replacing %d files", len(step.changed))
 	}
+	if len(f.reworked) > 0 {
+		text += ", and works out " + f.again() + " again"
+	}
+	return text
 }
 
 // subject is a commit's: what verb is done to, or count when that is too long.
@@ -462,12 +495,17 @@ func (f *filesPlanner) onBranch() scan.Located {
 // repository is the repository as it is on the branch.
 func (f *filesPlanner) repository(ctx context.Context) strand.Repository {
 	inst, _ := instance.Parse(f.yml)
-	return f.onBranch().Repository(func(p string) string {
+	return f.onBranch().Repository(f.planned(ctx), inst.Synced["."], f.hub.Units)
+}
+
+// planned reads a file as it is on the branch, "" when it is not there.
+func (f *filesPlanner) planned(ctx context.Context) func(p string) string {
+	return func(p string) string {
 		if data, there := f.files[p]; there {
 			return string(data)
 		}
 		return f.committed(ctx, p)
-	}, inst.Synced["."], f.hub.Units)
+	}
 }
 
 // needsComputed reports whether the block called name would hold anything.
@@ -734,7 +772,7 @@ func (f *filesPlanner) step(ctx context.Context, branch string) (Step, error) {
 			if f.from == nil && slices.Contains(f.in.Files, p) {
 				untracked = append(untracked, p)
 			}
-		case p == instance.FileName || slices.Contains(f.blocks, p):
+		case p == instance.FileName || slices.Contains(f.blocks, p) || f.reworked[p] != "":
 		case f.files[p] == nil:
 			removed = append(removed, p)
 		case !bytes.Equal(old, f.files[p]):
@@ -756,6 +794,9 @@ func (f *filesPlanner) step(ctx context.Context, branch string) (Step, error) {
 	if len(f.blocks) > 0 {
 		s.Details = append(s.Details, "putting a block in "+and(f.blocks))
 	}
+	if len(f.reworked) > 0 {
+		s.Details = append(s.Details, "working out "+f.again()+" again")
+	}
 	if len(replaced) > 0 {
 		s.Details = append(s.Details, "replacing "+and(replaced))
 	}
@@ -768,7 +809,7 @@ func (f *filesPlanner) step(ctx context.Context, branch string) (Step, error) {
 	}
 
 	if f.from != nil {
-		c := f.change(branch+"-", msg, description{adds: f.versions, first: f.first, blocks: f.blocks, replaced: replaced, removed: removed, leave: f.leave, applies: f.applies()})
+		c := f.change(branch+"-", msg, description{adds: f.versions, first: f.first, blocks: f.blocks, again: f.again(), replaced: replaced, removed: removed, leave: f.leave, applies: f.applies()})
 		if c.LeaveOpen == "" {
 			s.Details = append(s.Details, mergesItself)
 		} else {

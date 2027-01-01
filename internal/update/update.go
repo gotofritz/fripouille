@@ -229,34 +229,24 @@ func planComputed(ctx context.Context, opts Options, h hub.Hub, ip *InstancePlan
 		}
 		return string(data)
 	}
-	for _, s := range strand.All() {
-		for _, b := range strand.Blocks(s) {
-			if !b.Computed() || len(strand.Held(s, ".", []string{b.File}, read)) == 0 {
-				continue
-			}
-			key := strand.UnitKey(s, b.Name)
-			unit := s.(strand.Unitizer).Units([]string{b.File}, stack.Languages())[0]
-			old := []byte(read(b.File))
-			ours, err := unit.Of(old)
-			if err != nil {
-				ip.Warnings = append(ip.Warnings, fmt.Sprintf("skipping %s for %s/.: %v", key, ip.Name, err))
-				continue
-			}
-			in, err := scan.LocateAt(ctx, ip.Dir, ip.Head, opts.Config, opts.Git, h)
-			if err != nil {
-				return err
-			}
-			in.Files = withFiles(in.Files, ip.Files)
-			file, _ := instance.Parse(yml)
-			text := []byte(b.Text(in.Repository(read, file.Synced["."], h.Units)))
-			if bytes.Equal(ours, text) {
-				continue
-			}
-			ip.Files[b.File] = unit.In(old, text)
-			ip.Units = append(ip.Units, UnitPlan{Component: ".", Key: key, Computed: true})
+	blocks, err := scan.Rework(read, func() (strand.Repository, error) {
+		in, err := scan.LocateAt(ctx, ip.Dir, ip.Head, opts.Config, opts.Git, h)
+		if err != nil {
+			return strand.Repository{}, err
 		}
+		in.Files = withFiles(in.Files, ip.Files)
+		file, _ := instance.Parse(yml)
+		return in.Repository(read, file.Synced["."], h.Units), nil
+	})
+	for _, b := range blocks {
+		if b.Err != nil {
+			ip.Warnings = append(ip.Warnings, fmt.Sprintf("skipping %s for %s/.: %v", b.Key, ip.Name, b.Err))
+			continue
+		}
+		ip.Files[b.File] = b.Content
+		ip.Units = append(ip.Units, UnitPlan{Component: ".", Key: b.Key, Computed: true})
 	}
-	return nil
+	return err
 }
 
 // withFiles are files once changes, by path, are made: nil deletes.

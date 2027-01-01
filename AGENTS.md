@@ -102,7 +102,7 @@ compared and written as a link (`gitx.Link`), never followed, and one to a place
 repository is refused.
 `tooling/dependabot` is a computed block (`Block.Computed`): `dependabot.go`, a pure function of
 `strand.Repository` (from `scan.Located.Repository`), says what it holds. It has no version in the store and
-no `synced` entry, `adopt` refuses it, and `setup` and `update` work it out last, for the files as they will be.
+no `synced` entry, `adopt` refuses it, and `update` and `setup`, of any strand, work it out last (`scan.Rework`), for the files as they will be. Only `setup tooling` adds it.
 The docs strand (`internal/strand/docs.go`) also implements `Documenter`: documents that a repository writes itself,
 with keys like required targets, of which frip checks only that they are there and what the README links to.
 A unit for which `strand.KeepsOwn` is true, the licence, never replaces a file that is not recorded.
