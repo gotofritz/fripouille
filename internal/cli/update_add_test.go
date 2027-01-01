@@ -94,6 +94,20 @@ func TestUpdate_addPiped(t *testing.T) {
 	}
 }
 
+// @openspec strand-agents#import-added
+func TestUpdate_importInDiff(t *testing.T) {
+	e := newUpdateEnv(t)
+	addVersion(t, e, 1, map[string]map[string][]byte{"agents/go": {".agents/rules/go.md": []byte("go\n")}})
+	put(t, e.inst, "AGENTS.md", "@.agents/rules/tdd.md\n")
+	gitT(t, e.inst, "add", ".")
+	gitT(t, e.inst, "commit", "-q", "-m", "agents")
+	stdout, _, err := e.answer(t, nil, e.inst, "", "agents")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantLines(t, stdout, "adds @.agents/rules/go.md to AGENTS.md, and changes no other line", "+@.agents/rules/go.md")
+}
+
 // @openspec update#one-repository
 // @openspec update#one-unticked
 // @openspec update#update-and-not-needed

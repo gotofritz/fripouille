@@ -16,7 +16,7 @@ The `AGENTS.md` of every repository has its imports as one run of lines, `@.agen
 - **No run means no edit.** frip would have to guess where in someone's text the imports go, so this stays as it is today. So does a link: writing would replace it or change another file.
 - **Only the rules added now.** This is what `wiringStarters` handles already. An import that is missing for an older rule may have been taken out on purpose, and `frip status` names it.
 - **It does not keep the pull request open.** The line is needed for the rule to count, the repository's own text wins over a shared rule, and the checks still run. The alternative, leaving it open for a look, is the step that was missed five times.
-- **The plan lists it**, as `adds 2 imports to AGENTS.md`, in the terminal, the commit and the description, which also says to take out what the rules now repeat, when the user gets to it.
+- **The plan lists the lines**, as `adds @.agents/rules/cli.md to AGENTS.md`, in the terminal, the commit and the description, which also says to take out what the rules now repeat, when the user gets to it.
 - **The edit is a pure function in `internal/strand`**, next to `Gaps`, with an optional interface for the planner to ask for. `internal/add` does not learn what an import looks like.
 
 ## Risks / Trade-offs

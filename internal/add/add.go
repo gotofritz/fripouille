@@ -91,6 +91,12 @@ type Manual struct {
 	Title, Text string
 }
 
+// Filled is what frip adds to File, one of the repository's own that is there.
+type Filled struct {
+	File  string
+	Lines []string
+}
+
 // Plan is what to add.
 type Plan struct {
 	// Files are the writes on top of Before; nil deletes.
@@ -100,6 +106,8 @@ type Plan struct {
 	// First are the files that are the repository's own and that it gets a first
 	// version of, and Blocks those there already that get a block.
 	First, Blocks []string
+	// Filled are the lines added to files of the repository's own that are there.
+	Filled []Filled
 	// Replaced and Removed are files that were there and not recorded.
 	Replaced, Removed []string
 	// Again are the blocks there that are worked out again.
@@ -153,7 +161,7 @@ func Make(ctx context.Context, o Options) (Plan, error) {
 	for _, f := range sortedKeys(p.Files) {
 		old, err := base.fileAt(ctx, f)
 		switch {
-		case err != nil || f == instance.FileName || slices.Contains(p.Blocks, f) || slices.ContainsFunc(p.Again, func(b scan.Reworked) bool { return b.File == f }):
+		case err != nil || f == instance.FileName || p.Edits(f):
 		case p.Files[f] == nil:
 			p.Removed = append(p.Removed, f)
 		case !bytes.Equal(old, p.Files[f]):
@@ -161,6 +169,13 @@ func Make(ctx context.Context, o Options) (Plan, error) {
 		}
 	}
 	return p, nil
+}
+
+// Edits reports whether p changes the file f of the repository's own, which is
+// there, and nothing but some lines of it.
+func (p Plan) Edits(f string) bool {
+	return slices.Contains(p.Blocks, f) || slices.ContainsFunc(p.Filled, func(l Filled) bool { return l.File == f }) ||
+		slices.ContainsFunc(p.Again, func(b scan.Reworked) bool { return b.File == f })
 }
 
 // withFiles are files once changes, by path, are made: nil deletes.

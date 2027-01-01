@@ -2,6 +2,8 @@ package add_test
 
 import (
 	"maps"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -48,13 +50,18 @@ func TestPull_firstAgentsFile(t *testing.T) {
 	}
 }
 
+// @openspec strand-agents#agents-md-there
+// @openspec strand-agents#settings-there
 func TestPull_agentsFileThere(t *testing.T) {
 	o := newOnline(t)
 	o.agentsUnits(t)
-	own := map[string]string{"AGENTS.md": "# Ours\n@.agents/rules/common.md\n", "CLAUDE.md": "@AGENTS.md\n", ".claude/settings.json": "{}\n"}
+	own := map[string]string{"AGENTS.md": "# Ours\n", "CLAUDE.md": "@AGENTS.md\n", ".claude/settings.json": "{}\n"}
 	withPython := maps.Clone(own)
 	withPython[".agents/rules/python.md"] = "python\n" // kept for other repositories
-	open(t, plan(t, o.options(t, "agents", o.repo(t, "timbuktu", goRepo(withPython)))))
+	pull := open(t, plan(t, o.options(t, "agents", o.repo(t, "timbuktu", goRepo(withPython)))))
+	if pull.LeaveOpen == "" {
+		t.Error("the pull request merges by itself")
+	}
 	for p, want := range own {
 		if got := o.show(t, "timbuktu", p); got != want {
 			t.Errorf("%s = %q, want it unchanged", p, got)
@@ -62,9 +69,75 @@ func TestPull_agentsFileThere(t *testing.T) {
 	}
 	body := o.gh.pulls["me/timbuktu"].Body
 	wants(t, body, "AGENTS.md is yours", "@.agents/rules/go.md\n@.agents/rules/cli.md\n", ".claude/settings.json is yours", "check-tdd.sh", "left for you")
-	for _, name := range []string{"common", "python"} {
-		if strings.Contains(body, "@.agents/rules/"+name+".md") {
-			t.Errorf("the description asks for the import of %s:\n%s", name, body)
+	if strings.Contains(body, "@.agents/rules/python.md") {
+		t.Errorf("the description asks for the import of python:\n%s", body)
+	}
+}
+
+// @openspec strand-agents#import-added
+// @openspec strand-agents#import-there-already
+// @openspec update#import-in-agents-md
+func TestPull_imports(t *testing.T) {
+	const before, after = "# Ours\n@.agents/rules/common.md\n@.agents/rules/tdd.md\n", "\nOur text.\n"
+	for name, tt := range map[string]struct {
+		settings string
+		unit     string
+		want     string
+		open     bool
+	}{
+		"added":               {".claude/hooks/check-tdd.sh", "", before + "@.agents/rules/openspec.md\n@.agents/rules/go.md\n@.agents/rules/cli.md\n" + after, false},
+		"there already":       {".claude/hooks/check-tdd.sh", "common", before + after, false},
+		"a hook is left over": {"{}", "", before + "@.agents/rules/openspec.md\n@.agents/rules/go.md\n@.agents/rules/cli.md\n" + after, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			needLinks(t)
+			o := newOnline(t)
+			o.agentsUnits(t)
+			opts := o.options(t, "agents", o.repo(t, "timbuktu", goRepo(map[string]string{
+				"AGENTS.md": before + after, "CLAUDE.md": "@AGENTS.md\n", ".claude/settings.json": tt.settings + " .claude/hooks/check-branch-name.sh .claude/hooks/check-shared-files.sh",
+			})))
+			opts.Unit = tt.unit
+			p := plan(t, opts)
+			pull := open(t, p)
+			if got := o.show(t, "timbuktu", "AGENTS.md"); got != tt.want {
+				t.Errorf("AGENTS.md = %q, want %q", got, tt.want)
+			}
+			if (pull.LeaveOpen != "") != tt.open {
+				t.Errorf("left open because %q, want %v", pull.LeaveOpen, tt.open)
+			}
+			body := o.gh.pulls["me/timbuktu"].Body
+			if strings.Contains(describe(p), "replacing") || strings.Contains(body, "AGENTS.md is yours") {
+				t.Errorf("plan = %s\nbody = %s", describe(p), body)
+			}
+			if tt.unit != "" {
+				if strings.Contains(body, "AGENTS.md") {
+					t.Errorf("the description names AGENTS.md:\n%s", body)
+				}
+				return
+			}
+			wants(t, body, "- adds @.agents/rules/openspec.md, @.agents/rules/go.md and @.agents/rules/cli.md to AGENTS.md, and changes no other line\n",
+				"AGENTS.md may now repeat what the shared files say")
+		})
+	}
+}
+
+// @openspec strand-agents#agents-md-is-a-link
+func TestMake_agentsFileIsLink(t *testing.T) {
+	needLinks(t)
+	e := newEnv(t)
+	e.agentsUnits(t)
+	const claude = "@.agents/rules/common.md\n"
+	put(t, filepath.Join(e.root, "api"), "CLAUDE.md", claude)
+	if err := os.Symlink("CLAUDE.md", filepath.Join(e.root, "api", "AGENTS.md")); err != nil {
+		t.Fatal(err)
+	}
+	dir := e.repo(t, "api", pyRepo(nil))
+	p := plan(t, e.options(t, "agents", dir))
+	wants(t, describe(p), "AGENTS.md is yours", "@.agents/rules/python.md")
+	apply(t, p)
+	for f, want := range map[string]string{"AGENTS.md": "CLAUDE.md", "CLAUDE.md": claude} {
+		if got := git(t, dir, "show", branch+":"+f); got != want {
+			t.Errorf("%s = %q, want %q", f, got, want)
 		}
 	}
 }

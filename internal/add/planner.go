@@ -498,8 +498,8 @@ func (f *planner) includesAbove(ctx context.Context, comp string, units map[stri
 }
 
 // wiringStarters adds to comp the files that name the units called starting,
-// those that are not there, and leaves to the user what the others lack for the
-// units called names to be used. used are all the units that comp should have
+// those that are not there, and adds to the others what they lack for the units
+// called names to be used, or leaves that to the user. used are all the units that comp should have
 // and has.
 func (f *planner) wiringStarters(ctx context.Context, plan *Plan, comp string, w strand.Wirer, used, names, starting []string) {
 	read := func(p string) string { return f.committed(ctx, path.Join(comp, p)) }
@@ -514,6 +514,13 @@ func (f *planner) wiringStarters(ctx context.Context, plan *Plan, comp string, w
 		file := path.Join(comp, g.File)
 		if slices.Contains(f.first, file) {
 			continue
+		}
+		if filler, ok := w.(strand.Filler); ok {
+			if text, filled := filler.Fill(g, read(g.File)); filled {
+				f.files[file] = []byte(text)
+				plan.Filled = append(plan.Filled, Filled{File: file, Lines: g.Missing})
+				continue
+			}
 		}
 		title := fmt.Sprintf("%s is yours, so frip leaves it alone. Add this to it, and take out what the shared files now say or do:", file)
 		switch {

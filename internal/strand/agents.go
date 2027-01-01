@@ -217,6 +217,34 @@ func (agentsStrand) Gaps(units []string, read func(file string) string) []Gap {
 	return out
 }
 
+// Fill puts imports below the first run of them, as a later one can be an
+// example. Without one it does not guess where in the user's text they go.
+func (agentsStrand) Fill(g Gap, content string) (string, bool) {
+	lines := strings.SplitAfter(content, "\n")
+	last := slices.IndexFunc(lines, isRuleImport)
+	if g.File != agentsFile || last < 0 {
+		return content, false
+	}
+	for last+1 < len(lines) && isRuleImport(lines[last+1]) {
+		last++
+	}
+	before, _, _ := strings.Cut(lines[last], "@")
+	newline := "\n"
+	if strings.Contains(content, "\r\n") {
+		newline = "\r\n"
+	}
+	added := newline + before + strings.Join(g.Missing, newline+before)
+	text := strings.TrimRight(lines[last], "\r\n")
+	lines[last] = text + added + lines[last][len(text):]
+	return strings.Join(lines, ""), true
+}
+
+// isRuleImport reports whether line imports a shared rule and nothing else.
+func isRuleImport(line string) bool {
+	line = strings.TrimPrefix(strings.TrimSpace(line), "- ")
+	return strings.HasPrefix(line, "@"+rulesDir) && strings.HasSuffix(line, ".md") && !strings.ContainsAny(line, " \t")
+}
+
 func (a agentsStrand) Starters(units []string, _ func(string) string) map[string]string {
 	out := map[string]string{}
 	for _, g := range a.Gaps(units, func(string) string { return "" }) {

@@ -381,7 +381,7 @@ With `--pr`, `frip update` SHALL skip an instance whose GitHub repository has an
 - **THEN** `frip update make` has nothing to add, and `frip update make --component .` adds `make/common` and a first `Makefile`
 
 ### Requirement: First files
-With a unit it adds, `frip update` SHALL add a first version of each file of the repository's own that the unit works through and that is not there, and never change one that is, but SHALL print the lines it lacks. A first `Makefile` SHALL have an `include` line for each unit, also those in a folder above, and above them a commented line for every setting an include cannot do without.
+With a unit it adds, `frip update` SHALL add a first version of each file of the repository's own that the unit works through and that is not there, and never change one that is, but SHALL print the lines it lacks. The imports of an `AGENTS.md` are the exception: `frip update` adds them, as the agents strand says. A first `Makefile` SHALL have an `include` line for each unit, also those in a folder above, and above them a commented line for every setting an include cannot do without.
 
 #### Scenario: Setting needed
 - **WHEN** `mk/go.mk` has `BIN ?= $(error BIN is not set...)` and there is no `Makefile`
@@ -460,7 +460,7 @@ For an unticked row, `frip update` SHALL add the unit or document to `not_needed
 - **THEN** the first is recorded under `server`, and the second under `extension`
 
 ### Requirement: Merging an update that adds
-With `--pr`, frip SHALL leave a pull request open, and say why, when it adds a first file, puts a block in a file without one, replaces or removes a file that was not recorded, or leaves something for the user to do. Adding units or `not_needed` entries and writing the block of `tooling/dependabot` again SHALL NOT keep it open.
+With `--pr`, frip SHALL leave a pull request open, and say why, when it adds a first file, puts a block in a file without one, replaces or removes a file that was not recorded, or leaves something for the user to do. Adding units, `not_needed` entries or imports in `AGENTS.md`, and writing the block of `tooling/dependabot` again SHALL NOT keep it open.
 
 #### Scenario: Only shared files
 - **WHEN** a pull request updates one unit and adds another that needs nothing else, and `main` requires the check `qa`
@@ -473,6 +473,10 @@ With `--pr`, frip SHALL leave a pull request open, and say why, when it adds a f
 #### Scenario: First block
 - **WHEN** an update puts the block of `tooling/gitignore` in a `.gitignore` without it
 - **THEN** the pull request stays open, as the user may have the same lines above or below
+
+#### Scenario: Import in AGENTS.md
+- **WHEN** an update adds `agents/cli` and its import in `AGENTS.md`, nothing else is left to do, and `main` requires the check `qa`
+- **THEN** the pull request merges by itself after `qa` succeeds
 
 ### Requirement: Settings in a pull request
 When `github/settings` is among the updated units, the pull request's description SHALL say that merging applies the settings, and that the Terraform plan is to be read first if it shows changes.
