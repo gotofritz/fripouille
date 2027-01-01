@@ -148,10 +148,3 @@ The tags SHALL be `app`, `browser-extension`, `cli`, `django`, `fastapi`, `htmx`
 #### Scenario: Tag without a unit
 - **WHEN** a tag is added to frip's list and no unit is for it
 - **THEN** frip's own tests fail
-
-### Requirement: Functions declared before tags
-frip SHALL read `function` in an instance file as tags: `cli`, `app` and `browser-extension` as the tag of that name, `django-app` as `django`, `fastapi-app` as `fastapi`, and any other name as a component declared without `tags`. It SHALL say once for each project, on standard error, that `tags` replaces `function`. Where a component has both, `tags` SHALL win.
-
-#### Scenario: Not changed yet
-- **WHEN** `crm-jobs` declares `.: { function: django-app }` and `infra: { function: unknown }`
-- **THEN** the tags of `.` are `django`, those of `infra` are the detected ones, one line names `crm-jobs`, and its `synced` and `not_needed` entries apply as before

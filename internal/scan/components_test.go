@@ -72,7 +72,6 @@ func TestRun_declaredTags(t *testing.T) {
 		"declared over detected": {"server: { tags: [htmx, cli, cli] }", true, tags{[]string{"cli", "htmx"}, []string{"django"}, []string{"cli", "htmx"}}},
 		"nothing declared":       {"server: {}", true, tags{[]string{"django"}, []string{"django"}, nil}},
 		"declared empty":         {"server: { tags: [] }", true, tags{[]string{}, []string{"django"}, []string{}}},
-		"old function":           {"server: { function: fastapi-app }", true, tags{[]string{"fastapi"}, []string{"django"}, []string{"fastapi"}}},
 		"intended":               {"api: { tags: [fastapi] }", false, tags{[]string{"fastapi"}, []string{}, []string{"fastapi"}}},
 		"intended, no tags":      {"api: {}", false, tags{[]string{}, []string{}, nil}},
 	} {
@@ -89,7 +88,7 @@ func TestRun_declaredTags(t *testing.T) {
 			if got := (tags{c.Tags, c.TagsDetected, c.TagsDeclared}); !ok || c.Exists != tt.exists || !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("%s = %+v (there: %v), want %#v", comp, c, ok, tt.want)
 			}
-			if old := strings.Contains(tt.yml, "function"); len(res.Warnings) != map[bool]int{true: 1}[old] {
+			if len(res.Warnings) != 0 {
 				t.Errorf("warnings = %q", res.Warnings)
 			}
 		})
