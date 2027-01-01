@@ -175,7 +175,8 @@ func (f *filesPlanner) component(ctx context.Context, p *Plan, comp string, comm
 	if err != nil {
 		return nil, err
 	}
-	for _, name := range names {
+	for i := 0; i < len(names); i++ {
+		name := names[i]
 		key := strand.UnitKey(f.opts.Strand, name)
 		n := f.hub.Units[key].Latest()
 		version, err := f.opts.Store.Verified(f.hub, key, n)
@@ -190,6 +191,9 @@ func (f *filesPlanner) component(ctx context.Context, p *Plan, comp string, comm
 		}
 		if err := f.added(placed{comp, key}, fmt.Sprintf(" version %d", n)); err != nil {
 			return nil, err
+		}
+		if wide && i == len(names)-1 { // a workflow among them can call for another unit
+			names = append(names, f.calledFor(ctx, comp, names)...)
 		}
 	}
 	if len(names) > 0 {
@@ -333,7 +337,7 @@ func (f *filesPlanner) includes() bool {
 // of comp go.
 func (f *filesPlanner) places(ctx context.Context, comp string) map[string]strand.Place {
 	if strand.RepositoryWide(f.opts.Strand) {
-		return map[string]strand.Place{".": {Languages: report.Languages(f.in.Components), Files: f.in.Files, MacOSJob: strand.HasMacOSJob(f.workflows(ctx)), Tags: report.Tags(f.in.Components)}}
+		return map[string]strand.Place{".": {Languages: report.Languages(f.in.Components), Files: f.in.Files, MacOSJob: strand.HasMacOSJob(f.workflows(ctx, f.onBranch().Files)), Tags: report.Tags(f.in.Components)}}
 	}
 	places := map[string]strand.Place{".": {Files: f.owned(ctx, ".")}}
 	for c, found := range f.in.Components {
@@ -356,6 +360,13 @@ func (f *filesPlanner) startsMakefile(p strand.Place) bool {
 // lacks lists the units comp should have and does not.
 func (f *filesPlanner) lacks(ctx context.Context, comp string) []string {
 	return strand.Missing(f.opts.Strand, f.places(ctx, comp), stack.Languages(), func(string) bool { return true })[comp]
+}
+
+// calledFor lists the units that comp lacks now that the branch has names.
+func (f *filesPlanner) calledFor(ctx context.Context, comp string, names []string) []string {
+	return slices.DeleteFunc(f.lacks(ctx, comp), func(n string) bool {
+		return slices.Contains(names, n) || !slices.Contains(f.names, n) || f.notNeeded(comp, n) || strand.Computed(f.opts.Strand, n)
+	})
 }
 
 // notNeeded reports whether comp does without the unit called name on purpose.
@@ -701,7 +712,7 @@ func (f *filesPlanner) settingsStarter(ctx context.Context, s strand.Settings, a
 		}
 	}
 	// One that cannot be read gives no checks; status warns about it.
-	s.Workflows, _ = strand.ReadWorkflows(f.workflows(ctx))
+	s.Workflows, _ = strand.ReadWorkflows(f.workflows(ctx, f.in.Files))
 	s.NotRequired = f.inst.NotRequired
 	starters := strand.SettingsFiles(s)
 	if len(there) == 0 {
@@ -723,11 +734,13 @@ func (f *filesPlanner) settingsStarter(ctx context.Context, s strand.Settings, a
 	return out
 }
 
-// workflows are the texts of the repository's workflows, by path.
-func (f *filesPlanner) workflows(ctx context.Context) map[string]string {
+// workflows are the texts of the workflows among files, by path.
+func (f *filesPlanner) workflows(ctx context.Context, files []string) map[string]string {
 	texts := map[string]string{}
-	for _, p := range f.in.Files {
-		if strand.IsWorkflow(p) {
+	for _, p := range files {
+		if data, added := f.files[p]; strand.IsWorkflow(p) && added {
+			texts[p] = string(data)
+		} else if strand.IsWorkflow(p) {
 			texts[p] = f.read(ctx, p)
 		}
 	}

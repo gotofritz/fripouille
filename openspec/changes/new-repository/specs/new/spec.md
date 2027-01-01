@@ -110,7 +110,7 @@ When `frip new` fails or is interrupted before the repository is complete, it SH
 - **THEN** frip exits with a non-zero status, and `~/work/other-tool` does not exist
 
 ### Requirement: Next steps
-`frip new` SHALL make no network request. It SHALL end by printing what to do next, in this order: put the first code in, create the repository on GitHub, run `frip setup github`.
+`frip new` SHALL make no network request. It SHALL end by printing what to do next, in this order: put the first code in, create the repository on GitHub and, when the store has `github/settings`, run `frip setup github`.
 
 #### Scenario: Offline
 - **WHEN** there is no network

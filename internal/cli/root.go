@@ -59,6 +59,10 @@ func New() *cobra.Command {
 		github:   newGitHub,
 		sleep:    sleep,
 	}))
+	root.AddCommand(newNewCmd(newDeps{
+		asker:    newTerminalNewAsker,
+		terminal: func(in io.Reader, errOut io.Writer) bool { return isTerminal(in) && isTerminal(errOut) },
+	}))
 	root.AddCommand(newInitCmd(initDeps{
 		asker:    newTerminalAsker,
 		terminal: func(in io.Reader, errOut io.Writer) bool { return isTerminal(in) && isTerminal(errOut) },

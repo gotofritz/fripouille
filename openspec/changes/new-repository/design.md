@@ -53,7 +53,7 @@ A manifest does not show what an app will be, so the tags are declared. Without 
 
 ### One commit
 
-frip builds the repository in a hidden folder in the root, which `frip discover` does not enter: the manifest first, then each strand on top of the one before, so that the entries in `.fripouille.yml` add up. Last, it commits the final tree without a parent, checks it out and renames the folder. Nothing half done is ever seen under the new name.
+frip plans everything in memory: the manifest first, then each strand on top of the one before, so that the entries in `.fripouille.yml` add up. Then it makes the repository in a hidden folder in the root, which `frip discover` does not enter, commits the files without a parent, checks them out and renames the folder. Nothing half done is ever seen under the new name.
 
 The commit has the fixed `frip` author, as all that frip makes.
 

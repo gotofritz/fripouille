@@ -94,3 +94,14 @@ func MakefileAmong(files []string) string {
 	}
 	return ""
 }
+
+var unsetSetting = regexp.MustCompile(`(?m)^# ([A-Za-z_][A-Za-z0-9_]*) :=$`)
+
+// UnsetSettings are the settings that Makefile left for the user to give.
+func UnsetSettings(makefile string) []string {
+	var out []string
+	for _, m := range unsetSetting.FindAllStringSubmatch(makefile, -1) {
+		out = append(out, m[1])
+	}
+	return out
+}

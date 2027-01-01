@@ -19,6 +19,8 @@ import (
 	"github.com/gotofritz/fripouille/internal/store"
 )
 
+const settingsKey = "github/settings"
+
 // Options says what to make.
 type Options struct {
 	Name, Language string
@@ -35,6 +37,9 @@ type Plan struct {
 	// is or holds it.
 	Dir, Top string
 	setup.First
+	// Settings is true when the store has github/settings, which needs the
+	// repository on GitHub first.
+	Settings bool
 	// NoGoVersion is true when go.mod has no go line.
 	NoGoVersion bool
 
@@ -73,6 +78,8 @@ func Make(ctx context.Context, o Options) (Plan, error) {
 			return slices.ContainsFunc(o.Without, func(w string) bool { return strings.HasPrefix(n, w+" is declared as not needed") })
 		})
 	}
+	p.Settings = p.hub.Units[settingsKey].Latest() > 0
+	p.Notes = slices.DeleteFunc(p.Notes, func(n string) bool { return strings.HasPrefix(n, settingsKey) })
 	p.NoGoVersion = o.Language == "go" && latestGo(p.hub) == ""
 	return p, nil
 }

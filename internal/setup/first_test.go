@@ -60,3 +60,21 @@ func TestMakeFirst_notStored(t *testing.T) {
 	}
 	wants(t, strings.Join(got.Notes, "\n"), "the store has no make/rust")
 }
+
+func TestMakeFirst_unitThatAnotherCallsFor(t *testing.T) {
+	e := newEnv(t)
+	e.version(t, "github/release-go", 1, map[string]string{".github/workflows/auto-release.yml": "name: Release\non: push\njobs:\n  mac:\n    runs-on: macos-latest\n    steps: []\n"})
+	e.version(t, "github/retry", 1, map[string]string{".github/workflows/retry.yml": "name: Retry\non: workflow_run\njobs: {}\n"})
+	yml := "components: { .: { tags: [cli] } }\n"
+	got, err := e.first(t, map[string]string{"go.mod": "module api\n", ".fripouille.yml": yml})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(got.Units, "github/retry") || got.Files[".github/workflows/retry.yml"] == nil {
+		t.Errorf("a macOS job without the retry: %v", got.Units)
+	}
+	got, err = e.first(t, map[string]string{"go.mod": "module api\n", ".fripouille.yml": yml + "not_needed: { .: [github/retry] }\n"})
+	if err != nil || slices.Contains(got.Units, "github/retry") {
+		t.Errorf("declared as not needed: %v, %v", got.Units, err)
+	}
+}
