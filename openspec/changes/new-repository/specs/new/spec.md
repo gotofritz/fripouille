@@ -1,18 +1,18 @@
 ## ADDED Requirements
 
 ### Requirement: New command
-`frip new <name> <kind>` SHALL make a git repository called `<name>`, with one commit on the branch `main` and nothing left uncommitted. The commit SHALL hold the units a repository of that kind should have, their first files, and a `.fripouille.yml` that records both. It SHALL hold no code of an app, and no manifest.
+`frip new <name> <kind>` SHALL make a git repository called `<name>`, with one commit on the branch `main` and nothing left uncommitted. The commit SHALL hold the manifest of its language, the units a repository of that kind should have, their first files, and a `.fripouille.yml` that records both. It SHALL hold no code of an app.
 
 #### Scenario: Go command line
 - **WHEN** the store has every unit and the user runs `frip new other-tool go/cli`
-- **THEN** `other-tool` is a git repository with one commit and no changes, with `mk/go.mk`, `.golangci.yml`, `.github/workflows/ci-go.yml` and `.agents/rules/cli.md`, and without `go.mod`
+- **THEN** `other-tool` is a git repository with one commit and no changes, with `go.mod`, `mk/go.mk`, `.golangci.yml`, `.github/workflows/ci-go.yml` and `.agents/rules/cli.md`, and without a `.go` file
 
-#### Scenario: First code
-- **WHEN** a `go.mod` and a `cmd/other-tool/main.go` are then committed
-- **THEN** `frip status` lists no unit as missing but `github/settings`, and `tooling/dependabot`
+#### Scenario: Nothing missing
+- **WHEN** the repository was made with every unit
+- **THEN** `frip status` reports its language, and no unit as missing but `github/settings`
 
 ### Requirement: Kind
-A kind SHALL be a language frip detects, alone or followed by `/` and a known function, or `none` for a repository without code. For any other, frip SHALL exit with a non-zero status and name the languages and functions there are. `.fripouille.yml` SHALL declare the function for component `.`, and no component when the kind is `none`.
+A kind SHALL be one of the languages `go`, `javascript`, `python`, `rust`, `swift` and `typescript`, alone or followed by `/` and a known function, or `none` for a repository without code. For any other, frip SHALL exit with a non-zero status and name the languages and functions there are. `.fripouille.yml` SHALL declare the function for component `.`, and no component when the kind is `none`.
 
 #### Scenario: Django
 - **WHEN** the kind is `python/django-app`
@@ -20,15 +20,33 @@ A kind SHALL be a language frip detects, alone or followed by `/` and a known fu
 
 #### Scenario: Language alone
 - **WHEN** the kind is `rust` and the store has no `make/rust`
-- **THEN** the repository gets `make/common` and `agents/rust`, declares `.: {function: unknown}`, and a note says that the store has no `make/rust`
+- **THEN** the repository gets `agents/rust`, declares `.: {function: unknown}`, and a note says that the store has no `make/rust`
 
 #### Scenario: No code
 - **WHEN** the kind is `none`
-- **THEN** the repository gets only the units for every repository
+- **THEN** the repository gets no manifest, and only the units for every repository
 
 #### Scenario: Unknown function
 - **WHEN** the user runs `frip new x go/webapp`
 - **THEN** nothing is made, and the error names the functions
+
+### Requirement: First manifest
+The manifest SHALL hold the name and what its language's tools cannot do without, and no dependency. It is the repository's own: frip SHALL NOT record or update it. For TypeScript, there SHALL also be the `tsconfig.json` that `frip setup tooling` would write.
+
+#### Scenario: Python
+- **WHEN** the user runs `frip new other-tool python/cli`
+- **THEN** `pyproject.toml` has a `[project]` table with `name = "other-tool"` and `version = "0.1.0"`, and nothing else
+
+#### Scenario: TypeScript
+- **WHEN** the user runs `frip new other-tool typescript/spa`
+- **THEN** `package.json` has the name, `"private": true` and `"type": "module"`, and frip prints the `pnpm add` line for the shared settings, as `frip setup tooling` does
+
+### Requirement: First go.mod
+The module SHALL be `github.com/<owner>/<name>`, with the owner that most instances in the hub have on GitHub, or only the name when none has one. The `go` line SHALL be the highest among the top `go.mod` files of the instances in the hub. When there is none, frip SHALL leave the line out and say so in the next steps.
+
+#### Scenario: Other Go repositories
+- **WHEN** the hub has instances of `gotofritz`, whose `go.mod` files say `go 1.26.0` and `go 1.26.2`
+- **THEN** the new `go.mod` has `module github.com/gotofritz/other-tool` and `go 1.26.2`
 
 ### Requirement: Questions
 On a terminal, `frip new` SHALL ask for the name, the language and the function that are not given, showing the known ones, and then list the units it would add, with numbered checkboxes, all ticked. Numbers, `all`, `none` and Enter SHALL work as in "Ticking and unticking" of `frip setup`. Ending the input SHALL make nothing.
@@ -56,7 +74,7 @@ Without a terminal, or with `--yes`, `frip new` SHALL ask nothing and add every 
 - **THEN** nothing is made, and the error shows `frip new other-tool <language>/<function>` with the known values
 
 ### Requirement: Which units
-frip SHALL add the store's latest version of every unit that `frip setup` would add to a repository of that kind, for every strand, in the same way. It SHALL leave out units that need something on GitHub to work, and units that it works out from files that are not there yet, and SHALL say how to get them. A unit the store lacks SHALL be left out with a note.
+frip SHALL add what `frip setup` without a strand would add to the repository with its manifest, in the same way, except the units left out.
 
 #### Scenario: Settings
 - **WHEN** the store has `github/settings` and `github/pr-title`
@@ -67,7 +85,7 @@ frip SHALL add the store's latest version of every unit that `frip setup` would 
 - **THEN** the first `Makefile` has the commented `BIN` line, and the next steps name it
 
 ### Requirement: Names
-The name SHALL start with a lower-case letter or a digit, and have only lower-case letters, digits, dots, hyphens and underscores. frip SHALL refuse any other, with the rule.
+The name SHALL start with a lower-case letter, and have only lower-case letters, digits, hyphens and underscores, and dots when the kind is `none`. frip SHALL refuse any other, with the rule.
 
 #### Scenario: Folder in a name
 - **WHEN** the name is `../x`

@@ -6,7 +6,7 @@
 
 ## Goals / Non-Goals
 
-**Goals:** one command from nothing to a repository where an agent can start. The same units as `frip setup` would give, by the same rules.
+**Goals:** one command from nothing to a repository where an agent can start. The same units as `frip setup` gives, by the same code.
 
 **Non-Goals:** code of an app, GitHub, several components at once. A second component gets its units from `frip setup` once it is there.
 
@@ -28,21 +28,38 @@ A list of units on the command line (`frip new make/go agents/cli ...`) was the 
 
 What is left out goes under `not_needed`. Otherwise `frip status` would report it as missing on the first day.
 
-### How setup gets the language
+### A bare manifest
 
-The planner takes the components from the scan. For a new repository it gets one component `.` with the language and function given, and no files. Nothing else in the planning changes.
+`frip setup` finds the language in the manifest. So `frip new` writes one, and everything after that is what happens in any repository: `setup`, `status`, `update` and Dependabot's block need no special case for one without code.
 
-The language is not written down. The first manifest shows it, and until then the units are there and recorded, so `frip update` keeps them current. Before that, `frip status` knows no language for the repository and compares it with no others.
+This was tried with frip as it is, with a manifest of a few lines for Go, Python, JavaScript, TypeScript, Rust and Swift. Each got what the store had for its language.
+
+| Language | First manifest |
+|---|---|
+| `go` | `module` and `go` |
+| `python` | `name` and `version` |
+| `javascript` | `name`, `private`, `type` |
+| `typescript` | the same, and `tsconfig.json`, without which it would be JavaScript |
+| `rust` | `name`, `version`, `edition` |
+| `swift` | tools version and `name` |
+
+It is kept this small so that there is next to nothing to maintain. What goes stale is a version number, and the one that changes often, Go's, comes from the user's other repositories. frip runs no `uv init` or `go mod init`, as it runs nothing but `git` and `gh`.
+
+A manifest does not show what a repository is for, so the function is declared.
+
+### `frip setup` for every strand
+
+`frip update` does not add what is missing, it brings what is there to the latest version. Adding is what `frip setup` does, one strand at a time. `frip new` needs all of them in one commit, and so does a repository that is there and new to frip: its branches, made one after another from the same commit, conflict in `.fripouille.yml`. So `frip setup` can be run without a strand, and `frip new` uses the same plan.
 
 ### One commit
 
-frip builds the repository in a hidden folder in the root, which `frip discover` does not enter. It plans each strand on top of the one before, so that the entries in `.fripouille.yml` add up. Last, it commits the final tree without a parent, checks it out and renames the folder. Nothing half done is ever seen under the new name.
+frip builds the repository in a hidden folder in the root, which `frip discover` does not enter: the manifest first, then each strand on top of the one before, so that the entries in `.fripouille.yml` add up. Last, it commits the final tree without a parent, checks it out and renames the folder. Nothing half done is ever seen under the new name.
 
 The commit has the fixed `frip` author, as all that frip makes.
 
 ### GitHub comes after the first code
 
-`ci-go` fails in a repository without `go.mod`, and `ci-python` in one without `uv.lock`, on purpose: nothing was checked. And once `github/settings` is applied, `main` takes pull requests only. So the next steps put the code first, then GitHub, then the settings.
+The CI workflows run `make qa`, which has nothing to check yet, and `ci-python` fails on purpose without a `uv.lock`. And once `github/settings` is applied, `main` takes pull requests only. So the next steps put the code first, then GitHub, then the settings.
 
 `gh repo create` is printed with `--public`, because the settings refuse a private repository.
 
@@ -56,7 +73,7 @@ In the user guide, not printed by frip:
 
 - [The agent copies what was a mistake, or belongs to the other app] → the shared rules win over the example, and #114 makes them say more. The user reviews the first code as any other.
 - [`make qa` fails until there is code] → expected, and the next steps say that code comes first.
-- [Dependabot's block is worked out from files that are not there] → `frip setup tooling` or `frip update` adds it later.
+- [Dependabot's block for Python is worked out from `uv.lock`, which is not there yet] → once it is, `frip status` reports the block, and `frip setup` or `frip update` puts it right.
 
 ## Migration Plan
 

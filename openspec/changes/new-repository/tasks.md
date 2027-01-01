@@ -6,7 +6,9 @@ Test first (see the `tdd` skill).
 
 - [ ] 1.1 The kind and the name, as pure functions; a test for each scenario
 - [ ] 1.2 `internal/gitx`: a new repository, a first commit without a parent and its checkout; a test that it refuses a folder that is a repository already
-- [ ] 1.3 `internal/setup`: every strand for one component with a given language and function and no files, each on top of the one before; tests that the units are those `frip setup` gives the same repository with a manifest, and that the tests of `frip setup` pass unchanged
+- [ ] 1.3 The first manifests, as pure functions; for each language, a test that `stack` detects it from the file, and for Go the owner and version from other repositories
+- [ ] 1.4 `internal/setup`: every strand for one repository, each on top of the one before, without units that need something on GitHub; a test for each scenario, with and without `--pr`, and the tests of one strand pass unchanged
+- [ ] 1.5 `frip setup` without a strand in `cli`, with its help
 
 ## 2. The repository
 
@@ -22,9 +24,9 @@ Test first (see the `tdd` skill).
 
 ## 4. Integration
 
-- [ ] 4.1 End to end for `go/cli`, `python/django-app` and `none`: one commit, no changes, and with a manifest added, no unit missing in `frip status` but those the spec names
+- [ ] 4.1 End to end for `go/cli`, `python/django-app` and `none`: one commit, no changes, and no unit missing in `frip status` but `github/settings`
 - [ ] 4.2 By hand, on copies with the real units: a new repository, a small Go and a small Python program put in, and `make qa` passes
-- [ ] 4.3 User guide (the how-to with the text for the agent, and the command), glossary (kind), Architecture in `AGENTS.md`; check each command shown against the built `frip`
+- [ ] 4.3 User guide (the how-to with the text for the agent, and the command), glossary (kind, starter), Architecture in `AGENTS.md`; check each command shown against the built `frip`
 - [ ] 4.4 `make qa`
 
 ## Workflow follow-up

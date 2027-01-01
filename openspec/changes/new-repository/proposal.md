@@ -6,13 +6,14 @@ A new repository gets its shared files in many steps today: `git init`, a manife
 
 ## What Changes
 
-- **`frip new`** makes a repository in the root with every unit it should have, in one first commit:
+- **`frip setup` without a strand** adds what is missing of every strand, on one branch or in one pull request.
+- **`frip new`** makes a repository in the root with a bare manifest, such as `go.mod` or `pyproject.toml`, and does the same there. All of it is one first commit:
 
   ```console
   $ frip new other-tool go/cli
   ~/work/other-tool gets 19 units for go/cli:
     agents/cli, agents/common, agents/deai, agents/go, ...
-    with a first Makefile, AGENTS.md, README.md, ...
+    with a first go.mod, Makefile, AGENTS.md, README.md, ...
   created ~/work/other-tool
 
   next:
@@ -22,8 +23,8 @@ A new repository gets its shared files in many steps today: `git init`, a manife
   ```
 
 - **It asks for what is not given**: the name, the language, what the repository is for, and then the units, all ticked. Unticked ones are recorded as not needed.
-- **The kind is said, not detected**, as there is no code yet: `go/cli`, `python/django-app`.
-- **No code of an app is in it.** The user has an agent write it, from an app that is in use. The user guide gets a text to give to the agent.
+- **The kind says what to make**: `go/cli`, `python/django-app`. The manifest shows frip the language from then on, as in any repository. What the repository is for cannot be seen yet, so `.fripouille.yml` declares it.
+- **Besides the manifest, no code is in it.** The user has an agent write it, from an app that is in use. The user guide gets a text to give to the agent.
 
 Not part of this:
 
@@ -36,16 +37,18 @@ Not part of this:
 
 ### New Capabilities
 
-- `new`: making a repository with the units it should have.
+- `new`: making a repository with a manifest and the units it should have.
 
 ### Modified Capabilities
 
+- `setup`: every strand at once.
 - `versions`: unticking a unit in `frip new` is a second way for frip to write `not_needed`.
 
 ## Impact
 
-- `internal/setup`: planning every strand for one repository without code, from a given language and function.
+- `internal/setup`: planning every strand for one repository.
 - `internal/gitx`: a writer for a new repository.
+- The first manifests, as pure functions, one for each language.
 - A new package that puts these together with `store`, `hub` and `instance`, and a thin command in `cli`, which asks. The checkbox list of `frip setup --pr` is used for units too.
 - The user guide ("Seed a new repository" becomes "Start a new repository"), the glossary (**kind**) and the Architecture section.
 - `copier-python-template` has no use after this, and can be archived.
