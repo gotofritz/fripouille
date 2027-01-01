@@ -208,8 +208,10 @@ func TestCreate(t *testing.T) {
 	if got := gitOut(t, dir, "symbolic-ref", "--short", "HEAD") + gitOut(t, dir, "status", "--porcelain"); got != "main\n" {
 		t.Errorf("branch and status = %q", got)
 	}
+	// What is committed: the status says that the folder is the same, and on
+	// Windows git may check a link out as a file.
 	for p, want := range files {
-		if got, err := gitx.ReadFile(filepath.Join(dir, filepath.FromSlash(p))); err != nil || string(got) != string(want) {
+		if got, err := gitx.NewRunner().FileAt(ctx, dir, "main", p); err != nil || string(got) != string(want) {
 			t.Errorf("%s = %q, %v; want %q", p, got, err, want)
 		}
 	}
