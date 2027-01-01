@@ -51,12 +51,13 @@ func TestUpdate_dependabot(t *testing.T) {
 	}
 	for name, content := range map[string]string{"without": dependabotHead + ownUpdates, "none": ""} {
 		dir = e.instance(t, name, map[string]string{dependabotFile: content}, "")
-		if ip := updateDependabot(t, e, dir); len(ip.Files) != 0 {
-			t.Errorf("%s: files = %q", name, ip.Files)
+		ip := updateDependabot(t, e, dir)
+		if wantAdded(t, ip, "tooling/dependabot"); ip.LeaveOpen() == "" || ip.Files[instance.FileName] != nil {
+			t.Errorf("%s: plan = %+v", name, ip)
 		}
 	}
 	dir = e.instance(t, "broken", map[string]string{dependabotFile: "updates:\n# frip:begin tooling/dependabot\n"}, "")
-	if ip := updateDependabot(t, e, dir); len(ip.Files) != 0 || len(ip.Warnings) != 1 || !strings.Contains(ip.Warnings[0], "has no # frip:end") {
+	if ip := updateDependabot(t, e, dir); len(ip.Files) != 0 || len(ip.Added.Notes) != 1 || !strings.Contains(ip.Added.Notes[0], "has no # frip:end") {
 		t.Errorf("broken: %+v", ip)
 	}
 }

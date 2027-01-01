@@ -26,6 +26,10 @@ type Runner struct {
 
 	checked   bool
 	available bool
+
+	// read holds the files of commits that FileAt has read: a plan asks for the
+	// same ones many times.
+	read map[string][]byte
 }
 
 // NewRunner returns a Runner for the git on PATH.
@@ -215,8 +219,30 @@ func (r *Runner) Committed(ctx context.Context, dir, path string) ([]byte, error
 	return r.FileAt(ctx, dir, "HEAD", path)
 }
 
+// fullCommit matches a commit's whole id, whose files never change.
+var fullCommit = regexp.MustCompile(`^[0-9a-f]{40,64}$`)
+
 // FileAt is Committed at the commit rev. For a link it is its Link.
 func (r *Runner) FileAt(ctx context.Context, dir, rev, path string) ([]byte, error) {
+	if !fullCommit.MatchString(rev) {
+		return r.fileAt(ctx, dir, rev, path)
+	}
+	key := dir + "\x00" + rev + "\x00" + path
+	data, ok := r.read[key]
+	if !ok {
+		var err error
+		if data, err = r.fileAt(ctx, dir, rev, path); err != nil {
+			return nil, err
+		}
+		if r.read == nil {
+			r.read = map[string][]byte{}
+		}
+		r.read[key] = data
+	}
+	return append([]byte{}, data...), nil
+}
+
+func (r *Runner) fileAt(ctx context.Context, dir, rev, path string) ([]byte, error) {
 	out, err := r.Run(ctx, dir, "cat-file", "blob", rev+":"+path)
 	if err != nil {
 		return nil, err

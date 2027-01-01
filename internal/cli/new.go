@@ -52,7 +52,7 @@ func (c *terminalConfirmer) Untick(units []string) ([]string, bool, error) {
 	for _, u := range units {
 		rows = append(rows, row{name: u, unticked: "recorded as not needed"})
 	}
-	ticks, err := c.tick(rows, nil, "Which units?\n", "Enter alone goes on: ")
+	ticks, err := c.Tick([]group{{rows: rows}}, slices.Repeat([]bool{true}, len(rows)), "Which units?\n", "Enter alone goes on: ")
 	var without []string
 	for i, ticked := range ticks {
 		if !ticked {
@@ -182,12 +182,7 @@ func askNew(o *newrepo.Options, ask newAsker) (goOn bool, err error) {
 func renderNew(w io.Writer, o newrepo.Options, p newrepo.Plan) error {
 	var b strings.Builder
 	fmt.Fprintf(&b, "made %s, with one commit and these units:\n  %s\n", p.Dir, strings.Join(p.Units, ", "))
-	for _, n := range p.Notes {
-		fmt.Fprintf(&b, "note: %s\n", n)
-	}
-	for _, m := range p.Leave {
-		fmt.Fprintf(&b, "\n%s\n\n%s", m.Title, m.Text)
-	}
+	writeLeft(&b, p.Notes, p.Leave)
 	what := "code"
 	if o.Language == newrepo.NoCode {
 		what = "files"
@@ -201,7 +196,7 @@ func renderNew(w io.Writer, o newrepo.Options, p newrepo.Plan) error {
 	}
 	fmt.Fprintf(&b, "- create the repository on GitHub: gh repo create %s --public --source . --push\n", o.Name)
 	if p.Settings {
-		b.WriteString("- give it its settings there: frip setup github\n")
+		b.WriteString("- give it its settings there: frip provision\n")
 	}
 	_, err := io.WriteString(w, b.String())
 	return err

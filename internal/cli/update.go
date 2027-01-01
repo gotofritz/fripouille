@@ -7,20 +7,25 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 
+	"github.com/gotofritz/fripouille/internal/add"
 	"github.com/gotofritz/fripouille/internal/gitx"
+	"github.com/gotofritz/fripouille/internal/instance"
 	"github.com/gotofritz/fripouille/internal/pulls"
+	"github.com/gotofritz/fripouille/internal/scan"
 	"github.com/gotofritz/fripouille/internal/update"
 )
 
-// confirmer asks a yes/no question.
+// confirmer asks a yes/no question, and which rows of a list to keep.
 type confirmer interface {
 	Confirm(question string) (bool, error)
+	Tick(groups []group, ticks []bool, first, last string) ([]bool, error)
 }
 
 type terminalConfirmer struct {
@@ -64,22 +69,48 @@ type updateDeps struct {
 
 func newUpdateCmd(deps updateDeps) *cobra.Command {
 	var here, all, yes, pr bool
+	var component string
 	cmd := &cobra.Command{
-		Use:   "update",
-		Short: "Bring repositories to the latest unit versions, on a new branch",
+		Use:   "update [<strand> [<unit>]]",
+		Short: "Bring repositories to the latest units and add what they lack, on a new branch",
 		Long: "Update merges each managed unit that is behind the store's latest version\n" +
-			"into the repository's committed files, and commits the result on a new\n" +
-			"branch frip/update-<date>-<n>. Your checked-out branch, index and files are\n" +
+			"into the repository's committed files, adds the units that frip status lists as\n" +
+			"missing, with a first version of the files they need, and commits all of it on a\n" +
+			"new branch frip/update-<date>-<n>. Your checked-out branch, index and files are\n" +
 			"not changed, and nothing is pushed. Inside an instance it updates that one,\n" +
 			"elsewhere every instance under the root.\n\n" +
+			"A strand, or a strand and a unit, limits it to those, and --component to one\n" +
+			"component.\n\n" +
+			"On a terminal it first lists what it would add. Untick what a repository can do\n" +
+			"without: that goes under not_needed in its .fripouille.yml, and frip does not offer\n" +
+			"it again. With --yes it asks nothing, and adds all that is missing and not declared\n" +
+			"there.\n\n" +
 			"With --pr it starts from each repository's default branch on GitHub instead,\n" +
 			"makes no local branch, and opens a pull request that GitHub merges once its\n" +
-			"required checks pass. One that changes the GitHub settings merges only when\n" +
-			"its Terraform plan shows no changes. It needs gh, signed in.",
-		Args: cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
+			"required checks pass. It leaves one open that adds more than shared files, such as\n" +
+			"a first Makefile. One that changes the GitHub settings merges only when\n" +
+			"its Terraform plan shows no changes. It needs gh, signed in.\n\n" +
+			"It does not add the GitHub settings: run frip provision in the repository.",
+		Example: "  frip update                                 what is behind or missing\n" +
+			"  frip update --pr                            the same, in pull requests\n" +
+			"  frip update agents --pr                     only the units of one strand\n" +
+			"  frip update github pr-title --all --pr      one unit, everywhere\n" +
+			"  frip update tooling --component server      one component",
+		Args: cobra.MaximumNArgs(2),
+		RunE: func(cmd *cobra.Command, args []string) error {
 			if here && all {
 				return errors.New("--here and --all cannot be combined")
+			}
+			scope := add.Scope{Component: component}
+			if len(args) > 0 {
+				s, err := findStrand(args[0])
+				if err != nil {
+					return err
+				}
+				scope.Strand = s
+			}
+			if len(args) > 1 {
+				scope.Unit = args[1]
 			}
 			su, err := loadEnv()
 			if err != nil {
@@ -101,7 +132,8 @@ func newUpdateCmd(deps updateDeps) *cobra.Command {
 				root = cwd
 			}
 			opts := update.Options{
-				Cwd: cwd, Here: here, All: all, Root: root,
+				Scope: scope,
+				Cwd:   cwd, Here: here, All: all, Root: root,
 				Config: su.cfg, Git: gitx.NewRunner(), Store: su.store, Now: deps.now,
 			}
 			if pr {
@@ -119,12 +151,17 @@ func newUpdateCmd(deps updateDeps) *cobra.Command {
 			if !yes && deps.terminal(cmd.InOrStdin(), cmd.ErrOrStderr()) {
 				ask = deps.confirmer(cmd.InOrStdin(), cmd.ErrOrStderr())
 			}
+			if ask != nil {
+				if ok, err := choose(cmd.Context(), ask, opts, plan); err != nil || !ok {
+					return errors.Join(err, sayNothingChanged(cmd, err))
+				}
+			}
 			if pr {
 				return updatePulls(cmd, opts, plan, ask, yes)
 			}
 			planOnly := false
 			for _, ip := range plan.Instances {
-				if err := renderPlan(cmd, opts.Git, ip); err != nil {
+				if err := renderPlan(cmd, opts, ip); err != nil {
 					return err
 				}
 				if len(ip.Files) == 0 {
@@ -156,15 +193,16 @@ func newUpdateCmd(deps updateDeps) *cobra.Command {
 					return err
 				}
 			}
-			if planOnly {
-				return sayPlanOnly(cmd)
+			if err := sayProvision(out, plan); err != nil || !planOnly {
+				return err
 			}
-			return nil
+			return sayPlanOnly(cmd)
 		},
 	}
 	cmd.Flags().BoolVar(&here, "here", false, "update only the instance holding the current folder")
 	cmd.Flags().BoolVar(&all, "all", false, "update every instance under the root")
-	cmd.Flags().BoolVar(&yes, "yes", false, "create the branches without asking")
+	cmd.Flags().BoolVar(&yes, "yes", false, "ask nothing: add all that is missing, and create the branches")
+	cmd.Flags().StringVar(&component, "component", "", "update only the component at this path, such as server; . is the top folder")
 	cmd.Flags().BoolVar(&pr, "pr", false, "open a pull request on GitHub for each update, and merge it when its checks pass")
 	return cmd
 }
@@ -174,14 +212,65 @@ func sayPlanOnly(cmd *cobra.Command) error {
 	return err
 }
 
+// sayNothingChanged is for the end of the input, which is no error.
+func sayNothingChanged(cmd *cobra.Command, err error) error {
+	if err != nil {
+		return nil
+	}
+	_, err = fmt.Fprintln(cmd.ErrOrStderr(), "\nnothing changed")
+	return err
+}
+
+// sayProvision names the repositories without their settings on GitHub.
+func sayProvision(w io.Writer, plan update.Plan) error {
+	var names []string
+	for _, ip := range plan.Instances {
+		if ip.Unprovisioned {
+			names = append(names, ip.Name)
+		}
+	}
+	if len(names) == 0 {
+		return nil
+	}
+	_, err := fmt.Fprintf(w, "\n%s is missing in %s: run frip provision there\n", add.SettingsKey, strings.Join(names, ", "))
+	return err
+}
+
+// pullsQuestion asks about the pull requests of the repositories that merge by
+// themselves and of those that stay open.
+func pullsQuestion(merges, open []string) string {
+	all := strings.Join(slices.Concat(merges, open), ", ")
+	var what string
+	switch {
+	case len(open) == 0 && len(merges) == 1:
+		what = "It merges by itself when its checks pass."
+	case len(open) == 0:
+		what = "They merge by themselves when their checks pass."
+	case len(merges) == 0 && len(open) == 1:
+		what = "It stays open for you."
+	case len(merges) == 0:
+		what = "They stay open for you."
+	default:
+		merge, stay := "merge by themselves when their checks pass", "stay"
+		if len(merges) == 1 {
+			merge = "merges by itself when its checks pass"
+		}
+		if len(open) == 1 {
+			stay = "stays"
+		}
+		what = fmt.Sprintf("%s %s; %s %s open for you.", strings.Join(merges, ", "), merge, strings.Join(open, ", "), stay)
+	}
+	return fmt.Sprintf("Open a pull request in %s? %s [y/N] ", all, what)
+}
+
 // updatePulls shows every plan, asks once (ask is nil without a terminal),
 // then opens the pull requests and lets GitHub merge them.
 func updatePulls(cmd *cobra.Command, opts update.Options, plan update.Plan, ask confirmer, yes bool) error {
 	out := cmd.OutOrStdout()
 	var ready []update.InstancePlan
-	var repos, failed []string
+	var merges, open, failed []string
 	for _, ip := range plan.Instances {
-		if err := renderPlan(cmd, opts.Git, ip); err != nil {
+		if err := renderPlan(cmd, opts, ip); err != nil {
 			return err
 		}
 		if ip.Err != nil {
@@ -189,7 +278,11 @@ func updatePulls(cmd *cobra.Command, opts update.Options, plan update.Plan, ask 
 		}
 		if len(ip.Files) > 0 {
 			ready = append(ready, ip)
-			repos = append(repos, ip.Repo)
+			if ip.LeaveOpen() == "" {
+				merges = append(merges, ip.Repo)
+			} else {
+				open = append(open, ip.Repo)
+			}
 		}
 	}
 	if len(ready) > 0 && !yes {
@@ -199,7 +292,7 @@ func updatePulls(cmd *cobra.Command, opts update.Options, plan update.Plan, ask 
 				return err
 			}
 		} else {
-			ok, err := ask.Confirm(fmt.Sprintf("\nOpen a pull request in %s? They merge by themselves when their checks pass. [y/N] ", strings.Join(repos, ", ")))
+			ok, err := ask.Confirm("\n" + pullsQuestion(merges, open))
 			if err != nil {
 				return err
 			}
@@ -225,7 +318,7 @@ func updatePulls(cmd *cobra.Command, opts update.Options, plan update.Plan, ask 
 			}
 		}
 	}
-	if err := report.finish(cmd.Context()); err != nil {
+	if err := errors.Join(report.finish(cmd.Context()), sayProvision(out, plan)); err != nil {
 		return err
 	}
 	if len(failed) > 0 {
@@ -249,7 +342,9 @@ func renderScope(w io.Writer, plan update.Plan, root string) error {
 	return err
 }
 
-func renderPlan(cmd *cobra.Command, git *gitx.Runner, ip update.InstancePlan) error {
+// renderPlan shows what happens to ip. What is new is named, and what changes
+// in a file that is there is shown.
+func renderPlan(cmd *cobra.Command, opts update.Options, ip update.InstancePlan) error {
 	var b strings.Builder
 	b.WriteString("\n")
 	switch {
@@ -278,6 +373,21 @@ func renderPlan(cmd *cobra.Command, git *gitx.Runner, ip update.InstancePlan) er
 			fmt.Fprintf(&b, "  conflict: %s: %s\n", where, c.Reason)
 		}
 	}
+	for _, u := range ip.Added.Units {
+		if u.Version == 0 {
+			fmt.Fprintf(&b, "%s/%s: %s: added\n", ip.Name, u.Component, u.Key)
+			continue
+		}
+		fmt.Fprintf(&b, "%s/%s: %s: added, version %d\n", ip.Name, u.Component, u.Key, u.Version)
+	}
+	for _, i := range ip.Without {
+		fmt.Fprintf(&b, "%s/%s: %s: recorded as not needed\n", ip.Name, i.Component, i.Key)
+	}
+	rest := ip.Added
+	rest.Units = nil
+	for _, l := range rest.Lines() {
+		fmt.Fprintf(&b, "  %s\n", l)
+	}
 	for _, p := range ip.Uncommitted {
 		fmt.Fprintf(&b, "  %s has uncommitted changes, not included\n", p)
 	}
@@ -285,14 +395,27 @@ func renderPlan(cmd *cobra.Command, git *gitx.Runner, ip update.InstancePlan) er
 		fmt.Fprintf(&b, "  warning: %s\n", warning)
 	}
 	for _, p := range sortedPaths(ip.Files) {
-		d, err := git.Diff(cmd.Context(), p, ip.Old[p], ip.Files[p])
+		if _, added := ip.Added.Files[p]; added && !edited(ip.Added, p) {
+			continue
+		}
+		d, err := opts.Git.Diff(cmd.Context(), p, ip.Old[p], ip.Files[p])
 		if err != nil {
 			return err
 		}
 		b.WriteString(d)
 	}
+	writeLeft(&b, ip.Added.Notes, ip.Added.Leave)
+	if why := ip.LeaveOpen(); why != "" && opts.Pulls != nil && len(ip.Files) > 0 {
+		fmt.Fprintf(&b, "%s's pull request stays open for you: %s\n", ip.Name, why)
+	}
 	_, err := io.WriteString(cmd.OutOrStdout(), b.String())
 	return err
+}
+
+// edited reports whether p changes a file of the repository's own that is there.
+func edited(added add.Plan, p string) bool {
+	return p == instance.FileName || slices.Contains(added.Blocks, p) ||
+		slices.ContainsFunc(added.Again, func(r scan.Reworked) bool { return r.File == p })
 }
 
 func sortedPaths(m map[string][]byte) []string {

@@ -34,7 +34,7 @@ func (g *github) Repository(_ context.Context, repo string) (ghx.Repository, err
 }
 
 func (g *github) OpenPulls(_ context.Context, repo string, prefixes ...string) ([]string, error) {
-	if !reflect.DeepEqual(prefixes, []string{"frip/update-", "frip/setup-", "frip/adopt-", "frip/discover-", "frip/forget-"}) {
+	if !reflect.DeepEqual(prefixes, []string{"frip/update-", "frip/provision-", "frip/adopt-", "frip/discover-", "frip/forget-"}) {
 		return nil, fmt.Errorf("wrong prefixes %v", prefixes)
 	}
 	return g.open[repo], nil
@@ -216,6 +216,7 @@ func TestPulls_branchNumberTaken(t *testing.T) {
 	}
 }
 
+// @openspec update#run-twice
 func TestPulls_oneAlreadyOpen(t *testing.T) {
 	e, g := goEnv(t), newGitHub(t)
 	g.publish(t, behind(t, e, "a"), "a")
@@ -236,6 +237,7 @@ func TestPulls_onlyConflicts(t *testing.T) {
 	}
 }
 
+// @openspec update#repository-elsewhere
 func TestPulls_failures(t *testing.T) {
 	e, g := goEnv(t), newGitHub(t)
 	refuse := filepath.Join(g.publish(t, behind(t, e, "a"), "a"), "hooks", "pre-receive")
@@ -273,6 +275,7 @@ func TestPulls_failures(t *testing.T) {
 	}
 }
 
+// @openspec update#not-signed-in
 func TestPulls_signedOut(t *testing.T) {
 	e, g := goEnv(t), newGitHub(t)
 	g.publish(t, behind(t, e, "a"), "a")
@@ -293,6 +296,8 @@ func settingsInstance(t *testing.T, e *env, g *github, name string, current bool
 	g.publish(t, e.instance(t, name, files, ""), name)
 }
 
+// @openspec update#settings-in-the-update
+// @openspec update#settings-in-a-pull-request#new-version-of-the-settings
 func TestPulls_settings(t *testing.T) {
 	e, g := settingsEnv(t), newGitHub(t)
 	settingsInstance(t, e, g, "content", false)

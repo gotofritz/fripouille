@@ -122,7 +122,9 @@ func (e *env) versionOf(t *testing.T, key, main string, n int, files map[string]
 }
 
 // instance makes a committed go instance called name under the root,
-// with files relative to it and a synced entry for make/go.
+// with files relative to it and a synced entry for make/go. It has the
+// documents that every repository should, and does without Dependabot's block
+// unless files has its file.
 func (e *env) instance(t *testing.T, name string, files map[string]string, synced string) string {
 	t.Helper()
 	dir := filepath.Join(e.root, name)
@@ -138,6 +140,19 @@ func (e *env) instance(t *testing.T, name string, files map[string]string, synce
 	}
 	if _, ok := files[instance.FileName]; !ok {
 		write(t, filepath.Join(dir, instance.FileName), yml)
+	}
+	for _, p := range []string{"README.md", "docs/user-guide.md", "docs/developer-guide.md"} {
+		if _, ok := files[p]; !ok {
+			write(t, filepath.Join(dir, p), "# "+p+"\n")
+		}
+	}
+	if _, ok := files[dependabotFile]; !ok {
+		file := filepath.Join(dir, instance.FileName)
+		with, err := instance.WithNotNeeded([]byte(read(t, file)), ".", "tooling/dependabot")
+		if err != nil {
+			t.Fatal(err)
+		}
+		write(t, file, string(with))
 	}
 	git(t, dir, "init", "-q")
 	git(t, dir, "add", ".")
@@ -218,6 +233,7 @@ func TestUpdate_localEditSurvives(t *testing.T) {
 	}
 }
 
+// @openspec update#seeded-unit
 func TestUpdate_seededAndCurrentUnitsSkipped(t *testing.T) {
 	e := newEnv(t)
 	e.version(t, 3, map[string]string{"go.mk": v3MK})
@@ -243,6 +259,7 @@ func TestUpdate_seededAndCurrentUnitsSkipped(t *testing.T) {
 	}
 }
 
+// @openspec update#behind-unit
 func TestUpdate_helperFiles(t *testing.T) {
 	e := newEnv(t)
 	e.version(t, 3, map[string]string{"go.mk": v3MK, "go/old.sh": "old\n"})
@@ -332,13 +349,6 @@ func TestUpdate_skipsWithWarnings(t *testing.T) {
 	e := newEnv(t)
 	e.version(t, 3, map[string]string{"go.mk": v3MK})
 	e.version(t, 4, map[string]string{"go.mk": v4MK})
-	e.instance(t, "gone", map[string]string{"README": "x"}, "{ version: 3, path: mk/go.mk }")
-	p := plan(t, e, e.root)
-	ip := only(t, p)
-	if len(ip.Files) != 0 || !strings.Contains(strings.Join(ip.Warnings, "\n"), "mk/go.mk") {
-		t.Errorf("plan = %+v, want a warning naming mk/go.mk", ip)
-	}
-
 	// Damaged store: version 3's folder is missing.
 	if err := os.RemoveAll(filepath.Join(e.store.Dir(), "units", "make", "go", "3")); err != nil {
 		t.Fatal(err)
@@ -471,7 +481,7 @@ func TestUpdate_repositoryUnit(t *testing.T) {
 	}
 	yml := string(ip.Files[instance.FileName])
 	f, _ := instance.Parse([]byte(yml))
-	if f.Synced["."][unitSettings].Version != 2 || !strings.Contains(yml, ".: [make/go] # none here") {
+	if f.Synced["."][unitSettings].Version != 2 || !strings.Contains(yml, ".: [make/go, tooling/dependabot] # none here") {
 		t.Errorf("instance file = %q", yml)
 	}
 	res, err := update.Apply(context.Background(), e.opts(dir), ip)

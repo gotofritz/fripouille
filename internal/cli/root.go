@@ -49,8 +49,8 @@ func New() *cobra.Command {
 	root.AddCommand(newDoctorCmd())
 	root.AddCommand(newUpdateCmd(onGitHub))
 	root.AddCommand(newForgetCmd(onGitHub))
-	root.AddCommand(newSetupCmd(setupDeps{
-		asker:    newTerminalSetupAsker,
+	root.AddCommand(newProvisionCmd(provisionDeps{
+		asker:    newTerminalProvisionAsker,
 		terminal: func(in io.Reader, errOut io.Writer) bool { return isTerminal(in) && isTerminal(errOut) },
 		getwd:    os.Getwd,
 		now:      time.Now,

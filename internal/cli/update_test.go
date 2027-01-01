@@ -45,11 +45,12 @@ func newUpdateEnv(t *testing.T) updateEnv {
 	e := updateEnv{initEnv: newInitEnv(t)}
 	e.inst = filepath.Join(e.cwd, "a")
 	for p, c := range map[string]string{
-		"go.mod":          "module a\n",
-		"main.go":         "package main\n",
-		"Makefile":        "include mk/go.mk\n",
-		"mk/go.mk":        updV1,
-		".fripouille.yml": "components:\n  .: { tags: [cli] }\nsynced:\n  .:\n    make/go: { version: 1, path: mk/go.mk }\n",
+		"go.mod":   "module a\n",
+		"main.go":  "package main\n",
+		"Makefile": "include mk/go.mk\n",
+		"mk/go.mk": updV1,
+		".fripouille.yml": "components:\n  .: { tags: [cli] }\nsynced:\n  .:\n    make/go: { version: 1, path: mk/go.mk }\n" +
+			"not_needed:\n  .: [docs/readme, docs/user-guide, docs/developer-guide, tooling/dependabot]\n",
 	} {
 		full := filepath.Join(e.inst, p)
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
@@ -87,6 +88,11 @@ type confirmAnswers struct {
 func (c *confirmAnswers) Confirm(q string) (bool, error) {
 	c.asked = append(c.asked, q)
 	return c.answer, nil
+}
+
+// Tick keeps every row.
+func (c *confirmAnswers) Tick(_ []group, ticks []bool, _, _ string) ([]bool, error) {
+	return ticks, nil
 }
 
 func (e updateEnv) run(t *testing.T, c *confirmAnswers, cwd string, args ...string) (string, error) {
@@ -178,6 +184,7 @@ func TestUpdate_nothingToUpdate(t *testing.T) {
 
 func TestUpdate_computedBlock(t *testing.T) {
 	e := newUpdateEnv(t)
+	writeFile(t, filepath.Join(e.inst, ".fripouille.yml"), strings.Replace(gitT(t, e.inst, "show", "HEAD:.fripouille.yml"), ", tooling/dependabot", "", 1))
 	writeFile(t, filepath.Join(e.inst, ".github", "dependabot.yml"), "updates:\n  # frip:begin tooling/dependabot\n  # frip:end tooling/dependabot\n")
 	gitT(t, e.inst, "add", ".")
 	gitT(t, e.inst, "commit", "-q", "-m", "dependabot")

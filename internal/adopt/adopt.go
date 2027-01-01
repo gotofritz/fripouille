@@ -128,7 +128,7 @@ func Make(ctx context.Context, opts Options) (Plan, error) {
 		}
 		seen[key] = true
 		if strand.Computed(ref.Strand, ref.Name) {
-			return Plan{}, fmt.Errorf("%s has no versions to adopt: frip works it out for each repository, and frip setup %s puts it there", key, ref.Strand.Name())
+			return Plan{}, fmt.Errorf("%s has no versions to adopt: frip works it out for each repository, and frip update puts it there", key)
 		}
 		u, err := p.plan(ctx, opts, src, ref)
 		if err != nil {

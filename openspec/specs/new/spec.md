@@ -38,7 +38,7 @@ The language SHALL be `go`, `javascript`, `python`, `rust`, `swift` or `typescri
 - **THEN** nothing is made, and the error names the tags
 
 ### Requirement: First manifest
-The manifest SHALL hold the name and what its language's tools cannot do without, and no dependency. It is the repository's own: frip SHALL NOT record or update it. For TypeScript, there SHALL also be the `tsconfig.json` that `frip setup tooling` would write.
+The manifest SHALL hold the name and what its language's tools cannot do without, and no dependency. It is the repository's own: frip SHALL NOT record or update it. For TypeScript, there SHALL also be the `tsconfig.json` that `frip update tooling` would write.
 
 #### Scenario: Python
 - **WHEN** the user runs `frip new other-tool python cli`
@@ -46,7 +46,7 @@ The manifest SHALL hold the name and what its language's tools cannot do without
 
 #### Scenario: TypeScript
 - **WHEN** the user runs `frip new other-tool typescript`
-- **THEN** `package.json` has the name, `"private": true` and `"type": "module"`, and frip prints the `pnpm add` line for the shared settings, as `frip setup tooling` does
+- **THEN** `package.json` has the name, `"private": true` and `"type": "module"`, and frip prints the `pnpm add` line for the shared settings, as `frip update tooling` does
 
 ### Requirement: First go.mod
 The module SHALL be `github.com/<owner>/<name>`, with the owner that most instances in the hub have on GitHub, or only the name when none has one. The `go` line SHALL be the highest among the top `go.mod` files of the instances in the hub. When there is none, frip SHALL leave the line out and say so in the next steps.
@@ -56,7 +56,7 @@ The module SHALL be `github.com/<owner>/<name>`, with the owner that most instan
 - **THEN** the new `go.mod` has `module github.com/gotofritz/other-tool` and `go 1.26.2`
 
 ### Requirement: Questions
-On a terminal, `frip new` SHALL ask for the name and the language when they are not given, and for tags when no language was, showing the known ones, and then list the units it would add, with numbered checkboxes, all ticked. Numbers, `all`, `none` and Enter SHALL work as in "Ticking and unticking" of `frip setup`. Ending the input SHALL make nothing.
+On a terminal, `frip new` SHALL ask for the name and the language when they are not given, and for tags when no language was, showing the known ones, and then list the units it would add, with numbered checkboxes, all ticked. Numbers, `all`, `none` and Enter SHALL work as in "Ticking and unticking" of `frip update`. Ending the input SHALL make nothing.
 
 #### Scenario: Nothing given
 - **WHEN** the user runs `frip new` on a terminal, enters `other-tool`, `go` and `cli`, and presses Enter at the list
@@ -81,11 +81,11 @@ Without a terminal, or with `--yes`, `frip new` SHALL ask nothing and add every 
 - **THEN** nothing is made, and the error shows `frip new other-tool <language> [<tag>...]` with the known values
 
 ### Requirement: Which units
-frip SHALL add what `frip setup` without a strand would add to the repository with its manifest, in the same way, except the units left out.
+frip SHALL add what `frip update` would add to the repository with its manifest, in the same way, except the units left out.
 
 #### Scenario: Settings
 - **WHEN** the store has `github/settings` and `github/pr-title`
-- **THEN** the repository has `github/pr-title`, and the next steps have `frip setup github`
+- **THEN** the repository has `github/pr-title`, and the next steps have `frip provision`
 
 #### Scenario: Settings in the Makefile
 - **WHEN** `mk/go.mk` cannot do without `BIN`
@@ -117,7 +117,7 @@ When `frip new` fails or is interrupted before the repository is complete, it SH
 - **THEN** frip exits with a non-zero status, and `~/work/other-tool` does not exist
 
 ### Requirement: Next steps
-`frip new` SHALL make no network request. It SHALL end by printing what to do next, in this order: put the first code in, create the repository on GitHub and, when the store has `github/settings`, run `frip setup github`.
+`frip new` SHALL make no network request. It SHALL end by printing what to do next, in this order: put the first code in, create the repository on GitHub and, when the store has `github/settings`, run `frip provision`.
 
 #### Scenario: Offline
 - **WHEN** there is no network
