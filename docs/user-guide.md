@@ -1370,8 +1370,7 @@ not_required: [site.yaml] # the weekly update's pull request starts no checks
 
 - `components` declares the [tags](#tags) of each component. They replace the ones frip
   detects, also when the list is empty. Without `tags`, the detected ones count.
-  Files from before tags have `function` instead. frip still reads it, and says what to
-  write in its place. A declared component that does not exist yet is reported by
+  A declared component that does not exist yet is reported by
   `frip discover` with `exists: false`.
 - `synced` records which version of each unit a component has. frip writes it.
   Adding `mode: local` or `mode: seeded` to an entry makes `frip update` skip

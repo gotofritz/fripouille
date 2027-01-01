@@ -63,24 +63,6 @@ type rawFile struct {
 
 type rawComponent struct {
 	Tags []string `yaml:"tags"`
-	// Function is what files from before tags have (#116 removes it).
-	Function string `yaml:"function"`
-}
-
-// tags are the declared ones, or those that the old function stands for.
-func (c rawComponent) tags() []string {
-	if c.Tags != nil {
-		return c.Tags
-	}
-	switch c.Function {
-	case "app", "browser-extension", "cli":
-		return []string{c.Function}
-	case "django-app":
-		return []string{"django"}
-	case "fastapi-app":
-		return []string{"fastapi"}
-	}
-	return nil
 }
 
 // Load reads dir's instance file. Problems never fail: each one becomes a
@@ -108,19 +90,13 @@ func Parse(data []byte) (File, []string) {
 		return f, []string{fmt.Sprintf("%s: %v", FileName, err)}
 	}
 	var warnings []string
-	old := false
 	for p, c := range raw.Components {
-		old = old || c.Function != ""
 		clean, ok := cleanPath(p)
 		if !ok {
 			warnings = append(warnings, fmt.Sprintf("%s: components: %q is not a folder inside the repository", FileName, p))
 			continue
 		}
-		f.Components[clean] = c.tags()
-	}
-	if old {
-		warnings = append(warnings, FileName+": tags replace function: write \"function: cli\" as \"tags: [cli]\", "+
-			"django-app as django, fastapi-app as fastapi, and {} for a function that is no tag")
+		f.Components[clean] = c.Tags
 	}
 	for comp, units := range raw.Synced {
 		clean, ok := cleanPath(comp)
