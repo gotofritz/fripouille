@@ -42,6 +42,42 @@ pnpm install -g @fission-ai/openspec
 A change to what `frip` does starts as an OpenSpec change:
 [.agents/rules/openspec.md](../.agents/rules/openspec.md) has the steps.
 
+## Secrets
+
+Building and testing `frip` needs no secret, and neither does a pull request that changes
+`infra/`: the `Terraform` workflow plans it, with the secrets kept on GitHub
+([infra/README.md](../infra/README.md) lists them). You need some only to run Terraform on your
+own machine. [.env_template](../.env_template) has their names and says where each one comes
+from. Everybody uses their own: no secret is ever shared, or committed.
+
+Keep them in the macOS keychain with [envchain](https://github.com/sorah/envchain), so that no
+file holds them. It gives them only to the command you run through it:
+
+```bash
+brew install envchain
+
+# Once. It asks for each value, and does not show what you type
+envchain --set --noecho fripouille \
+  GITHUB_TOKEN TF_TOKEN_app_terraform_io TF_CLOUD_ORGANIZATION TF_WORKSPACE
+
+envchain fripouille terraform -chdir=infra init
+envchain fripouille terraform -chdir=infra plan
+```
+
+To change one, such as a token that expired, run `envchain --set` again with its name only.
+
+On Linux, envchain works with GNOME Keyring or KeePassXC. Without it, use a file, which git
+ignores:
+
+```bash
+cp .env_template .env   # fill it in
+source .env
+terraform -chdir=infra plan
+```
+
+A new secret goes in `.env_template` too, with its name, where to get one and never a value, and
+in the GitHub secrets if a workflow needs it.
+
 ## Commit messages
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org):
