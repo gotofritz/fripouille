@@ -35,6 +35,7 @@ it works, how to do the usual tasks, and what each command does.
   - [frip setup](#frip-setup)
   - [frip adopt](#frip-adopt)
   - [frip update](#frip-update)
+  - [frip forget](#frip-forget)
   - [frip doctor](#frip-doctor)
   - [frip version](#frip-version)
 - [Files and settings](#files-and-settings)
@@ -646,42 +647,24 @@ If the entry has wildcards, everything else it matches comes back too.
 
 ### Stop managing a repository
 
-For a repository frip already knows, such as `docs`:
+Run `frip forget` in it, or name it from anywhere else:
 
-1. **Delete its `.fripouille.yml`** and commit that:
+```text
+$ frip forget docs
+docs: delete /home/me/work/docs/.fripouille.yml, and ignore the folder from now on. Go ahead? [y/N] y
+forgot docs
+deleted /home/me/work/docs/.fripouille.yml: commit that when you are ready
+to take it back, restore that file with git, then run frip discover in the folder
+```
 
-   ```bash
-   cd ~/work/docs
-   git rm .fripouille.yml
-   git commit -m "chore: stop managing this repository with frip"
-   ```
+To have nothing to commit, add `--pr`: the file then goes in a pull request.
 
-2. **Tell frip to ignore it.** The repository now counts as new, so answer `i`.
-   If you skip this step, frip asks about it on every `frip discover`.
+The repository keeps its `mk/` files and everything else frip copied there. They
+still work, and are its own from now on: they just stop getting updates. Versions
+adopted from it stay in the store.
 
-   ```text
-   $ frip discover > /dev/null
-   docs is new (components: none). [c]reate .fripouille.yml, [i]gnore, [s]kip? i
-   ```
-
-3. **Delete its entry from the hub**, and commit the hub. `frip update` and
-   `frip status` already leave the repository alone, but if you later move or
-   delete its folder, frip would report it as missing.
-
-   ```bash
-   cd ~/.local/share/fripouille
-   yq -i 'del(.instances.docs)' hub.yml
-   git commit -am "remove docs"
-   ```
-
-   Put a name with a dash, dot or slash in quotes:
-   `del(.instances."my-docs")`.
-
-The repository keeps its `mk/` files, which still work: they just stop getting
-updates. Versions adopted from it stay in the store.
-
-[TBD] A `frip ignore` command, run inside the repository, will do all of this
-([#39](https://github.com/gotofritz/fripouille/issues/39)).
+If you deleted the folder, `frip forget docs` removes the entry that `frip discover`
+reports as missing.
 
 ### Back up the store, or use it on another machine
 
@@ -718,6 +701,7 @@ until the store exists, and tell you to run `frip init`.
 | [`frip setup`](#frip-setup) | give a repository the units it is missing | a new branch in the repository; for GitHub settings, also a workspace in HCP Terraform, and Actions variables and secrets; with `--pr`, a branch and a pull request on GitHub instead |
 | [`frip adopt`](#frip-adopt) | make a repository's units the next version | the store, the repository's `.fripouille.yml`; with `--pr`, a branch and a pull request on GitHub instead of that file |
 | [`frip update`](#frip-update) | bring repositories to the latest versions | a new branch in each repository; with `--pr`, a branch and a pull request on GitHub instead |
+| [`frip forget`](#frip-forget) | stop managing a repository | the hub, and deletes the repository's `.fripouille.yml`; with `--pr`, a branch and a pull request on GitHub instead of that deletion |
 | [`frip doctor`](#frip-doctor) | show where frip's files are | nothing |
 | [`frip version`](#frip-version) | print the version | nothing |
 
@@ -775,7 +759,7 @@ that matches and, on a terminal, asks whether to remove it.
 
 Known and created projects are recorded in the hub, and the change is committed
 in the store. A recorded repository whose folder is gone is reported, not
-removed.
+removed: [`frip forget`](#frip-forget) does that.
 
 #### Discover pull requests
 
@@ -1250,6 +1234,39 @@ others carry on, and the exit status is not zero.
 
 `frip status` reads the files on your machine, so it still says `behind` until you
 pull the merged changes: [`frip status --pull`](#copies-behind-github) does it for all of them.
+
+### `frip forget`
+
+```bash
+frip forget                # the repository you are in
+frip forget docs           # another one, by its name in the hub
+frip forget docs --pr      # delete the file in a pull request
+frip forget docs --yes     # ask nothing; needed without a terminal
+```
+
+Deletes the repository's `.fripouille.yml`, which it leaves for you to commit, removes
+its entry from the hub, and adds its folder to the `ignored` list. No other file
+changes.
+
+- **It asks once.** Any answer but yes changes nothing.
+- **It refuses when `.fripouille.yml` has changes that are not committed**, or git does
+  not have the file. Other uncommitted work does not matter.
+- **If the folder is gone**, it only removes the entry from the hub.
+
+With `--pr`, it deletes the file on GitHub's default branch instead, and your folder
+stays as it is until your next `git pull`. This needs
+[`gh`](https://cli.github.com), signed in.
+
+- **The pull request merges by itself** under the same rules as
+  [an update](#pull-requests).
+- **If frip has another pull request open there**, it changes nothing and prints the
+  address.
+- **If GitHub refuses**, as it does for an archived repository, the hub stays as it was.
+  Run it without `--pr`.
+
+To take the repository back, bring `.fripouille.yml` back with git, if it is gone, and run
+`frip discover` in the folder. Without the old file, frip offers to register the
+repository as a new one.
 
 ### `frip doctor`
 
