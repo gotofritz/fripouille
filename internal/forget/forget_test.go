@@ -255,16 +255,19 @@ func TestForget_folderGone(t *testing.T) {
 }
 
 func TestForget_fileCannotBeDeleted(t *testing.T) {
-	if os.Getuid() == 0 {
-		t.Skip("root can delete any file")
-	}
 	e := newEnv(t)
-	if err := os.Chmod(e.docs, 0o500); err != nil { //nolint:gosec // a folder one cannot write in
+	opts := e.options("docs")
+	p, err := forget.Make(context.Background(), opts)
+	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = os.Chmod(e.docs, 0o700) }) //nolint:errcheck,gosec // for the clean-up
-	_, _, err := run(t, e.options("docs"))
-	if err == nil || !strings.Contains(err.Error(), "delete it yourself") {
+	// A folder with something in it cannot be removed, on any system and by any
+	// user, unlike a file in a read-only folder.
+	if err := os.Remove(p.File); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(p.File, "x"), "")
+	if _, err := forget.Apply(context.Background(), opts, p); err == nil || !strings.Contains(err.Error(), "delete it yourself") {
 		t.Errorf("error = %v", err)
 	}
 	e.forgotten(t, e.docs)
