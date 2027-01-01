@@ -30,7 +30,7 @@ The agents strand SHALL NOT list, read or fingerprint a file whose name contains
 - **THEN** its `agents` strand lists `.claude/settings.json` only
 
 ### Requirement: Agents units
-The agents units, held by component `.` for the whole instance, SHALL be `common`, `go`, `python`, `rust`, `swift`, `typescript`, `cli`, `django`, `fastapi`, `browser-extension`, `tdd`, `openspec`, `troglodyte`, `ponytail` and `deai`. A unit SHALL be its rule `.agents/rules/<name>.md`, its skills in `.agents/skills/` with their links in `.claude/skills/`, and its hooks in `.claude/hooks/`, where it has them. Its rule makes it exist or, without one, the `SKILL.md` of its name.
+The agents units, held by component `.` for the whole instance, SHALL be `common`, `go`, `python`, `rust`, `swift`, `typescript`, `cli`, `django`, `fastapi`, `starlette`, `htmx`, `browser-extension`, `tdd`, `openspec`, `troglodyte`, `ponytail` and `deai`. A unit SHALL be its rule `.agents/rules/<name>.md` and, where it has them, its skills in `.agents/skills/` with their links in `.claude/skills/`, and its hooks in `.claude/hooks/`. Its rule makes it exist or, without one, its `SKILL.md`.
 
 #### Scenario: Skill with its rule and hook
 - **WHEN** an instance has `.agents/rules/tdd.md`, `.agents/skills/tdd/SKILL.md`, `.agents/skills/tdd/references/more.md`, the link `.claude/skills/tdd` and `.claude/hooks/check-tdd.sh`
@@ -47,29 +47,6 @@ The agents units, held by component `.` for the whole instance, SHALL be `common
 #### Scenario: Status line
 - **WHEN** an instance has `.claude/hooks/troglodyte-statusline.sh`
 - **THEN** the file belongs to no unit
-
-### Requirement: Missing agents units
-`frip status` SHALL list an agents unit as missing, under component `.`, from every instance that should have it, does not, and does not declare it under `not_needed`, when the hub has a version of it. "Who should have which agents unit" says which units an instance should have.
-
-#### Scenario: Language and function
-- **WHEN** the hub has versions of every agents unit, and `timbuktu` has one component, in Go with the function `cli`, and none of the units
-- **THEN** `go` and `cli` are among the units it is missing, and `python` is not
-
-#### Scenario: Two languages
-- **WHEN** the hub has versions of every agents unit, and `nutrisho` has a component in Python, one in TypeScript, and none of the units
-- **THEN** `python` and `typescript` are among the units it is missing, and `rust` is not
-
-#### Scenario: Declared function
-- **WHEN** `miyagi`'s component `.` is declared `unknown`, and nothing in its files tells its function
-- **THEN** `cli` is not listed as missing
-
-#### Scenario: Not needed
-- **WHEN** `gotofritz.github.io` declares `not_needed: { .: [agents/tdd] }`
-- **THEN** `tdd` is not listed as missing from it
-
-#### Scenario: Django app
-- **WHEN** the hub has versions of every agents unit, `crm-jobs` has a component in Python with the function `django-app`, `yarkie` has one in Python with the function `unknown`, and neither has any of the units
-- **THEN** `django` is among the units `crm-jobs` is missing, and not among those `yarkie` is missing
 
 ### Requirement: Shared files that are not used
 For each agents unit an instance has and should have, `frip status` SHALL report an issue when the instance's top `AGENTS.md` does not import the unit's rule with a line `@.agents/rules/<name>.md`, or when `.claude/settings.json` does not name a hook script that the unit needs to be run. It SHALL name the lines or scripts that are missing, and SHALL NOT change either file.
@@ -148,19 +125,39 @@ The hook SHALL say nothing about an edit to a file that is in no unit under `syn
 - **THEN** the edit goes through without a reminder
 
 ### Requirement: Who should have which agents unit
-An instance SHALL be expected to have a unit named after a language when one of its components is in that language, and these units when one of its components has the function:
-
-- `cli`: `cli`
-- `django`: `django-app`
-- `fastapi`: `fastapi-app`
-- `browser-extension`: `browser-extension`
-
-It SHALL be expected to have every other unit always.
+An instance SHALL be expected to have a unit named after a language when one of its components is in that language, and each of the units `cli`, `django`, `fastapi`, `starlette`, `htmx` and `browser-extension` when one of its components has the tag of that name. It SHALL be expected to have every other unit always.
 
 #### Scenario: FastAPI app
-- **WHEN** the hub has versions of every agents unit, and `music-tools` has one component, in Python and declared `fastapi-app`, and none of the units
-- **THEN** `fastapi` and `python` are among the units it is missing, and `django` is not
+- **WHEN** the hub has versions of every agents unit, and `music-tools` has one component, in Python and declared with the tags `fastapi`, `starlette` and `htmx`, and none of the units
+- **THEN** `fastapi`, `starlette`, `htmx` and `python` are among the units it is missing, and `django` is not
+
+#### Scenario: Command line with a web page
+- **WHEN** the hub has versions of every agents unit, and `miyagi` has one component, in Python and declared with the tags `cli`, `starlette` and `htmx`, and none of the units
+- **THEN** `cli`, `starlette`, `htmx` and `python` are among the units it is missing, and neither `django` nor `fastapi` is
 
 #### Scenario: Browser extension
-- **WHEN** the hub has versions of every agents unit, `anklipper` has a component in TypeScript with `wxt.config.ts`, `site` has one in TypeScript with the function `spa`, and neither has any of the units
+- **WHEN** the hub has versions of every agents unit, `anklipper` has a component in TypeScript with `wxt.config.ts`, `site` has one in TypeScript without tags, and neither has any of the units
 - **THEN** `browser-extension` is among the units `anklipper` is missing, and not among those `site` is missing
+
+### Requirement: Agents units reported as missing
+`frip status` SHALL list an agents unit as missing, under component `.`, from every instance that should have it, does not, and does not declare it under `not_needed`, when the hub has a version of it. "Who should have which agents unit" says which units an instance should have.
+
+#### Scenario: Language and tag
+- **WHEN** the hub has versions of every agents unit, and `timbuktu` has one component, in Go with the tag `cli`, and none of the units
+- **THEN** `go` and `cli` are among the units it is missing, and `python` is not
+
+#### Scenario: Two languages
+- **WHEN** the hub has versions of every agents unit, and `nutrisho` has a component in Python, one in TypeScript, and none of the units
+- **THEN** `python` and `typescript` are among the units it is missing, and `rust` is not
+
+#### Scenario: Nothing declared
+- **WHEN** `miyagi`'s component `.` is declared `{}`, and nothing in its files gives it a tag
+- **THEN** `cli` is not listed as missing
+
+#### Scenario: Not needed
+- **WHEN** `gotofritz.github.io` declares `not_needed: { .: [agents/tdd] }`
+- **THEN** `tdd` is not listed as missing from it
+
+#### Scenario: Django app
+- **WHEN** the hub has versions of every agents unit, `crm-jobs` has a component in Python with the tag `django`, `yarkie` has one in Python without tags, and neither has any of the units
+- **THEN** `django` is among the units `crm-jobs` is missing, and not among those `yarkie` is missing

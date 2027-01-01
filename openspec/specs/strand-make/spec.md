@@ -68,26 +68,19 @@ Each target SHALL have its own fingerprint, over its rule line, recipe and comme
 - **THEN** their `test` targets have the same fingerprint and their `build` targets do not
 
 ### Requirement: Required targets
-frip SHALL hold, in its code, a table of required targets, each row naming a target and the languages and functions it applies to, or `any`. A component SHALL require every target whose row matches one of its languages and its function. The table SHALL require `help`, `qa`, `lint` and `test` for every component, and `install` for go, rust and swift ones. Targets with no matching row SHALL be `local`, unless they come from a shared include.
+frip SHALL hold, in its code, a table of required targets, each row naming a target and the languages it applies to, or `any`. A component SHALL require every target whose row matches one of its languages. The table SHALL require `help`, `qa`, `lint` and `test` for every component, and `install` for go, rust and swift ones. Targets with no matching row SHALL be `local`, unless they come from a shared include.
 
 #### Scenario: Missing required target
-- **WHEN** go cli component `api` has `help`, `lint` and `test` but no `qa` and no `install`
+- **WHEN** go component `api` has `help`, `lint` and `test` but no `qa` and no `install`
 - **THEN** `frip status` reports `qa` and `install` as missing for `api/.`
 
 #### Scenario: Language-specific target
-- **WHEN** typescript spa component `yarkie/ui` has no `install` target
+- **WHEN** typescript component `yarkie/ui` has no `install` target
 - **THEN** `install` is not reported missing for `yarkie/ui`
 
 #### Scenario: Local target
 - **WHEN** component `api` has a `seed-db` target in its `Makefile` that no row names
 - **THEN** `seed-db` is listed for `api` as `local`
-
-### Requirement: Targets compared like with like
-Under `by_strand.make`, frip SHALL compare required targets only between components with the same languages and function, grouped as `<languages>/<function>` (languages in name order, joined with `+`), listing for each target its variants by fingerprint with the `instance/component` names in each, and for each required target the components missing it. Local targets SHALL be listed per instance only, never compared.
-
-#### Scenario: Comparison per language and function
-- **WHEN** go cli components `api/.` and `worker/.` have the same `test` target and typescript browser-extension component `anklipper/.` has a different one
-- **THEN** `by_strand.make` has `go/cli` with one `test` variant listing `api/.` and `worker/.`, and `typescript/browser-extension` with `anklipper/.`'s `test`
 
 ### Requirement: Shared includes
 A shared include SHALL be a file `mk/<name>.mk` directly under a component's folder, where `<name>` is `common` or the name of a language frip detects (`go`, `python`, ...), together with its helper files: every file of the instance under `mk/<name>/`. Any other `.mk` file SHALL be an ordinary Makefile of the repository.
@@ -157,3 +150,10 @@ The unit `make/typescript` SHALL have a target `release` that, on a new branch f
 #### Scenario: Next version
 - **WHEN** the last tag is `v1.0.0`, a `fix` was merged since, and the user runs `make release`
 - **THEN** a new branch has one commit with the version `1.0.1` and its section in `CHANGELOG.md`
+
+### Requirement: Targets compared by language
+Under `by_strand.make`, frip SHALL compare required targets only between components with the same languages, grouped by them (in name order, joined with `+`), listing for each target its variants by fingerprint with the `instance/component` names in each, and for each required target the components missing it. Local targets SHALL be listed per instance only, never compared.
+
+#### Scenario: Comparison per language
+- **WHEN** go components `api/.` and `worker/.` have the same `test` target, `api/.` with the tag `cli` and `worker/.` without tags, and typescript component `anklipper/.` has a different one
+- **THEN** `by_strand.make` has `go` with one `test` variant listing `api/.` and `worker/.`, and `typescript` with `anklipper/.`'s `test`

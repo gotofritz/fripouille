@@ -197,7 +197,7 @@ func TestRegister_createIgnoreSkip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("b has no .fripouille.yml: %v", err)
 	}
-	if !strings.Contains(string(data), "function: cli") {
+	if !strings.Contains(string(data), "tags: [cli]") {
 		t.Errorf(".fripouille.yml lacks the detected component:\n%s", data)
 	}
 	if !strings.Contains(stdout, "status: created") {
@@ -638,6 +638,18 @@ func TestDiscover_unignoreOutsideRoot(t *testing.T) {
 	if e.hub(t).IsIgnored(entry) || !strings.Contains(stderr, "outside the root") {
 		t.Errorf("entry kept or no note: %q", stderr)
 	}
+}
+
+func TestDiscover_summaryNamesTags(t *testing.T) {
+	e := newEnv(t)
+	dir := filepath.Join(e.root, "yarkie")
+	cleanRepo(t, dir)
+	writeFile(t, filepath.Join(dir, ".fripouille.yml"), "components:\n  tools: { tags: [cli] }\n  ui: { tags: [htmx, cli] }\n  web: { tags: [] }\n  infra: {}\n")
+	_, stderr, err := e.run(t, &scripted{}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantLines(t, stderr, "yarkie: tools (cli), ui (cli, htmx), web (no tags)\n")
 }
 
 func TestDiscover_ignoreForgetsInstance(t *testing.T) {

@@ -140,8 +140,8 @@ func TestRun_releaseUnits(t *testing.T) {
 		units["github/"+name] = hub.Unit{Versions: map[int]hub.Version{1: {Fingerprint: "x"}}}
 	}
 	root := t.TempDir()
-	repoWith(t, filepath.Join(root, "luthor"), "components:\n  .: { function: app }\n", map[string][]byte{"Package.swift": nil})
-	repoWith(t, filepath.Join(root, "kit"), "components:\n  .: { function: library }\n", map[string][]byte{"Package.swift": nil, ".github/workflows/ci.yml": nil})
+	repoWith(t, filepath.Join(root, "luthor"), "components:\n  .: { tags: [app] }\n", map[string][]byte{"Package.swift": nil})
+	repoWith(t, filepath.Join(root, "kit"), "components:\n  .: {}\n", map[string][]byte{"Package.swift": nil, ".github/workflows/ci.yml": nil})
 	extension := map[string][]byte{"package.json": []byte("{}\n"), "tsconfig.json": []byte("{}\n"), "wxt.config.ts": nil}
 	repoWith(t, filepath.Join(root, "anklipper"), "components: {}\n", extension)
 	both := map[string][]byte{"server/pyproject.toml": nil, ".github/workflows/ci.yml": nil}

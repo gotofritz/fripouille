@@ -17,7 +17,9 @@
           "languages": [
             "go"
           ],
-          "function": "cli",
+          "tags": [
+            "cli"
+          ],
           "strands": [
             "make"
           ]
@@ -37,7 +39,9 @@
           "languages": [
             "go"
           ],
-          "function": "cli",
+          "tags": [
+            "cli"
+          ],
           "strands": [
             "make"
           ]

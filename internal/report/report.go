@@ -45,13 +45,26 @@ type Project struct {
 // Component is a folder of a project with its own manifest, or one the
 // project's .fripouille.yml declares (then Exists may be false).
 type Component struct {
-	Exists           bool     `yaml:"exists" json:"exists"`
-	Languages        []string `yaml:"languages" json:"languages"`
-	Tools            []string `yaml:"tools" json:"tools"`
-	Function         string   `yaml:"function" json:"function"`
-	FunctionDetected string   `yaml:"function_detected" json:"function_detected"`
-	FunctionDeclared string   `yaml:"function_declared" json:"function_declared"`
-	Evidence         []string `yaml:"evidence" json:"evidence"`
+	Exists       bool     `yaml:"exists" json:"exists"`
+	Languages    []string `yaml:"languages" json:"languages"`
+	Tools        []string `yaml:"tools" json:"tools"`
+	Tags         []string `yaml:"tags" json:"tags"`
+	TagsDetected []string `yaml:"tags_detected" json:"tags_detected"`
+	// TagsDeclared is nil when the component declares none, and the detected
+	// ones count.
+	TagsDeclared Declared `yaml:"tags_declared" json:"tags_declared"`
+	Evidence     []string `yaml:"evidence" json:"evidence"`
+}
+
+// Declared is a list that is null in a report when it is nil, in YAML too.
+type Declared []string
+
+// MarshalYAML implements yaml.Marshaler.
+func (d Declared) MarshalYAML() (any, error) {
+	if d == nil {
+		return nil, nil //nolint:nilnil // what YAML writes as null
+	}
+	return []string(d), nil
 }
 
 // Languages are those of all comps, sorted.
@@ -64,11 +77,11 @@ func Languages(comps map[string]Component) []string {
 	return slices.Compact(out)
 }
 
-// Functions are those of all comps, sorted.
-func Functions(comps map[string]Component) []string {
+// Tags are those of all comps, sorted.
+func Tags(comps map[string]Component) []string {
 	var out []string
 	for _, c := range comps {
-		out = append(out, c.Function)
+		out = append(out, c.Tags...)
 	}
 	slices.Sort(out)
 	return slices.Compact(out)

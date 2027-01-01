@@ -134,7 +134,7 @@ const sharedESLint = "export const first = [];\n"
 // extensionRepo is a browser extension in the folder extension, with files.
 func extensionRepo(files map[string]string) map[string]string {
 	out := map[string]string{
-		".fripouille.yml":         "components:\n  extension: { function: browser-extension }\n",
+		".fripouille.yml":         "components:\n  extension: { tags: [browser-extension] }\n",
 		"extension/package.json":  `{"name": "x", "devDependencies": {"eslint": "1"}}` + "\n",
 		"extension/tsconfig.json": "{\"extends\": \"./tsconfig.shared.json\"}\n", "extension/wxt.config.ts": "export default {};\n",
 	}

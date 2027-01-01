@@ -132,7 +132,7 @@ func (e *env) instance(t *testing.T, name string, files map[string]string, synce
 	for p, c := range files {
 		write(t, filepath.Join(dir, p), c)
 	}
-	yml := "# kept\ncomponents:\n  .: { function: cli }\n"
+	yml := "# kept\ncomponents:\n  .: { tags: [cli] }\n"
 	if synced != "" {
 		yml += "synced:\n  .:\n    make/go: " + synced + "\n"
 	}

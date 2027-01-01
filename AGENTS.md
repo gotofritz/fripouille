@@ -33,7 +33,7 @@ internal/discover/  find project roots under a root
 internal/gitx/      git runner (read-only: no shell, timeouts, fsmonitor and pager off) and a write-limited writer, which also fetches a branch and pushes a new one; a puller, which fast-forwards a checkout
 internal/ghx/       gh runner: read-only questions to GitHub (no shell, timeouts, no prompts) and a writer for variables, secrets and pull requests
 internal/hcp/       the few HCP Terraform API requests frip setup github needs; never state
-internal/stack/     components and their languages, tools, function, from a path list
+internal/stack/     components and their languages, tools, tags, from a path list
 internal/instance/  read and create a repository's own .fripouille.yml
 internal/hub/       load / save hub.yml: the root, known and ignored repositories, unit versions
 internal/store/     the git repository frip owns: holds the hub and unit version content
@@ -63,7 +63,9 @@ project is `waiting`, and never offered again offline. `stack` never touches the
 filesystem: `scan` gives it the files
 git lists (`ls-files`, so each repository's ignore rules apply), or a
 bounded walk when there is no git. Detection rules are tables in `stack`:
-a new language, tool or function is one row plus a test.
+a new language or tool is one row plus a test. A tag exists only while a unit is for it (a test in
+`strand` checks that): add it to `stack.Tags`, and a row to detect it if a file name can tell. The tags an
+instance declares replace the detected ones. `instance` still reads the old `function` as tags (#116).
 
 `status` is read-only like scan. It takes each instance's file list from
 `scan`, offers every file to each strand's `Includes`, and gives each kept
@@ -78,7 +80,7 @@ and required targets (`make/test`), so no required target may be named like a un
 `Unitizer` (make: shared includes, `mk/common.mk` and `mk/<language>.mk`
 with helper files in `mk/<name>/`; github: `github/settings` and
 shared workflows such as `github/pr-title`, one row each in the table in
-`internal/strand/github.go`, with the languages and functions it is for, or `macOS` when only a
+`internal/strand/github.go`, with the languages and tags it is for, or `macOS` when only a
 repository with a job on macOS needs it: callers give `strand.HasMacOSJob` the texts
 of the workflows); the caller passes the language names, since
 `strand` does not import `stack`. A unit names its own files, base folder and
@@ -87,7 +89,7 @@ belong to the whole repository (`strand.RepositoryWide`), callers give it every
 file and use component `.`. `scan` lists the files of the top `.github/`, `.agents/`,
 `.claude/` and `.gemini/`, but
 component search does not look there. The agents units are one row each in the table in
-`internal/strand/agents.go`, with the languages or functions they are for. Strands whose units
+`internal/strand/agents.go`, with the languages or tags they are for. Strands whose units
 work only when a file of the repository's own names them implement `Wirer` (agents: imports in
 `AGENTS.md`, hooks in `.claude/settings.json`; tooling: the files in `tooling_own.go`): `Gaps` says which lines are missing, for `status`
 (`lacks`) and `setup`, and `Starters` gives the first of such files (tooling: also those in
@@ -116,8 +118,8 @@ setup is `unchecked` with a warning, and the report and exit status stay as they
 were. The same units' `setup` names the
 workflows that run on every pull request and that the default branch does not wait for:
 `strand.Workflows` reads the files, `ghx` asks for the required checks, and a unit whose workflow
-need not be required is marked in the table in `github.go`. Components are compared within
-`<languages>/<function>` groups; units do not depend on the group.
+need not be required is marked in the table in `github.go`. Components are compared with those
+in the same languages; units do not depend on that.
 
 `setup` plans everything first, as steps with a text, and `Apply` runs them in order
 and stops at a failure. The files of all components go in one commit: `filesPlanner` takes the outer folders

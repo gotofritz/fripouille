@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gotofritz/fripouille/internal/stack"
 	"github.com/gotofritz/fripouille/internal/strand"
 )
 
@@ -133,46 +134,49 @@ func TestMake_required(t *testing.T) {
 	}
 	tests := []struct {
 		languages []string
-		function  string
 		want      []string
 	}{
-		{[]string{"go"}, "cli", []string{"help", "install", "lint", "qa", "test"}},
-		{[]string{"rust"}, "library", []string{"help", "install", "lint", "qa", "test"}},
-		{[]string{"typescript"}, "spa", []string{"help", "lint", "qa", "test"}},
-		{[]string{"python", "swift"}, "app", []string{"help", "install", "lint", "qa", "test"}},
-		{nil, "unknown", []string{"help", "lint", "qa", "test"}},
+		{[]string{"go"}, []string{"help", "install", "lint", "qa", "test"}},
+		{[]string{"rust"}, []string{"help", "install", "lint", "qa", "test"}},
+		{[]string{"typescript"}, []string{"help", "lint", "qa", "test"}},
+		{[]string{"python", "swift"}, []string{"help", "install", "lint", "qa", "test"}},
+		{nil, []string{"help", "lint", "qa", "test"}},
 	}
 	for _, tt := range tests {
-		if got := r.Required(tt.languages, tt.function); !reflect.DeepEqual(got, tt.want) {
-			t.Errorf("Required(%v, %s) = %v, want %v", tt.languages, tt.function, got, tt.want)
+		if got := r.Required(tt.languages); !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("Required(%v) = %v, want %v", tt.languages, got, tt.want)
 		}
 	}
 }
 
-func TestMatches(t *testing.T) {
-	row := strand.Required{Target: "zip", Functions: []string{"browser-extension"}}
-	if !row.Matches([]string{"typescript"}, "browser-extension") || row.Matches([]string{"typescript"}, "spa") {
-		t.Error("function-only row matched wrongly")
-	}
-	row = strand.Required{Target: "dev", Languages: []string{"typescript"}, Functions: []string{"spa"}}
-	if !row.Matches([]string{"javascript", "typescript"}, "spa") || row.Matches([]string{"go"}, "spa") {
-		t.Error("language and function row matched wrongly")
+func TestGroup(t *testing.T) {
+	for _, tt := range []struct {
+		langs []string
+		want  string
+	}{
+		{[]string{"go"}, "go"},
+		{[]string{"typescript", "python"}, "python+typescript"},
+		{nil, "none"},
+	} {
+		if got := strand.Group(tt.langs); got != tt.want {
+			t.Errorf("Group(%v) = %q, want %q", tt.langs, got, tt.want)
+		}
 	}
 }
 
-func TestGroup(t *testing.T) {
-	tests := []struct {
-		langs []string
-		fn    string
-		want  string
-	}{
-		{[]string{"go"}, "cli", "go/cli"},
-		{[]string{"typescript", "python"}, "spa", "python+typescript/spa"},
-		{nil, "", "none/unknown"},
+func TestTags_everyOneHasAUnit(t *testing.T) {
+	expected := func(tags ...string) int {
+		n := 0
+		for _, s := range strand.All() {
+			if uz, ok := s.(strand.Unitizer); ok {
+				n += len(uz.Expected(strand.Place{Languages: stack.Languages(), Tags: tags, Repository: true}))
+			}
+		}
+		return n
 	}
-	for _, tt := range tests {
-		if got := strand.Group(tt.langs, tt.fn); got != tt.want {
-			t.Errorf("Group(%v, %q) = %q, want %q", tt.langs, tt.fn, got, tt.want)
+	for _, tag := range stack.Tags() {
+		if expected(tag) == expected() {
+			t.Errorf("no unit is for the tag %s", tag)
 		}
 	}
 }

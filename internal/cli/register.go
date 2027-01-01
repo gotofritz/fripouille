@@ -235,18 +235,18 @@ func (g *registration) create(ctx context.Context, name string, p report.Project
 			}
 		}
 	}
-	if err := instance.Write(p.Path, functions(p)); err != nil {
+	if err := instance.Write(p.Path, tagsOf(p)); err != nil {
 		g.warnings = append(g.warnings, fmt.Sprintf("%s: %v", name, err))
 		return false, nil
 	}
 	return true, nil
 }
 
-// functions gives the function of each of p's components.
-func functions(p report.Project) map[string]string {
-	out := map[string]string{}
+// tagsOf gives the tags of each of p's components.
+func tagsOf(p report.Project) map[string][]string {
+	out := map[string][]string{}
 	for path, c := range p.Components {
-		out[path] = c.Function
+		out[path] = c.Tags
 	}
 	return out
 }
@@ -263,22 +263,26 @@ func missingInstances(h hub.Hub) []string {
 	return out
 }
 
-// describe lists components as "path (function)", sorted; declaredOnly
-// keeps only declared functions.
+// describe lists components as "path (tag, tag)", sorted; declaredOnly
+// keeps only those with declared tags.
 func describe(comps map[string]report.Component, declaredOnly bool) []string {
 	var out []string
 	for path, c := range comps {
-		fn := c.Function
-		if declaredOnly {
-			if c.FunctionDeclared == "" {
-				continue
-			}
-			fn = c.FunctionDeclared
+		if declaredOnly && c.TagsDeclared == nil {
+			continue
 		}
-		out = append(out, fmt.Sprintf("%s (%s)", path, fn))
+		out = append(out, fmt.Sprintf("%s (%s)", path, tagList(c)))
 	}
 	sort.Strings(out)
 	return out
+}
+
+// tagList is what people read of c's tags.
+func tagList(c report.Component) string {
+	if len(c.Tags) == 0 {
+		return "no tags"
+	}
+	return strings.Join(c.Tags, ", ")
 }
 
 // summaries gives one line per known project with its declared components.

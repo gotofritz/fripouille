@@ -122,17 +122,17 @@ func TestTooling_unitOfSeveralFiles(t *testing.T) {
 }
 
 func TestTooling_expected(t *testing.T) {
-	for name, tt := range map[string]struct{ languages, functions, want []string }{
+	for name, tt := range map[string]struct{ languages, tags, want []string }{
 		"python":            {[]string{"python"}, nil, []string{"ruff"}},
 		"go":                {[]string{"go"}, nil, []string{"golangci-lint"}},
 		"python and go":     {[]string{"python", "go"}, nil, []string{"golangci-lint", "ruff"}},
 		"swift":             {[]string{"swift"}, []string{"app"}, []string{"swift-format", "swiftlint"}},
-		"web page":          {[]string{"typescript"}, []string{"spa"}, []string{"eslint", "typescript"}},
+		"web page":          {[]string{"typescript"}, nil, []string{"eslint", "typescript"}},
 		"browser extension": {[]string{"typescript"}, []string{"browser-extension"}, []string{"browser-extension", "eslint", "typescript"}},
 		"rust":              {[]string{"rust"}, []string{"cli"}, nil},
 		"no language":       {nil, nil, nil},
 	} {
-		if got := toolingUnits(t).Expected(strand.Place{Languages: tt.languages, Functions: tt.functions}); !slices.Equal(got, tt.want) {
+		if got := toolingUnits(t).Expected(strand.Place{Languages: tt.languages, Tags: tt.tags}); !slices.Equal(got, tt.want) {
 			t.Errorf("%s: Expected() = %v, want %v", name, got, tt.want)
 		}
 	}

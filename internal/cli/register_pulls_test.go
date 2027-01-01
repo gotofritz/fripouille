@@ -104,7 +104,7 @@ func TestDiscoverPR_createOne(t *testing.T) {
 		t.Errorf("the pull request changes %q", got)
 	}
 	inst, warnings := instance.Parse([]byte(gitOut(t, remote, "show", branch1+":"+instance.FileName)))
-	if want := map[string]string{".": "cli"}; !reflect.DeepEqual(inst.Components, want) || len(warnings) > 0 {
+	if want := map[string][]string{".": {"cli"}}; !reflect.DeepEqual(inst.Components, want) || len(warnings) > 0 {
 		t.Errorf("the file has %v, %v", inst.Components, warnings)
 	}
 	if want := []string{"me/b"}; !reflect.DeepEqual(g.opened, want) || len(g.merged) != 0 {
@@ -129,11 +129,11 @@ func TestDiscoverPR_description(t *testing.T) {
 	if len(g.requests) != 2 || len(g.merged) != 0 {
 		t.Fatalf("requests %+v, merged %v", g.requests, g.merged)
 	}
-	wantLines(t, g.requests[0].Body, "- `.`: cli", "file names")
-	if strings.Contains(g.requests[0].Body, "unknown") {
-		t.Errorf("nothing is unknown in\n%s", g.requests[0].Body)
+	wantLines(t, g.requests[0].Body, "- `.`: cli", "file names", "app, browser-extension, cli, django, fastapi, htmx, starlette")
+	if strings.Contains(g.requests[0].Body, "found no tags") {
+		t.Errorf("every component has tags in\n%s", g.requests[0].Body)
 	}
-	wantLines(t, g.requests[1].Body, "- `tools`: unknown", "could not work out `tools`")
+	wantLines(t, g.requests[1].Body, "- `tools`: no tags", "found no tags for `tools`", "app, browser-extension, cli, django, fastapi, htmx, starlette")
 	if !strings.HasPrefix(g.requests[0].Title, "chore: ") || g.requests[0].Head != branch1 {
 		t.Errorf("request = %+v", g.requests[0])
 	}

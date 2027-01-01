@@ -239,8 +239,8 @@ func TestRun_componentsWithoutStrandFiles(t *testing.T) {
 		t.Errorf("make strand = %+v, want empty", mk)
 	}
 	want := map[string]status.ComponentInfo{
-		"tools": {Languages: []string{"python"}, Function: "unknown"},
-		"ui":    {Languages: []string{"typescript"}, Function: "spa"},
+		"tools": {Languages: []string{"python"}, Tags: []string{}},
+		"ui":    {Languages: []string{"typescript"}, Tags: []string{}},
 	}
 	if !reflect.DeepEqual(in.Components, want) {
 		t.Errorf("components = %+v, want %+v", in.Components, want)
@@ -359,23 +359,23 @@ func TestRun_byStrand(t *testing.T) {
 
 	res := run(t, status.Options{Root: root})
 	groups := res.Report.ByStrand["make"].Groups
-	goCli, ok := groups["go/cli"]
+	goCli, ok := groups["go"]
 	if !ok {
-		t.Fatalf("groups = %v, want go/cli", keys(groups))
+		t.Fatalf("groups = %v, want go", keys(groups))
 	}
 	if files := goCli.Files["Makefile"]; len(files) != 2 || !reflect.DeepEqual(files[0].In, []string{"api/.", "worker/."}) || !reflect.DeepEqual(files[1].In, []string{"web/."}) {
-		t.Errorf("go/cli Makefile variants = %+v, want 2", files)
+		t.Errorf("go Makefile variants = %+v, want 2", files)
 	}
 	tests := goCli.Targets["test"]
 	if len(tests) != 2 || !reflect.DeepEqual(tests[0].In, []string{"api/.", "worker/."}) || !reflect.DeepEqual(tests[1].In, []string{"web/."}) {
-		t.Errorf("go/cli test variants = %+v", tests)
+		t.Errorf("go test variants = %+v", tests)
 	}
 	if lint := goCli.Targets["lint"]; len(lint) != 1 || len(lint[0].In) != 3 {
-		t.Errorf("go/cli lint variants = %+v, want one with all three", lint)
+		t.Errorf("go lint variants = %+v, want one with all three", lint)
 	}
-	te, ok := groups["typescript/browser-extension"]
+	te, ok := groups["typescript"]
 	if !ok || !reflect.DeepEqual(te.Targets["test"][0].In, []string{"anklipper/."}) {
-		t.Errorf("typescript/browser-extension = %+v", te)
+		t.Errorf("typescript = %+v", te)
 	}
 	if _, ok := te.Targets["install"]; ok {
 		t.Error("install compared for a typescript component, where it is local")
@@ -386,7 +386,7 @@ func TestRun_missingByStrand(t *testing.T) {
 	root := t.TempDir()
 	goCLI(t, filepath.Join(root, "api"), "help:\n\techo\nlint:\n\techo\ntest:\n\techo\n")
 	res := run(t, status.Options{Root: root})
-	if got := res.Report.ByStrand["make"].Groups["go/cli"].Missing; !reflect.DeepEqual(got, map[string][]string{"install": {"api/."}, "qa": {"api/."}}) {
+	if got := res.Report.ByStrand["make"].Groups["go"].Missing; !reflect.DeepEqual(got, map[string][]string{"install": {"api/."}, "qa": {"api/."}}) {
 		t.Errorf("missing = %v", got)
 	}
 }
@@ -588,7 +588,7 @@ func TestSummarize(t *testing.T) {
 	s := status.Summarize(res.Report)
 
 	api := s.ByInstance["api"]
-	if c := api.Components["."]; !reflect.DeepEqual(c.Languages, []string{"go"}) || c.Function != "cli" || !reflect.DeepEqual(c.Strands, []string{"make"}) {
+	if c := api.Components["."]; !reflect.DeepEqual(c.Languages, []string{"go"}) || !reflect.DeepEqual(c.Tags, []string{"cli"}) || !reflect.DeepEqual(c.Strands, []string{"make"}) {
 		t.Errorf("api component = %+v", c)
 	}
 	if want := []string{"docs .: missing documents developer-guide, readme, user-guide", "make .: missing unit go", "tooling .: missing unit dependabot"}; !reflect.DeepEqual(api.Issues, want) {
@@ -614,7 +614,7 @@ func TestSummarize(t *testing.T) {
 		if err := status.Write(&out, s, format); err != nil {
 			t.Fatal(err)
 		}
-		if format == "yaml" && !strings.Contains(out.String(), "languages: [go]\n        function: cli\n        strands: [make]\n") {
+		if format == "yaml" && !strings.Contains(out.String(), "languages: [go]\n        tags: [cli]\n        strands: [make]\n") {
 			t.Errorf("languages and strands are not one line each:\n%s", out.String())
 		}
 		if strings.Contains(out.String(), "sha256") || strings.Contains(out.String(), "2026-11-28") {
@@ -626,7 +626,7 @@ func TestSummarize(t *testing.T) {
 
 func TestSummarize_behindAndModified(t *testing.T) {
 	rep := status.Report{ByInstance: map[string]status.Instance{"a": {
-		Components: map[string]status.ComponentInfo{"ui": {Languages: []string{"typescript"}, Function: "spa"}},
+		Components: map[string]status.ComponentInfo{"ui": {Languages: []string{"typescript"}, Tags: []string{}}},
 		Strands: map[string]*status.InstanceStrand{"make": {Components: map[string]status.Component{
 			"ui": {Units: map[string]status.Unit{
 				"common":     {Version: status.Version{State: status.StateBehind, Synced: 3, Latest: 4}},
@@ -691,7 +691,7 @@ func TestRun_includeFromAFolderAbove(t *testing.T) {
 	if got := keys(server.Files); !reflect.DeepEqual(got, []string{"Makefile"}) || len(server.Units) != 0 {
 		t.Errorf("server: files = %v, units = %v, want its Makefile only", got, server.Units)
 	}
-	for _, v := range res.Report.ByStrand["make"].Groups["python/unknown"].Targets["help"] {
+	for _, v := range res.Report.ByStrand["make"].Groups["python"].Targets["help"] {
 		if v.LastCommit == "" {
 			t.Errorf("help variant %+v has no commit date", v)
 		}
