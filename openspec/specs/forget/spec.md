@@ -1,4 +1,12 @@
-## ADDED Requirements
+# forget Specification
+
+## Purpose
+
+`frip forget` takes a repository out of frip in one step: out of the hub, and its
+`.fripouille.yml` out of the repository. What frip copied there stays, and belongs to
+the repository from then on.
+
+## Requirements
 
 ### Requirement: Forget command
 `frip forget [<name>]` SHALL remove an instance from the hub, add its folder's path to the hub's `ignored` list, in one commit of the store, and delete the `.fripouille.yml` at the top of its folder, without committing that. It SHALL print what is left to do and how to take the repository back.
@@ -16,11 +24,15 @@
 - **THEN** `frip forget docs` changes only the hub
 
 ### Requirement: Which repository to forget
-Without a name, `frip forget` SHALL take the instance that holds the working folder. When none does, or when the hub has no instance of the given name, it SHALL exit with a non-zero status, change nothing, and name the instances there are.
+Without a name, `frip forget` SHALL take the instance that holds the working folder, or the repository around it that has a `.fripouille.yml` and is not in the hub yet. When there is none, or when the hub has no instance of the given name, it SHALL exit with a non-zero status, change nothing, and name the instances there are.
 
 #### Scenario: In a folder of the repository
 - **WHEN** the user runs `frip forget` in `~/work/docs/content` and agrees
 - **THEN** `docs` is forgotten
+
+#### Scenario: Not in the hub yet
+- **WHEN** a colleague's `docs` has a `.fripouille.yml`, the hub does not have it, and the user runs `frip forget` in it and agrees
+- **THEN** the file is deleted and `ignored` has its path
 
 #### Scenario: In the root
 - **WHEN** the user runs `frip forget` in `~/work`
@@ -54,6 +66,17 @@ With `--pr`, frip SHALL delete `.fripouille.yml` in a pull request from a branch
 #### Scenario: Archived on GitHub
 - **WHEN** GitHub refuses the push because `docs` is archived
 - **THEN** the hub is as before, and the error suggests `frip forget docs` without `--pr`
+
+### Requirement: Open pull requests of frip
+With `--pr`, when the repository has an open pull request from one of frip's own branches, `frip forget` SHALL change nothing, print its address and exit with a non-zero status. Without `--pr`, when the hub says that the instance waits for the pull request that registers it, `frip forget` SHALL say to close that one.
+
+#### Scenario: Update still open
+- **WHEN** `docs` has an open pull request from `frip update --pr`, and the user runs `frip forget docs --pr`
+- **THEN** the hub is as before, and the error has that pull request's address
+
+#### Scenario: Registration still open
+- **WHEN** `docs` waits for the pull request of `frip discover --pr`, and the user runs `frip forget docs` and agrees
+- **THEN** `docs` is forgotten, and frip says to close that pull request
 
 ### Requirement: Folder that is gone
 When the instance's folder does not exist, `frip forget <name>` SHALL remove the instance from the hub and change nothing else, also with `--pr`.

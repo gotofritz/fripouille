@@ -34,7 +34,7 @@ func (g *github) Repository(_ context.Context, repo string) (ghx.Repository, err
 }
 
 func (g *github) OpenPulls(_ context.Context, repo string, prefixes ...string) ([]string, error) {
-	if !reflect.DeepEqual(prefixes, []string{"frip/update-", "frip/setup-", "frip/adopt-", "frip/discover-"}) {
+	if !reflect.DeepEqual(prefixes, []string{"frip/update-", "frip/setup-", "frip/adopt-", "frip/discover-", "frip/forget-"}) {
 		return nil, fmt.Errorf("wrong prefixes %v", prefixes)
 	}
 	return g.open[repo], nil

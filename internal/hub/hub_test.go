@@ -284,3 +284,17 @@ func TestHub_instances(t *testing.T) {
 		}
 	}
 }
+
+func TestIgnore_noLongerAnInstance(t *testing.T) {
+	dir := t.TempDir()
+	for name, ignored := range map[string][]string{"new": nil, "on the list already": {dir}} {
+		h := hub.Hub{Ignored: ignored, Instances: map[string]hub.Instance{"a": {Path: dir}, "b": {Path: dir + "-b"}}}
+		h.Ignore(dir)
+		if _, b := h.Instances["b"]; !b || len(h.Instances) != 1 {
+			t.Errorf("%s: instances = %v, want b only", name, h.Instances)
+		}
+		if !reflect.DeepEqual(h.Ignored, []string{dir}) {
+			t.Errorf("%s: ignored = %v", name, h.Ignored)
+		}
+	}
+}

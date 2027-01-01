@@ -10,9 +10,10 @@ To stop managing a repository takes three steps today: delete and commit its `.f
 
   ```console
   $ frip forget docs
-  docs: delete ~/work/docs/.fripouille.yml, and ignore the folder from now on. Go ahead? [y/N] y
-  forgot docs. Commit the deletion there when you are ready
-  to take it back, run frip discover in the folder
+  docs: delete /home/me/work/docs/.fripouille.yml, and ignore the folder from now on. Go ahead? [y/N] y
+  forgot docs
+  deleted /home/me/work/docs/.fripouille.yml: commit that when you are ready
+  to take it back, restore that file with git, then run frip discover in the folder
   ```
 
 - **`--pr`** deletes the file in a pull request instead, as the other commands do, and leaves the folder alone. It merges by itself when the checks pass.
@@ -36,6 +37,7 @@ Not part of this:
 ### Modified Capabilities
 
 - `hub`: a folder is never both an instance and ignored by its own path.
+- `update`, `setup`, `adopt`: an open pull request of `frip forget` counts as one of frip's.
 
 ## Impact
 

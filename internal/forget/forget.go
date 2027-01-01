@@ -92,8 +92,10 @@ func locate(h hub.Hub, opts Options) (Plan, error) {
 		return Plan{}, fmt.Errorf("frip knows no repository %q; it knows: %s", opts.Name, known(h))
 	}
 	for dir := filepath.Clean(opts.Cwd); ; dir = filepath.Dir(dir) {
-		if name := h.NameOf(dir); name != "" {
-			return Plan{Name: name, Dir: dir}, nil
+		for name, in := range h.Instances {
+			if filepath.Clean(in.Path) == dir {
+				return Plan{Name: name, Dir: in.Path}, nil
+			}
 		}
 		if _, err := os.Stat(filepath.Join(dir, instance.FileName)); err == nil {
 			return Plan{Name: filepath.Base(dir), Dir: dir}, nil
@@ -186,8 +188,9 @@ func Apply(ctx context.Context, opts Options, p Plan) (Result, error) {
 	if err != nil {
 		return r, err
 	}
-	h.Forget(p.Dir)
-	if !p.Gone {
+	if p.Gone {
+		h.Forget(p.Dir)
+	} else {
 		h.Ignore(p.Dir)
 	}
 	if err := opts.Store.Commit(ctx, "forget "+p.Name, h, nil); err != nil {
