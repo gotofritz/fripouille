@@ -24,13 +24,15 @@ synced:
     agents/swift: {version: 2, path: .agents/rules/swift.md}
     agents/typescript: {version: 1, path: .agents/rules/typescript.md}
     agents/cli: {version: 1, path: .agents/rules/cli.md}
-    agents/django: {version: 1, path: .agents/rules/django.md}
+    agents/django: {version: 2, path: .agents/rules/django.md}
     tooling/golangci-lint: {version: 1, path: .golangci.yml}
     github/ci-go: {version: 1, path: .github/workflows/ci-go.yml}
     github/pr-template: {version: 1, path: .github/PULL_REQUEST_TEMPLATE.md}
-    agents/fastapi: {version: 1, path: .agents/rules/fastapi.md}
+    agents/fastapi: {version: 2, path: .agents/rules/fastapi.md}
     agents/browser-extension: {version: 1, path: .agents/rules/browser-extension.md}
     tooling/gitignore: {version: 1, path: .gitignore}
     tooling/pre-commit: {version: 1, path: .pre-commit-config.yaml}
     docs/contributing: {version: 1, path: CONTRIBUTING.md}
     docs/license: {version: 1, path: LICENSE}
+    agents/htmx: {version: 1, path: .agents/rules/htmx.md}
+    agents/starlette: {version: 1, path: .agents/rules/starlette.md}
