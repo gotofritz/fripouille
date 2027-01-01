@@ -16,14 +16,19 @@ type row struct {
 // It says for each row whether it is ticked, or returns nil when the input
 // ends before the user goes on.
 func (c *terminalConfirmer) Choose(rows []row, others []string) ([]bool, error) {
+	return c.tick(rows, others, "Which repositories? [x] gets the units, [ ] is recorded as not needing them.\n",
+		"Enter alone goes on (run with --all to skip this step): ")
+}
+
+// tick is Choose with its first and last lines.
+func (c *terminalConfirmer) tick(rows []row, others []string, first, last string) ([]bool, error) {
 	ticks := slices.Repeat([]bool{true}, len(rows))
-	message := "Which repositories? [x] gets the units, [ ] is recorded as not needing them.\n" + list(rows, ticks)
+	message := first + list(rows, ticks)
 	for _, o := range others {
 		message += o + "\n"
 	}
 	for {
-		_, err := fmt.Fprint(c.out, message+"Numbers tick or untick, all and none work too.\n"+
-			"Enter alone goes on (run with --all to skip this step): ")
+		_, err := fmt.Fprint(c.out, message+"Numbers tick or untick, all and none work too.\n"+last)
 		if err != nil {
 			return nil, err
 		}
@@ -73,7 +78,7 @@ func list(rows []row, ticks []bool) string {
 		if ticks[i] {
 			box, text = "[x]", r.ticked
 		}
-		fmt.Fprintf(&b, "  %s %2d  %-*s  %s\n", box, i+1, width, r.name, text)
+		b.WriteString(strings.TrimRight(fmt.Sprintf("  %s %2d  %-*s  %s", box, i+1, width, r.name, text), " ") + "\n")
 	}
 	return b.String()
 }

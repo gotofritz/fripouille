@@ -88,14 +88,17 @@ func newSetupCmd(deps setupDeps) *cobra.Command {
 	var component, org, workspace string
 	var renew, yes, pr, all bool
 	cmd := &cobra.Command{
-		Use:   "setup <strand> [<unit>]",
-		Short: "Give this repository a strand: what it is missing, on a new branch",
-		Long: "Setup adds the units of a strand that this repository is missing, and a first\n" +
-			"version of the files that are its own, on a new branch frip/setup-<strand>.\n" +
+		Use:   "setup [<strand> [<unit>]]",
+		Short: "Give this repository the units it is missing, on a new branch",
+		Long: "Setup adds the units that this repository is missing, and a first version of the\n" +
+			"files that are its own, on a new branch frip/setup. With a strand, such as make,\n" +
+			"it adds only the units of that one, on the branch frip/setup-<strand>, and with a\n" +
+			"unit, such as github pr-title, only that.\n" +
 			"Your checked-out branch, index and files are not changed, and nothing is pushed.\n" +
-			"With a unit, such as github pr-title, it adds only that one.\n\n" +
+			"It does not update the units that are there: frip update does.\n\n" +
 			"frip setup github also sees to what the settings need outside the repository:\n" +
-			"a workspace in HCP Terraform, and Actions variables and secrets on GitHub.\n\n" +
+			"a workspace in HCP Terraform, and Actions variables and secrets on GitHub.\n" +
+			"Without a strand, setup leaves the settings out and says so.\n\n" +
 			"With --pr it starts from the default branch on GitHub instead, makes no local\n" +
 			"branch, and opens a pull request. GitHub merges it once its required checks pass\n" +
 			"if it only adds shared files; else it stays open for you. Outside a repository, or\n" +
@@ -110,14 +113,17 @@ func newSetupCmd(deps setupDeps) *cobra.Command {
 			"are none, for you to write. It never replaces a licence.\n\n" +
 			"It shows everything first and asks once. What is there already is left alone, so\n" +
 			"it can be run again.",
-		Example: "  frip setup make\n  frip setup make --component ui\n  frip setup make --pr\n  frip setup github\n  frip setup github --renew\n  frip setup github --pr\n  frip setup github pr-title --pr\n  frip setup agents --pr\n  frip setup docs --pr\n  frip setup tooling --pr",
-		Args:    cobra.RangeArgs(1, 2),
+		Example: "  frip setup\n  frip setup --pr\n  frip setup make\n  frip setup make --component ui\n  frip setup make --pr\n  frip setup github\n  frip setup github --renew\n  frip setup github --pr\n  frip setup github pr-title --pr\n  frip setup agents --pr\n  frip setup docs --pr\n  frip setup tooling --pr",
+		Args:    cobra.MaximumNArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			s, err := findStrand(args[0])
-			if err != nil {
-				return err
-			}
+			var s strand.Strand // nil is every one
 			unit := ""
+			if len(args) > 0 {
+				var err error
+				if s, err = findStrand(args[0]); err != nil {
+					return err
+				}
+			}
 			if len(args) == 2 {
 				unit = args[1]
 			}

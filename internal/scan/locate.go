@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"path"
 	"path/filepath"
 	"slices"
@@ -83,6 +84,15 @@ func LocateAt(ctx context.Context, dir, rev string, cfg config.Config, git *gitx
 		return out, ErrNoInstance
 	}
 	return out, nil
+}
+
+// LocateFiles is Locate for a repository called name that is not there yet, and
+// will have files.
+func LocateFiles(name string, files map[string][]byte, cfg config.Config) Located {
+	inst, _ := instance.Parse(files[instance.FileName])
+	out := Located{Name: name, Files: slices.Sorted(maps.Keys(files))}
+	out.Components, _ = components(stack.Find(ownFiles(out.Files), stack.Options{MaxDepth: cfg.MaxDepth}), inst, name)
+	return out
 }
 
 // Component is the named component, else the nearest one holding cwd, else
