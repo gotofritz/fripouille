@@ -1,7 +1,8 @@
-// Package update brings repositories to the store's latest unit versions:
-// it merges each behind, managed unit into the repository's committed
-// files and commits the result on a new branch, leaving the checkout as
-// it is. The branch is a local one, or one on GitHub with a pull request.
+// Package update brings repositories to the store's latest unit versions and
+// gives them the units they lack: it merges each behind, managed unit into the
+// repository's committed files, puts what is missing on top, and commits the
+// result on a new branch, leaving the checkout as it is. The branch is a local
+// one, or one on GitHub with a pull request.
 package update
 
 import (
@@ -9,7 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
+	"maps"
 	"path"
 	"path/filepath"
 	"slices"
@@ -17,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gotofritz/fripouille/internal/add"
 	"github.com/gotofritz/fripouille/internal/config"
 	"github.com/gotofritz/fripouille/internal/gitx"
 	"github.com/gotofritz/fripouille/internal/hub"
@@ -30,6 +32,8 @@ import (
 
 // Options configures Make and Apply.
 type Options struct {
+	// Scope is the part of the units to update and add.
+	add.Scope
 	// Cwd is the working folder; inside an instance, the scope is that
 	// instance unless All is set.
 	Cwd string
@@ -82,6 +86,14 @@ type InstancePlan struct {
 	Workflow string
 	// Err is why there is no plan.
 	Err error
+
+	// Added is what the plan adds, whose files are among Files.
+	Added add.Plan
+	// Without are the units and documents to record as not needed.
+	Without []add.Item
+	// Unprovisioned is true when the instance lacks github/settings, which is
+	// for frip provision.
+	Unprovisioned bool
 }
 
 // UnitPlan is one unit of one component.
@@ -102,15 +114,13 @@ type Conflict struct {
 	Lines []gitx.LineRange
 }
 
-// Result says what Apply made.
-type Result struct {
-	Branch, Worktree string
-}
-
 // Make plans the update for every instance in scope. It writes nothing.
 func Make(ctx context.Context, opts Options) (Plan, error) {
 	h, err := opts.Store.Hub()
 	if err != nil {
+		return Plan{}, err
+	}
+	if err := checkScope(opts, h); err != nil {
 		return Plan{}, err
 	}
 	dir, inside := instance.Find(opts.Cwd)
@@ -133,10 +143,16 @@ func Make(ctx context.Context, opts Options) (Plan, error) {
 			return Plan{}, err
 		}
 	}
-	w := gitx.NewWriter(opts.Git)
+	if p.All && opts.Component != "" {
+		return Plan{}, errors.New("--component is for one repository: run it there, without --all")
+	}
 	for _, t := range targets {
-		ip, err := planInstance(ctx, opts, w, h, t.name, t.dir)
+		ip, err := planInstance(ctx, opts, h, t.name, t.dir)
+		var no refusal
 		switch {
+		case errors.As(err, &no) && !p.All:
+			return Plan{}, err
+		case errors.As(err, &no): // the others may be fine
 		case err != nil && opts.Pulls != nil:
 			ip = InstancePlan{Name: t.name, Dir: t.dir, Err: err}
 		case err != nil:
@@ -147,8 +163,35 @@ func Make(ctx context.Context, opts Options) (Plan, error) {
 	return p, nil
 }
 
-func planInstance(ctx context.Context, opts Options, w *gitx.Writer, h hub.Hub, name, dir string) (InstancePlan, error) {
-	ip := InstancePlan{Name: name, Dir: dir, Files: map[string][]byte{}, Old: map[string][]byte{}}
+// refusal is an error about one instance that the user has to settle, which is
+// no reason to stop when it is one among several.
+type refusal struct{ error }
+
+// checkScope says what is wrong with the unit that opts names, whatever the
+// instance.
+func checkScope(opts Options, h hub.Hub) error {
+	if opts.Unit == "" {
+		return nil
+	}
+	s := opts.Strand
+	uz, ok := s.(strand.Unitizer)
+	if !ok {
+		return fmt.Errorf("the %s strand has no units", s.Name())
+	}
+	if !slices.Contains(uz.UnitNames(stack.Languages()), opts.Unit) {
+		return errors.New(uz.NotUnit(opts.Unit, stack.Languages()))
+	}
+	if opts.Component != "" && filepath.Clean(opts.Component) != "." && strand.OfRepository(s, opts.Unit) {
+		return fmt.Errorf("%s belongs to the whole repository: leave --component out", strand.UnitKey(s, opts.Unit))
+	}
+	if key := strand.UnitKey(s, opts.Unit); !strand.Computed(s, opts.Unit) && h.Units[key].Latest() == 0 {
+		return fmt.Errorf("the store has no %s: run frip adopt %s %s in a repository that has it", key, s.Name(), opts.Unit)
+	}
+	return nil
+}
+
+func planInstance(ctx context.Context, opts Options, h hub.Hub, name, dir string) (InstancePlan, error) {
+	ip := InstancePlan{Name: name, Dir: dir}
 	if opts.Pulls != nil {
 		if err := startOnGitHub(ctx, opts, &ip); err != nil || ip.Head == "" {
 			return ip, err
@@ -160,23 +203,116 @@ func planInstance(ctx context.Context, opts Options, w *gitx.Writer, h hub.Hub, 
 		}
 		ip.Head = strings.TrimSpace(head)
 	}
-	yml, err := opts.Git.FileAt(ctx, dir, ip.Head, instance.FileName)
+	return ip, planFrom(ctx, opts, h, &ip)
+}
+
+// planFrom plans what follows from ip's commit, without what ip.Without lists.
+func planFrom(ctx context.Context, opts Options, h hub.Hub, ip *InstancePlan) error {
+	ip.Files, ip.Old = map[string][]byte{}, map[string][]byte{}
+	in, err := scan.LocateAt(ctx, ip.Dir, ip.Head, opts.Config, opts.Git, h)
+	if errors.Is(err, scan.ErrNoInstance) {
+		where, push := "the last commit", ""
+		if opts.Pulls != nil {
+			where, push = ip.Base+" of "+ip.Repo+" on GitHub", " and push"
+		}
+		ip.Warnings = append(ip.Warnings, fmt.Sprintf("skipping %s: %s has no %s: commit%s it first", ip.Name, where, instance.FileName, push))
+		return nil
+	} else if err != nil {
+		return err
+	}
+	in.Name = ip.Name
+	if opts.Component != "" {
+		if _, err := in.Component(opts.Component, in.Dir); err != nil {
+			return refusal{err}
+		}
+	}
+	yml, err := opts.Git.FileAt(ctx, ip.Dir, ip.Head, instance.FileName)
 	if err != nil {
-		return ip, nil //nolint:nilerr // no committed instance file: nothing synced, nothing to do
+		return err
 	}
 	file, _ := instance.Parse(yml)
+	_, provisioned := file.Synced["."][add.SettingsKey]
+	ip.Unprovisioned = !provisioned && opts.Covers(".", add.SettingsKey) && h.Units[add.SettingsKey].Latest() > 0 && !slices.Contains(file.NotNeeded["."], add.SettingsKey)
+	if ip.Unprovisioned && opts.Strand != nil && strand.UnitKey(opts.Strand, opts.Unit) == add.SettingsKey {
+		return refusal{fmt.Errorf("%s needs more than files: run frip provision in %s", add.SettingsKey, ip.Dir)}
+	}
+	gone, err := planMerges(ctx, opts, h, ip, yml, file)
+	if err != nil {
+		return err
+	}
+	if ip.Added, err = add.Make(ctx, add.Options{Scope: opts.Scope, Git: opts.Git, Store: opts.Store, Hub: h, In: in, Rev: ip.Head, Before: ip.Files, Without: ip.Without}); err != nil {
+		return err
+	}
+	for _, g := range gone {
+		if !slices.ContainsFunc(ip.Added.Units, func(u add.Item) bool { return u.Component == g.comp && u.Key == g.key }) {
+			ip.Warnings = append(ip.Warnings, g.warning)
+		}
+	}
+	if opts.Unit != "" && len(ip.Units)+len(ip.Added.Units)+len(ip.Without) == 0 {
+		if err := declared(opts, file); err != nil {
+			return refusal{err}
+		}
+	}
+	maps.Copy(ip.Files, ip.Added.Files)
+	for _, b := range ip.Added.Again {
+		ip.Units = append(ip.Units, UnitPlan{Component: ".", Key: b.Key, Computed: true})
+	}
+	for _, p := range sortedKeys(ip.Files) {
+		if old, err := opts.Git.FileAt(ctx, ip.Dir, ip.Head, p); err == nil {
+			ip.Old[p] = old
+		}
+		if opts.Pulls != nil {
+			continue
+		}
+		if clean, err := opts.Git.PathClean(ctx, ip.Dir, p); err == nil && !clean {
+			ip.Uncommitted = append(ip.Uncommitted, p)
+		}
+	}
+	return nil
+}
+
+// declared is why the unit that opts names is not there: a component does
+// without it on purpose, and none has it recorded.
+func declared(opts Options, file instance.File) error {
+	key := strand.UnitKey(opts.Strand, opts.Unit)
+	for _, units := range file.Synced {
+		if _, ok := units[key]; ok {
+			return nil
+		}
+	}
+	for _, comp := range sortedKeys(file.NotNeeded) {
+		if opts.Covers(comp, key) && slices.Contains(file.NotNeeded[comp], key) {
+			return fmt.Errorf("%s is under not_needed of %s in %s: take it out first", key, comp, instance.FileName)
+		}
+	}
+	return nil
+}
+
+// missingUnit is one that is recorded and whose files are gone.
+type missingUnit struct{ comp, key, warning string }
+
+// planMerges puts in ip the recorded units that are behind, merged, and returns
+// those whose files are gone. yml is the instance file, and file the same.
+func planMerges(ctx context.Context, opts Options, h hub.Hub, ip *InstancePlan, yml []byte, file instance.File) ([]missingUnit, error) {
+	w := gitx.NewWriter(opts.Git)
+	var gone []missingUnit
 	newYML := yml
 	for _, comp := range sortedKeys(file.Synced) {
 		for _, key := range sortedKeys(file.Synced[comp]) {
 			s := file.Synced[comp][key]
 			latest := h.Units[key].Latest()
-			if s.Mode != instance.Managed || s.Version >= latest {
+			if s.Mode != instance.Managed || s.Version >= latest || !opts.Covers(comp, key) {
 				continue
 			}
 			up := UnitPlan{Component: comp, Key: key, From: s.Version, To: latest}
-			writes, conflicts, warning := planUnit(ctx, opts, w, h, dir, ip.Head, comp, key, s)
-			if warning != "" {
-				ip.Warnings = append(ip.Warnings, fmt.Sprintf("skipping %s for %s/%s: %s", key, name, comp, warning))
+			writes, conflicts, err := planUnit(ctx, opts, w, h, ip.Dir, ip.Head, comp, key, s)
+			if err != nil {
+				warning := fmt.Sprintf("skipping %s for %s/%s: %v", key, ip.Name, comp, err)
+				if errors.Is(err, errGone) {
+					gone = append(gone, missingUnit{comp, key, warning})
+				} else {
+					ip.Warnings = append(ip.Warnings, warning)
+				}
 				continue
 			}
 			up.Conflicts = conflicts
@@ -184,102 +320,45 @@ func planInstance(ctx context.Context, opts Options, w *gitx.Writer, h hub.Hub, 
 			if len(conflicts) > 0 {
 				continue
 			}
-			for p, c := range writes {
-				ip.Files[p] = c
-			}
+			maps.Copy(ip.Files, writes)
 			if opts.Pulls != nil && len(writes) > 0 && ip.Workflow == "" {
 				ip.Workflow = settingsWorkflow(key)
 			}
 			newYML, err = instance.WithSynced(newYML, comp, key, instance.Synced{Version: latest, Path: s.Path, Mode: s.Mode})
 			if err != nil {
-				return ip, err
+				return nil, err
 			}
 		}
 	}
 	if !bytes.Equal(newYML, yml) {
 		ip.Files[instance.FileName] = newYML
 	}
-	if err := planComputed(ctx, opts, h, &ip, newYML); err != nil {
-		return ip, err
-	}
-	for _, p := range sortedKeys(ip.Files) {
-		if old, err := opts.Git.FileAt(ctx, dir, ip.Head, p); err == nil {
-			ip.Old[p] = old
-		}
-		if opts.Pulls != nil {
-			continue
-		}
-		if clean, err := opts.Git.PathClean(ctx, dir, p); err == nil && !clean {
-			ip.Uncommitted = append(ip.Uncommitted, p)
-		}
-	}
-	return ip, nil
+	return gone, nil
 }
 
-// planComputed adds to ip the blocks that frip works out and that are not what
-// they should be, once the rest of ip is there. yml is the instance file then.
-func planComputed(ctx context.Context, opts Options, h hub.Hub, ip *InstancePlan, yml []byte) error {
-	read := func(f string) string {
-		if data, planned := ip.Files[f]; planned {
-			return string(data)
-		}
-		data, err := opts.Git.FileAt(ctx, ip.Dir, ip.Head, f)
-		if err != nil {
-			return ""
-		}
-		return string(data)
-	}
-	blocks, err := scan.Rework(read, func() (strand.Repository, error) {
-		in, err := scan.LocateAt(ctx, ip.Dir, ip.Head, opts.Config, opts.Git, h)
-		if err != nil {
-			return strand.Repository{}, err
-		}
-		in.Files = withFiles(in.Files, ip.Files)
-		file, _ := instance.Parse(yml)
-		return in.Repository(read, file.Synced["."], h.Units), nil
-	})
-	for _, b := range blocks {
-		if b.Err != nil {
-			ip.Warnings = append(ip.Warnings, fmt.Sprintf("skipping %s for %s/.: %v", b.Key, ip.Name, b.Err))
-			continue
-		}
-		ip.Files[b.File] = b.Content
-		ip.Units = append(ip.Units, UnitPlan{Component: ".", Key: b.Key, Computed: true})
-	}
-	return err
-}
-
-// withFiles are files once changes, by path, are made: nil deletes.
-func withFiles(files []string, changes map[string][]byte) []string {
-	out := slices.DeleteFunc(slices.Clone(files), func(f string) bool { _, changed := changes[f]; return changed })
-	for _, f := range sortedKeys(changes) {
-		if changes[f] != nil {
-			out = append(out, f)
-		}
-	}
-	return out
-}
+// errGone is why a unit cannot be merged when its files are not there.
+var errGone = errors.New("is gone")
 
 // planUnit merges one unit into the files at rev. It returns the writes by repository path, or
-// the conflicts, or a reason to skip the unit.
-func planUnit(ctx context.Context, opts Options, w *gitx.Writer, h hub.Hub, dir, rev, comp, key string, s instance.Synced) (map[string][]byte, []Conflict, string) {
+// the conflicts, or why to skip the unit.
+func planUnit(ctx context.Context, opts Options, w *gitx.Writer, h hub.Hub, dir, rev, comp, key string, s instance.Synced) (map[string][]byte, []Conflict, error) {
 	strandName, unitName, _ := strings.Cut(key, "/")
 	st, uz := unitizer(strandName)
 	if uz == nil {
-		return nil, nil, "no strand has this unit"
+		return nil, nil, errors.New("no strand has this unit")
 	}
 	latest := h.Units[key].Latest()
 	base, err := opts.Store.Verified(h, key, s.Version)
 	if err != nil {
-		return nil, nil, err.Error()
+		return nil, nil, err
 	}
 	theirs, err := opts.Store.Verified(h, key, latest)
 	if err != nil {
-		return nil, nil, err.Error()
+		return nil, nil, err
 	}
 	files, err := opts.Git.FilesAt(ctx, dir, rev, comp)
 	if err != nil {
-		return nil, nil, err.Error()
+		return nil, nil, err
 	}
 	rel := make([]string, 0, len(files))
 	for _, f := range files {
@@ -299,25 +378,25 @@ func planUnit(ctx context.Context, opts Options, w *gitx.Writer, h hub.Hub, dir,
 		}
 	}
 	if b, ok := strand.BlockOf(st, unitName); ok && unit == nil {
-		return nil, nil, fmt.Sprintf("the block in %s is gone", b.File)
+		return nil, nil, fmt.Errorf("the block in %s %w", b.File, errGone)
 	}
 	if unit == nil {
-		return nil, nil, fmt.Sprintf("%s is gone", path.Join(comp, uz.Main(unitName)))
+		return nil, nil, fmt.Errorf("%s %w", path.Join(comp, uz.Main(unitName)), errGone)
 	}
 	ours := map[string][]byte{}
 	for _, f := range unit.Files {
 		content, err := opts.Git.FileAt(ctx, dir, rev, path.Join(comp, f))
 		if err != nil {
-			return nil, nil, err.Error()
+			return nil, nil, err
 		}
 		if ours[unit.Rel(f)], err = unit.Of(content); err != nil {
-			return nil, nil, err.Error()
+			return nil, nil, err
 		}
 	}
 	folder := path.Join(comp, unit.Base)
 	writes, conflicts, err := mergeUnit(ctx, w, base, theirs, ours)
 	if err != nil {
-		return nil, nil, err.Error()
+		return nil, nil, err
 	}
 	out := map[string][]byte{}
 	for p, c := range writes {
@@ -334,7 +413,7 @@ func planUnit(ctx context.Context, opts Options, w *gitx.Writer, h hub.Hub, dir,
 		}
 		conflicts[i].Path = path.Join(folder, conflicts[i].Path)
 	}
-	return out, conflicts, ""
+	return out, conflicts, nil
 }
 
 func unitizer(name string) (strand.Strand, strand.Unitizer) {
@@ -415,39 +494,29 @@ func sortedKeys[V any](m map[string]V) []string {
 	return keys
 }
 
-// Apply commits ip's files on a new branch, and adds a worktree for it
-// when the instance sits in a root_subpath folder. A plan with no files
-// makes nothing.
-func Apply(ctx context.Context, opts Options, ip InstancePlan) (Result, error) {
+// Apply commits ip's files on a new local branch. A plan with no files makes
+// nothing.
+func Apply(ctx context.Context, opts Options, ip InstancePlan) (pulls.Local, error) {
 	if len(ip.Files) == 0 {
-		return Result{}, nil
+		return pulls.Local{}, nil
 	}
-	now := opts.Now()
-	worktrees := opts.Config.RootSubpath != "" && filepath.Base(ip.Dir) == opts.Config.RootSubpath
-	var res Result
-	for n := 1; ; n++ {
-		if n > 1000 {
-			return Result{}, errors.New("no free frip/update branch name")
-		}
-		res.Branch = pulls.BranchName(pulls.UpdatePrefix, now, n)
-		if worktrees {
-			res.Worktree = filepath.Join(filepath.Dir(ip.Dir), strings.ReplaceAll(res.Branch, "/", "-"))
-			if _, err := os.Stat(res.Worktree); err == nil {
-				continue
-			}
-		}
-		if _, err := opts.Git.Run(ctx, ip.Dir, "rev-parse", "--verify", "-q", "refs/heads/"+res.Branch); err != nil {
-			break // no such branch
-		}
-	}
-	if err := gitx.NewWriter(opts.Git).CommitBranch(ctx, ip.Dir, ip.Head, ip.Files, commitMessage(ip), res.Branch, res.Worktree); err != nil {
-		return Result{}, err
-	}
-	return res, nil
+	return pulls.CommitLocal(ctx, opts.Git, opts.Now(), opts.Config.RootSubpath, change(ip))
 }
 
-func commitMessage(ip InstancePlan) string {
-	var parts []string
+// Without plans ip again with the units and documents of without recorded as
+// not needed, from the same commit.
+func Without(ctx context.Context, opts Options, ip InstancePlan, without []add.Item) (InstancePlan, error) {
+	h, err := opts.Store.Hub()
+	if err != nil {
+		return ip, err
+	}
+	again := InstancePlan{Name: ip.Name, Dir: ip.Dir, Head: ip.Head, Repo: ip.Repo, Base: ip.Base, Without: without}
+	return again, planFrom(ctx, opts, h, &again)
+}
+
+// subject is the commit's first line, and the pull request's title.
+func subject(ip InstancePlan) string {
+	var updated, added []string
 	for _, u := range ip.Units {
 		if len(u.Conflicts) > 0 {
 			continue
@@ -456,11 +525,39 @@ func commitMessage(ip InstancePlan) string {
 		if u.Computed {
 			part = u.Key
 		}
-		if u.Component != "." {
-			part += " in " + u.Component
-		}
-		parts = append(parts, part)
+		updated = append(updated, part+inComponent(u.Component))
 	}
-	const start = "chore: frip update "
-	return pulls.Subject(start+strings.Join(parts, ", "), start+pulls.Count(len(parts), "unit"))
+	for _, u := range ip.Added.Units {
+		part := u.Key
+		if u.Version > 0 {
+			part += fmt.Sprintf(" v%d", u.Version)
+		}
+		added = append(added, part+inComponent(u.Component))
+	}
+	adds, addsCount := "add "+strings.Join(added, ", "), "add "+pulls.Count(len(added), "unit")
+	if len(added) == 0 {
+		first := ip.Added.First
+		adds, addsCount = "add a first "+add.And(first), "add "+pulls.Count(len(first), "first file")
+	}
+	const start = "chore: frip update"
+	switch {
+	case len(added)+len(ip.Added.First) == 0 && len(updated) == 0:
+		without := make([]string, 0, len(ip.Without))
+		for _, w := range ip.Without {
+			without = append(without, w.Key+inComponent(w.Component))
+		}
+		return pulls.Subject(start+": do without "+strings.Join(without, ", "), start+": do without "+pulls.Count(len(without), "unit"))
+	case len(added)+len(ip.Added.First) == 0:
+		return pulls.Subject(start+" "+strings.Join(updated, ", "), start+" "+pulls.Count(len(updated), "unit"))
+	case len(updated) == 0:
+		return pulls.Subject(start+": "+adds, start+": "+addsCount)
+	}
+	return pulls.Subject(start+": "+adds+", update "+strings.Join(updated, ", "), fmt.Sprintf("%s: %s, update %d", start, addsCount, len(updated)))
+}
+
+func inComponent(comp string) string {
+	if comp == "." {
+		return ""
+	}
+	return " in " + comp
 }

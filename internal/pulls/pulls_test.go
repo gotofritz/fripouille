@@ -54,7 +54,7 @@ func (g *github) Repository(_ context.Context, repo string) (ghx.Repository, err
 }
 
 func (g *github) OpenPulls(_ context.Context, _ string, prefixes ...string) ([]string, error) {
-	if strings.Join(prefixes, " ") != "frip/update- frip/setup- frip/adopt- frip/discover- frip/forget-" {
+	if strings.Join(prefixes, " ") != "frip/update- frip/provision- frip/adopt- frip/discover- frip/forget-" {
 		return nil, errors.New("wrong prefixes")
 	}
 	return g.open, nil
@@ -141,13 +141,13 @@ func TestFindAndOpen(t *testing.T) {
 	if want := (pulls.Start{Repo: "me/api", Base: "main", Head: git(t, bare, "rev-parse", "main")}); err != nil || start != want {
 		t.Fatalf("Find() = %+v, %v; want %+v", start, err, want)
 	}
-	git(t, dir, "push", "-q", "origin", "HEAD:refs/heads/frip/setup-make-2026-12-25-1")
-	c := pulls.Change{Start: start, Name: "api", Dir: dir, Files: map[string][]byte{"a": []byte("1\n")}, Branch: "frip/setup-make-", Title: "chore: a", Body: "why", LeaveOpen: "look"}
+	git(t, dir, "push", "-q", "origin", "HEAD:refs/heads/frip/provision-2026-12-25-1")
+	c := pulls.Change{Start: start, Name: "api", Dir: dir, Files: map[string][]byte{"a": []byte("1\n")}, Branch: "frip/provision-", Title: "chore: a", Body: "why", LeaveOpen: "look"}
 	pull, err := pulls.Open(ctx, opts, c)
 	if err != nil {
 		t.Fatal(err)
 	}
-	const branch = "frip/setup-make-2026-12-25-2"
+	const branch = "frip/provision-2026-12-25-2"
 	if want := (ghx.PullRequest{Head: branch, Base: "main", Title: "chore: a", Body: "why"}); g.pull != want {
 		t.Errorf("pull request = %+v, want %+v", g.pull, want)
 	}
@@ -159,7 +159,7 @@ func TestFindAndOpen(t *testing.T) {
 	}
 
 	g.refusePull = true
-	if _, err := pulls.Open(ctx, opts, c); err == nil || !strings.Contains(err.Error(), "https://github.com/me/api/compare/main...frip/setup-make-2026-12-25-3?expand=1") {
+	if _, err := pulls.Open(ctx, opts, c); err == nil || !strings.Contains(err.Error(), "https://github.com/me/api/compare/main...frip/provision-2026-12-25-3?expand=1") {
 		t.Errorf("without a pull request: error = %v", err)
 	}
 	g.open = []string{"u"}

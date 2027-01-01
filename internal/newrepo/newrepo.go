@@ -11,15 +11,13 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/gotofritz/fripouille/internal/add"
 	"github.com/gotofritz/fripouille/internal/config"
 	"github.com/gotofritz/fripouille/internal/gitx"
 	"github.com/gotofritz/fripouille/internal/hub"
 	"github.com/gotofritz/fripouille/internal/instance"
-	"github.com/gotofritz/fripouille/internal/setup"
 	"github.com/gotofritz/fripouille/internal/store"
 )
-
-const settingsKey = "github/settings"
 
 // Options says what to make.
 type Options struct {
@@ -36,7 +34,12 @@ type Plan struct {
 	// Dir is where the checkout will be, and Top the folder called Name that
 	// is or holds it.
 	Dir, Top string
-	setup.First
+	// Files is everything in it, by path, and Units the keys of its units.
+	Files map[string][]byte
+	Units []string
+	// Leave are the things to do by hand, and Notes say what it lacks, and why.
+	Leave []add.Manual
+	Notes []string
 	// Settings is true when the store has github/settings, which needs the
 	// repository on GitHub first.
 	Settings bool
@@ -62,7 +65,7 @@ func Make(ctx context.Context, o Options) (Plan, error) {
 	}
 	p.Dir = filepath.Join(p.Top, filepath.FromSlash(o.Config.RootSubpath))
 
-	if p.First, err = first(ctx, o, p.hub, nil); err != nil {
+	if err := p.fill(ctx, o, nil); err != nil {
 		return Plan{}, err
 	}
 	if len(o.Without) > 0 {
@@ -71,15 +74,11 @@ func Make(ctx context.Context, o Options) (Plan, error) {
 				return Plan{}, fmt.Errorf("%s is not among the units this repository would get: %s", w, strings.Join(p.Units, ", "))
 			}
 		}
-		if p.First, err = first(ctx, o, p.hub, o.Without); err != nil {
+		if err := p.fill(ctx, o, o.Without); err != nil {
 			return Plan{}, err
 		}
-		p.Notes = slices.DeleteFunc(p.Notes, func(n string) bool { // the user has just said so
-			return slices.ContainsFunc(o.Without, func(w string) bool { return strings.HasPrefix(n, w+" is declared as not needed") })
-		})
 	}
-	p.Settings = p.hub.Units[settingsKey].Latest() > 0
-	p.Notes = slices.DeleteFunc(p.Notes, func(n string) bool { return strings.HasPrefix(n, settingsKey) })
+	p.Settings = p.hub.Units[add.SettingsKey].Latest() > 0
 	p.NoGoVersion = o.Language == "go" && latestGo(p.hub) == ""
 	return p, nil
 }
@@ -109,28 +108,37 @@ func absent(path string) error {
 	return nil
 }
 
-// first plans the files and units, without those called without.
-func first(ctx context.Context, o Options, h hub.Hub, without []string) (setup.First, error) {
+// fill plans the files and units, without those called without.
+func (p *Plan) fill(ctx context.Context, o Options, without []string) error {
 	components := map[string][]string{}
 	if o.Language != NoCode {
 		components["."] = o.Tags
 	}
-	yml := instance.New(components)
+	items := make([]add.Item, 0, len(without))
 	for _, w := range without {
-		var err error
-		if yml, err = instance.WithNotNeeded(yml, ".", w); err != nil {
-			return setup.First{}, err
-		}
+		items = append(items, add.Item{Component: ".", Key: w})
 	}
-	files := map[string][]byte{instance.FileName: yml}
+	files := map[string][]byte{instance.FileName: instance.New(components)}
 	stored := func(unit string) bool {
 		key := "tooling/" + unit
-		return h.Units[key].Latest() > 0 && !slices.Contains(without, key)
+		return p.hub.Units[key].Latest() > 0 && !slices.Contains(without, key)
 	}
-	for p, text := range manifest(o, h, stored) {
-		files[p] = []byte(text)
+	for path, text := range manifest(o, p.hub, stored) {
+		files[path] = []byte(text)
 	}
-	return setup.MakeFirst(ctx, setup.Options{Config: o.Config, Git: o.Store.Git(), Store: o.Store}, h, o.Name, files)
+	made, err := add.First(ctx, add.Options{Git: o.Store.Git(), Store: o.Store, Hub: p.hub, Before: files, Without: items}, o.Config, o.Name)
+	if err != nil {
+		return err
+	}
+	p.Files, p.Units, p.Leave, p.Notes = made.Files, nil, made.Leave, made.Notes
+	for _, u := range made.Units {
+		p.Units = append(p.Units, u.Key)
+	}
+	for _, key := range made.NotStored {
+		strandName, unit, _ := strings.Cut(key, "/")
+		p.Notes = append(p.Notes, fmt.Sprintf("the store has no %s: run frip adopt %s %s in a repository that has it", key, strandName, unit))
+	}
+	return nil
 }
 
 // Apply makes the repository and records it in the hub. When it fails there is

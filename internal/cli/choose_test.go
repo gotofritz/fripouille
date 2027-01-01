@@ -8,8 +8,8 @@ import (
 	"testing"
 )
 
-func TestTerminalChoose(t *testing.T) {
-	rows := []row{{name: "me/a"}, {name: "me/blog"}, {name: "me/c"}}
+func TestTerminalTick(t *testing.T) {
+	groups := []group{{name: "a", rows: make([]row, 2)}, {name: "idle"}, {name: "Blog", rows: make([]row, 1)}}
 	for in, want := range map[string][]bool{
 		"\n":              {true, true, true},
 		"2\n\n":           {true, false, true},
@@ -21,30 +21,39 @@ func TestTerminalChoose(t *testing.T) {
 		"none\n\n":        {false, false, false},
 		"99\nblgo\n0\n\n": {true, true, true},
 		"1 99\n-3\n\n":    {true, true, true},
+		"a\n\n":           {false, false, true},
+		"a\na\n\n":        {true, true, true},
+		"1\na\n\n":        {false, false, true},
+		"blog\n\n":        {true, true, false},
 		"none\n":          nil, // the end of input
 		"":                nil,
 	} {
-		got, err := newTerminalSetupAsker(strings.NewReader(in), io.Discard).Choose(rows, nil)
+		got, err := newTerminalConfirmer(strings.NewReader(in), io.Discard).Tick(groups, []bool{true, true, true}, "", "")
 		if err != nil || !reflect.DeepEqual(got, want) {
-			t.Errorf("Choose(%q) = %v, %v; want %v", in, got, err, want)
+			t.Errorf("Tick(%q) = %v, %v; want %v", in, got, err, want)
 		}
 	}
 }
 
-func TestTerminalChoose_shows(t *testing.T) {
-	rows := []row{{name: "me/a", ticked: "adds x", unticked: "records x as not needed"}, {name: "me/blog", ticked: "adds y", unticked: "left alone"}}
+// @openspec update#not-in-the-list
+func TestTerminalTick_shows(t *testing.T) {
+	groups := []group{
+		{name: "a", text: "updates make/go 1 -> 2", rows: []row{{name: "x", ticked: "adds x"}, {name: "longer", ticked: "adds y"}}},
+		{name: "idle", text: "nothing to do"},
+		{name: "b", rows: []row{{name: "z", unticked: "recorded"}}},
+	}
 	var out bytes.Buffer
-	if _, err := newTerminalSetupAsker(strings.NewReader("1\n2\n99\n\n"), &out).Choose(rows, []string{"me/d: nothing to add"}); err != nil {
+	if _, err := newTerminalConfirmer(strings.NewReader("3\n99\n\n"), &out).Tick(groups, []bool{true, false, true}, "first\n", "last: "); err != nil {
 		t.Fatal(err)
 	}
 	wantLines(t, out.String(),
-		"  [x]  1  me/a     adds x\n  [x]  2  me/blog  adds y\n", "me/d: nothing to add\n",
-		"  [ ]  1  me/a     records x as not needed\n  [x]  2", "  [ ]  2  me/blog  left alone\n",
-		"(run with --all to skip this step)", `"99"`, "1 to 2")
-	if n := strings.Count(out.String(), "]  2"); n != 3 {
-		t.Errorf("the list is shown %d times, want 3: at first and after each change", n)
+		"first\na: updates make/go 1 -> 2\n  [x]  1  x       adds x\n  [ ]  2  longer\nidle: nothing to do\nb:\n  [x]  3  z\n",
+		"last: a: updates make/go 1 -> 2\n  [x]  1  x       adds x\n  [ ]  2  longer\nb:\n  [ ]  3  z       recorded\n",
+		`"99" is not in the list: enter numbers from 1 to 3, the name of a repository, all or none`)
+	if n := strings.Count(out.String(), "]  3"); n != 2 {
+		t.Errorf("the list is shown %d times, want 2: at first and after the change", n)
 	}
-	if n := strings.Count(out.String(), "me/d"); n != 1 {
-		t.Errorf("the others are shown %d times", n)
+	if n := strings.Count(out.String(), "idle"); n != 1 {
+		t.Errorf("the one without rows is shown %d times", n)
 	}
 }

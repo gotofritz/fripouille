@@ -51,7 +51,6 @@ func TestUpdate_blockConflict(t *testing.T) {
 
 func TestUpdate_blockNotThere(t *testing.T) {
 	for content, want := range map[string]string{
-		".env\n":              "the block in .gitignore is gone",
 		ignoreBegin + "x\n":   "at line 1 has no # frip:end",
 		ignoreEnd + "output/": "at line 1 has no # frip:begin",
 	} {
@@ -59,5 +58,10 @@ func TestUpdate_blockNotThere(t *testing.T) {
 		if len(ip.Files) != 0 || len(ip.Warnings) != 1 || !strings.Contains(ip.Warnings[0], want) {
 			t.Errorf("%q: files %q, warnings %q, want %q", content, ip.Files, ip.Warnings, want)
 		}
+	}
+	// One that is gone is put back.
+	ip := updateIgnore(t, ".env\n")
+	if got := string(ip.Files[".gitignore"]); got != ignoreBegin+ignoreV2+ignoreEnd+"\n.env\n" || ip.LeaveOpen() == "" {
+		t.Errorf("without the block: %q, left open %q", got, ip.LeaveOpen())
 	}
 }

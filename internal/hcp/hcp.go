@@ -1,4 +1,4 @@
-// Package hcp asks HCP Terraform for the few things frip setup github needs:
+// Package hcp asks HCP Terraform for the few things frip provision needs:
 // a workspace that holds a repository's state, and a token to reach it. It
 // never reads or changes state.
 package hcp

@@ -152,6 +152,7 @@ func (e *env) nothingMade(t *testing.T) {
 	}
 }
 
+// @openspec new#which-units#settings
 func TestApply_oneCommitAndNothingMissing(t *testing.T) {
 	for _, tt := range []struct {
 		language string

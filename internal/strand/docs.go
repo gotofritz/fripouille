@@ -268,6 +268,15 @@ func (d docsStrand) FirstDocuments(title string, p Place) map[string]string {
 	return out
 }
 
+func (docsStrand) DocumentIn(file string) string {
+	for _, d := range documents() {
+		if d.file == file {
+			return d.name
+		}
+	}
+	return ""
+}
+
 func firstUserGuide(title string) string {
 	return "# " + title + " user guide\n\n" + unwrittenLine + `
 ## Install

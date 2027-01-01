@@ -17,10 +17,7 @@ it works, how to do the usual tasks, and what each command does.
   - [Install yq](#install-yq)
 - [How to](#how-to)
   - [Onboard a folder of repositories](#onboard-a-folder-of-repositories)
-  - [Bring a repository onto the shared includes](#bring-a-repository-onto-the-shared-includes)
-  - [Bring a repository onto the shared agent setup](#bring-a-repository-onto-the-shared-agent-setup)
-  - [Bring a repository onto the shared tool settings](#bring-a-repository-onto-the-shared-tool-settings)
-  - [Give a repository its documents](#give-a-repository-its-documents)
+  - [Bring a repository onto the shared units](#bring-a-repository-onto-the-shared-units)
   - [Improve something once and copy it everywhere](#improve-something-once-and-copy-it-everywhere)
   - [Resolve an update conflict](#resolve-an-update-conflict)
   - [Start a new repository](#start-a-new-repository)
@@ -33,9 +30,9 @@ it works, how to do the usual tasks, and what each command does.
   - [frip discover](#frip-discover)
   - [frip new](#frip-new)
   - [frip status](#frip-status)
-  - [frip setup](#frip-setup)
-  - [frip adopt](#frip-adopt)
   - [frip update](#frip-update)
+  - [frip adopt](#frip-adopt)
+  - [frip provision](#frip-provision)
   - [frip forget](#frip-forget)
   - [frip doctor](#frip-doctor)
   - [frip version](#frip-version)
@@ -76,12 +73,11 @@ Three things to know before you start:
   a new branch for you to review. Your checked-out branch, index and files stay as
   they are. Only [`frip status --pull`](#copies-behind-github) changes them, when no
   file that git tracks has unsaved changes.
-- **frip changes nothing on GitHub unless you ask.** Only four commands do, and all
+- **frip changes nothing on GitHub unless you ask.** Only five commands do, and all
   ask first. With `--pr`, [`frip discover`](#discover-pull-requests),
-  [`frip update`](#pull-requests), [`frip setup`](#setup-pull-requests) and
-  [`frip adopt`](#adopt-pull-requests) push a
-  new branch and open a pull request in each repository, and `frip setup github` also sets up what the
-  [GitHub settings](#github-settings) need. `frip status` only reads whether those
+  [`frip update`](#pull-requests), [`frip adopt`](#adopt-pull-requests) and
+  [`frip forget`](#frip-forget) push a new branch and open a pull request in each repository.
+  [`frip provision`](#frip-provision) sets up what the [GitHub settings](#github-settings) need. `frip status` only reads whether those
   work, and which of your copies are old.
 - **frip never runs anything from your repositories.** It reads files and calls
   `git`, and [`gh`](https://cli.github.com) for what is on GitHub.
@@ -312,26 +308,34 @@ Do this once, to go from a folder of unrelated repositories to one frip knows.
 [TBD] An agent skill that moves a repository over for you
 ([#21](https://github.com/gotofritz/fripouille/issues/21)).
 
-### Bring a repository onto the shared includes
+### Bring a repository onto the shared units
 
-`frip update` only updates units a repository already has. `frip setup make`
-gives it the ones it is missing.
+`frip update` also gives a repository the units it is missing, of every strand. You can
+take one strand at a time, as the next sections do, or everything at once.
+
+#### The shared includes
 
 1. **Run it in the repository.** It takes the latest versions from the store and
    puts them on a new branch, with their versions recorded in `.fripouille.yml`:
 
    ```text
-   $ cd ~/work/worker && frip setup make
-   worker: this will
-     add make/common version 1 and make/go version 2 on the new branch frip/setup-make
+   $ cd ~/work/worker && frip update make
+   scope: worker
+   worker:
+     [x]  1  make/common  adds version 1
+     [x]  2  make/go      adds version 1
+   Numbers tick or untick, the name of a repository all of its rows, and all and none every one.
+   Enter alone goes on (run with --yes to skip this step):
 
+   worker/.: make/common: added, version 1
+   worker/.: make/go: added, version 1
+   ...
    Makefile is yours, so frip leaves it alone. Add these lines to it, and take out the targets the includes now have:
 
    include mk/common.mk
    include mk/go.mk
-
-   Go ahead? [y/N] y
-   created branch frip/setup-make: look at it, then push it and open a pull request
+   Create the update branch in worker? [y/N] y
+   worker: created branch frip/update-2026-12-25-1
    ```
 
    It does every component of the repository, such as `server` and `ui`, in one go.
@@ -356,25 +360,25 @@ gives it the ones it is missing.
 4. **Commit, push and merge.** There is nothing to `adopt`: the versions are
    recorded already.
 
-`frip setup make --pr` does steps 1 and 4 on GitHub: it opens the pull request, with
+`frip update make --pr` does steps 1 and 4 on GitHub: it opens the pull request, with
 the lines to add in its description. Fetch its branch to trim the `Makefile`. In the
 root, it does this for every repository that lacks something.
 
 If the repository already has a `mk/go.mk`, frip leaves it alone and says so. When
 it is the same as the store's latest version, `frip adopt make go` records it.
 When it differs, `adopt` refuses: delete your copy and commit that, run
-`frip setup make`, and redo your changes on top.
+`frip update make`, and redo your changes on top.
 
-### Bring a repository onto the shared agent setup
+#### The shared agent setup
 
-`frip setup agents` gives a repository the [rules, skills and hooks](#agent-setup)
+`frip update agents` gives a repository the [rules, skills and hooks](#agent-setup)
 it is missing. What is left is to take out what the repository said for itself, and an
 agent can do that.
 
 1. **Open the pull request**, in the repository:
 
    ```bash
-   cd ~/work/worker && frip setup agents --pr
+   cd ~/work/worker && frip update agents --pr
    ```
 
    It stays open, and its description lists the lines to add to `AGENTS.md` and the
@@ -397,17 +401,17 @@ agent can do that.
 
 Do one repository first, and look at how your agent works in it before the others.
 
-### Bring a repository onto the shared tool settings
+#### The shared tool settings
 
-`frip setup tooling` gives every component of a repository the [tool settings](#tool-settings)
+`frip update tooling` gives every component of a repository the [tool settings](#tool-settings)
 it is missing. In the top folder that includes the lines frip shares or writes in `.gitignore`,
-`.pre-commit-config.yaml` and `.github/dependabot.yml`. Run `frip setup tooling --pr` in the root
+`.pre-commit-config.yaml` and `.github/dependabot.yml`. Run `frip update tooling --pr` in the root
 to do all repositories together.
 
 1. **Open the pull request**, in the repository:
 
    ```bash
-   cd ~/work/worker && frip setup tooling --pr
+   cd ~/work/worker && frip update tooling --pr
    ```
 
    For Go, it replaces the `.golangci.yml` that is there. For Python,
@@ -434,15 +438,15 @@ to do all repositories together.
 
 5. **Merge.** `frip status --tooling` then has no issue left for the repository.
 
-### Give a repository its documents
+#### The documents
 
-`frip setup docs` gives a repository the shared `CONTRIBUTING.md`, a licence if it has
+`frip update docs` gives a repository the shared `CONTRIBUTING.md`, a licence if it has
 none, and a first version of the [documents](#documents) it lacks.
 
 1. **Open the pull request**, in the repository, or in the root for all of them:
 
    ```bash
-   cd ~/work/worker && frip setup docs --pr
+   cd ~/work/worker && frip update docs --pr
    ```
 
 2. **Write the documents it started**, on its branch, and delete the line in each that says
@@ -578,7 +582,7 @@ that nobody runs.
    gh repo create other-tool --public --source . --push
    ```
 
-4. Run `frip setup github` for its [GitHub settings](#github-settings). Do this after the first
+4. Run `frip provision` in it, for its [GitHub settings](#github-settings). Do this after the first
    push: once they are in use, `main` takes pull requests only.
 
 From then on `frip update` keeps it current, like the others.
@@ -712,9 +716,9 @@ until the store exists, and tell you to run `frip init`.
 | [`frip discover`](#frip-discover) | find repositories and register new ones | the hub, and new `.fripouille.yml` files you agree to; with `--pr`, a branch and a pull request on GitHub instead of each file |
 | [`frip new`](#frip-new) | make a new repository with the units it should have | the repository, and the hub |
 | [`frip status`](#frip-status) | show how the repositories compare | nothing; with `--pull`, it first pulls the default branch of old copies |
-| [`frip setup`](#frip-setup) | give a repository the units it is missing | a new branch in the repository; for GitHub settings, also a workspace in HCP Terraform, and Actions variables and secrets; with `--pr`, a branch and a pull request on GitHub instead |
+| [`frip update`](#frip-update) | bring repositories to the latest versions, and add the units they are missing | a new branch in each repository; with `--pr`, a branch and a pull request on GitHub instead |
 | [`frip adopt`](#frip-adopt) | make a repository's units the next version | the store, the repository's `.fripouille.yml`; with `--pr`, a branch and a pull request on GitHub instead of that file |
-| [`frip update`](#frip-update) | bring repositories to the latest versions | a new branch in each repository; with `--pr`, a branch and a pull request on GitHub instead |
+| [`frip provision`](#frip-provision) | give a repository its GitHub settings | a workspace in HCP Terraform, Actions variables and secrets, and a new branch in the repository; with `--pr`, a branch and a pull request on GitHub instead of that branch |
 | [`frip forget`](#frip-forget) | stop managing a repository | the hub, and deletes the repository's `.fripouille.yml`; with `--pr`, a branch and a pull request on GitHub instead of that deletion |
 | [`frip doctor`](#frip-doctor) | show where frip's files are | nothing |
 | [`frip version`](#frip-version) | print the version | nothing |
@@ -797,7 +801,7 @@ waiting: api: merge https://github.com/me/api/pull/12, then run git pull; if you
 - **If you close the pull request**, run `frip discover --pr`: it sees that, and asks
   about the repository as a new one.
 - **The next step does not have to wait for the pull.** Once it is merged,
-  `frip setup --pr`, run in your root, covers the repository.
+  `frip update --pr`, run in your root, covers the repository.
 
 A repository without a GitHub `origin` is left out with a warning. If one fails, the
 others carry on, and the exit status is not zero.
@@ -881,13 +885,13 @@ frip makes the repository in the hub's root, or in `<name>/<root_subpath>` if th
 
 - **the manifest**, with no more than its tools need, such as a `go.mod` with the module and
   the version of Go. The module's owner and the version come from your other repositories.
-- **the units** that [`frip setup`](#frip-setup) would add, with their first files, such as
+- **the units** that [`frip update`](#frip-update) would add, with their first files, such as
   the `Makefile`, `AGENTS.md` and `README.md`. The [GitHub settings](#github-settings) come
   later, because they need the repository on GitHub.
 - **`.fripouille.yml`**, with the tags and the version of each unit.
 
 On a terminal frip asks for what you leave out, and lists the units. Type a number to untick one,
-as [here](#choosing-the-repositories), and press Enter to go on. Without a terminal, or with
+as [here](#choosing-what-is-added), and press Enter to go on. Without a terminal, or with
 `--yes`, it asks nothing and adds them all. A unit that you untick or name in `--without` goes under
 `not_needed`, so that `frip status` does not call it missing.
 
@@ -1061,113 +1065,144 @@ not run the repository's git hooks.
 `--verbose` has the answer for each repository under `copy`, with both branches. Its
 `state` is `current`, `behind`, or `unchecked` when GitHub could not be asked.
 
-### `frip setup`
+### `frip update`
 
-`frip setup` gives the repository you are in the units it is missing, of every strand or of one:
+`frip update` brings repositories to the store's latest versions, and adds the units that
+they are missing:
 
 ```bash
-cd ~/work/worker && frip setup         # every strand, in one commit
-frip setup --pr                        # the same in a pull request; in the root, for every repository
-cd ~/work/worker && frip setup make    # every component of it
-frip setup make --component ui         # only one component
-frip setup github                      # shared workflows, and the settings with what they need
-frip setup github pr-title             # only that unit
-frip setup agents                      # rules, skills and hooks for coding agents
-frip setup docs                        # CONTRIBUTING.md, a licence, and the first README and guides
-frip setup tooling                     # tool settings, in every component
-frip setup tooling gitignore           # the shared lines of .gitignore
-frip setup make --pr                   # open a pull request instead
-frip setup github --pr                 # in the root: every repository that lacks something
+cd ~/work/api && frip update     # this instance only (or --here)
+cd ~/work && frip update         # every instance under the root (or --all)
+frip update agents               # one strand
+frip update github pr-title      # one unit
+frip update make --component ui  # one component, in the repository you are in
+frip update --yes                # ask nothing, and add all that is missing
+frip update --pr                 # open pull requests on GitHub instead
 ```
 
-Without a strand, it leaves out the [GitHub settings](#github-settings), which need more than
-files, and names the command for them.
+#### Units that are behind
 
-For make and tooling it looks at every component of the repository, whatever folder you
-are in, so it offers what `frip status` lists as missing. `--component server` does only
-that one, and `--component .` only the top folder. A component that has a shared include or
-setting from a folder above does not get a second copy. frip starts a `Makefile` only for
-code that a shared include is for: in a repository without any, `frip setup make --component .`
-starts one.
+For each component's `managed` unit that is behind, frip merges every file
+of the unit (`mk/go.mk` and `mk/go/...`, or the files of
+[GitHub settings](#github-settings)) from the version you have to the
+latest one, over your committed files, so your own edits survive. Helper
+files the new version adds or removes are added or removed; your Makefile,
+other `.mk` files and helper files no version has are left alone. A unit
+applies whole or not at all: a conflict is reported, with its lines, and
+that unit stays at its version. `seeded` and `local` units are skipped.
 
-It adds the units the repository is missing, in the store's latest version, and a
-first version of the files that are its own when there are none: the `Makefile`,
-`infra/main.tf` and `infra/imports.tf`, `AGENTS.md`, `CLAUDE.md` and
-`.claude/settings.json`, the files that use the [tool settings](#tool-settings), or the
-`README.md` and guides. All of it is one commit on a new branch, such as
-`frip/setup-make`, or `frip/setup` for every strand, made as [`frip update`](#frip-update)
-makes its own: nothing you have checked out changes, and nothing is pushed.
+After that, frip works out the block of [`tooling/dependabot`](#dependabot) again, and lists it when
+it is not the same. It merges nothing there: an edit inside the block goes.
 
-On a terminal frip lists everything it will do, including the files it replaces, and
-asks once. Without a terminal it only prints the list, unless you pass `--yes`.
-What is there already is left alone, so you can run it again at any time, and so are
-units under `not_needed`. A shared include that is there but not recorded is left alone
-too. A github, agents, docs or tooling unit that is not recorded is replaced by the shared
-one, except a licence, which frip never replaces.
+#### Units that are missing
 
-If the branch already exists, frip adds no files. Merge the branch, or delete it to
-start again.
+frip adds every unit that [`frip status`](#frip-status) lists as missing and the store has, with
+a first version of the files that are the repository's own when there are none: the
+`Makefile`, `AGENTS.md`, `CLAUDE.md` and `.claude/settings.json`, the files that use the
+[tool settings](#tool-settings), or the `README.md` and guides.
 
-What `frip setup github` does outside the repository, and its options, is under
-[GitHub settings](#github-settings). Other units use the network only with `--pr`.
+- **What is there stays.** frip leaves your `Makefile` or `AGENTS.md` alone, and prints the
+  lines to add. The blocks of [the tool settings](#tool-settings) go in files that are
+  there, and change no other line.
+- **A file of a unit that is there and not recorded is replaced** by the shared one, and the
+  plan names it. Two are left alone: a licence, and a shared include, which `frip adopt`
+  records.
+- **Units under `not_needed` are left out.**
+- **Every component gets its own**, whatever folder you are in. One that has a shared include
+  or setting from a folder above does not get a second copy. frip starts a `Makefile` only for
+  code that a shared include is for: in a repository without any,
+  `frip update make --component .` starts one.
+- **The [GitHub settings](#github-settings) need more than files**, so frip only names the
+  repositories without them. Run [`frip provision`](#frip-provision) there.
 
-#### Setup pull requests
+#### The branch
 
-`frip setup --pr`, with or without a strand, opens a pull request with what the repository is missing. As
-with [`frip update --pr`](#pull-requests), it starts from GitHub's default branch,
-leaves your copy as it is, asks once, and needs `gh`, signed in.
+The result, with the `synced` versions in `.fripouille.yml`, is one
+commit on a new branch `frip/update-<date>-<n>` from your head commit, made
+by `frip`. Your checked-out branch, index and files are not touched,
+uncommitted edits are left as they are (the plan names the files that have
+them), and nothing is pushed. With `root_subpath`, a worktree for the branch
+is added next to the instance folder (`p/frip-update-...` beside `p/main`).
 
-- **It merges by itself only when it just adds shared files.** It stays open, with the
-  reason, when there is something to look at or finish: a first `Makefile`,
-  `infra/main.tf` or `AGENTS.md`, lines for you to add, files it replaces or removes, or the
-  [GitHub settings](#github-settings), whose Terraform plan you read first. It also
-  stays open when the default branch requires no checks. [Dependabot's block](#dependabot),
-  written again for the new files, is no reason to stay open.
-- **What is left for you is in its description**, such as the lines for your
-  `Makefile` or `AGENTS.md`. Add them on its branch before you merge.
-- **It covers every repository** when you run it outside one, or with `--all`, with one pull
-  request for each and one question for all of them. For make and tooling, the list says which
-  component a unit is for: `adds tooling/ruff in tools`.
-- **You choose the repositories from a list first**, unless you pass `--all` or `--yes`;
-  see [below](#choosing-the-repositories).
-- **A repository that needs you is skipped**, with the command to run in it: one that
-  lacks a token, for example. So is one that has a pull request from frip open, does
-  not need the units, or has no `.fripouille.yml` on GitHub yet, and a private one when
-  the settings are among the units. Name another unit, as in
-  `frip setup github pr-title --pr`, and tokens and visibility do not matter.
+On a terminal frip shows what each instance gets and asks before creating its
+branch. Without one to ask on (a script, or standard input or standard error
+redirected), it prints the plan only, unless you pass `--yes`.
 
-If one fails, the others carry on, and the exit status is not zero.
+See [Resolve an update conflict](#resolve-an-update-conflict) for what to do
+about a conflict.
 
-#### Choosing the repositories
+#### Choosing what is added
 
-Outside a repository, `frip setup github --pr` starts with a list of all of them:
+When something is missing, `frip update` first lists every repository it looks at, with a
+checkbox for each unit or document it would add:
 
 ```text
-$ cd ~/work && frip setup github pr-title --pr
-scope: every instance under ~/work
-Which repositories? [x] gets the units, [ ] is recorded as not needing them.
-  [x]  1  me/api     adds github/pr-title
-  [x]  2  me/blog    adds github/pr-title
-  [x]  3  me/worker  adds github/pr-title, replacing .github/workflows/pr-title.yml
-          me/tools: nothing to add
-Numbers tick or untick, all and none work too.
-Enter alone goes on (run with --all to skip this step):
+$ cd ~/work && frip update --pr
+scope: every instance under ~/work: api, blog, tools, worker
+api: updates make/go 3 -> 4
+  [x]  1  github/retry            adds version 1
+blog:
+  [x]  2  github/pr-title         adds version 2
+  [x]  3  tooling/ruff in server  adds version 1
+tools: nothing to do
+worker: updates make/go 3 -> 4
+Numbers tick or untick, the name of a repository all of its rows, and all and none every one.
+Enter alone goes on (run with --yes to skip this step):
 ```
 
-Type `2` to untick the second repository, and again to tick it; `1 3` does several. `none`,
-then `3`, leaves only the third ticked. Enter alone goes on. frip then shows the changes,
-and asks before it opens anything.
+Type `1` to untick the first, and again to tick it. `1 3` does several, and `blog` all of that
+repository. `none`, then `3`, leaves only the third. Enter alone goes on: frip shows the
+changes, and asks before it writes anything.
 
-- **Ticked** repositories get a pull request with the units they lack.
-- **Unticked** ones do without them: frip opens a pull request that adds the units to
-  `not_needed` in the repository's [instance file](#the-instance-file), and changes
-  nothing else. It counts once merged, and for `frip status` once you have pulled it
-  ([`frip status --pull`](#copies-behind-github)).
-- **To leave everything as it is**, answer no, or press Ctrl-C in the list.
+- **Unticked means that the repository does without it.** frip writes that under `not_needed`
+  in its [instance file](#the-instance-file), in the same commit as its other changes, and
+  does not offer it again. `frip status` stops calling it missing once that is merged and
+  pulled.
+- **Updates have no checkbox.** To leave a unit at its version, see `mode` in
+  [the instance file](#the-instance-file).
+- **To leave everything as it is**, answer no to the question after the list.
 - **To try a unit in one repository first**, run the command inside it.
-- **`--all` skips the list** and takes every repository that would have a checkbox, so
-  not those with the units under `not_needed`. It still asks its one question; `--yes`
-  skips both.
+- **`--yes` skips the list and the question**, and adds all that is missing. Put what a
+  repository does without under `not_needed` first.
+
+#### Pull requests
+
+`frip update --pr` opens a pull request for each repository that is behind or
+missing something, and GitHub merges it once its checks pass. It needs [`gh`](https://cli.github.com),
+signed in with `gh auth login`.
+
+- **It starts from GitHub, not from your copy.** frip fetches the default branch and
+  updates that, so it does not matter which branch you are on or how old your `main`
+  is. Your branches and files stay as they are, and there is no local branch to
+  clean up.
+- **It asks once**, after showing every plan, and says which pull requests merge by
+  themselves. `--yes` skips the question.
+- **One pull request at a time.** A repository where one from `frip update`,
+  `frip provision`, `frip adopt`, `frip discover` or `frip forget` is still open is skipped, and
+  frip prints its address.
+- **What is left for you is in its description**, such as the lines for your `Makefile` or
+  `AGENTS.md`. Add them on its branch before you merge.
+
+A pull request stays open for you, with the reason, when:
+
+- there is something to look at or finish: a first `Makefile`, `AGENTS.md` or other file of
+  your own, lines for you to add, a block in a file that had none, or files it replaces or
+  removes
+- the default branch requires no checks, or GitHub refuses to merge it by itself.
+  That needs "Allow auto-merge", which the shared [GitHub settings](#github-settings)
+  turn on
+- it changes the GitHub settings and its Terraform plan shows changes, failed, could
+  not be read, or has not finished. Such a repository says `waits for its Terraform
+  plan` at first. Once all are open, frip waits up to five minutes for the plans, and
+  prints what became of each, with the plan's address. Read the plan, then merge
+- a check fails, or your rules ask for something else, such as a review. GitHub
+  shows that, as frip does not wait for the checks
+
+A repository without a GitHub `origin` is skipped with a warning. If one fails, the
+others carry on, and the exit status is not zero.
+
+`frip status` reads the files on your machine, so it still says `behind` until you
+pull the merged changes: [`frip status --pull`](#copies-behind-github) does it for all of them.
 
 ### `frip adopt`
 
@@ -1233,74 +1268,25 @@ once it is merged, run git pull here: until then this folder has the old .fripou
 - **If GitHub fails halfway**, the version is in the store already. Run the same
   command again: it adds no version, and opens the pull request.
 
-### `frip update`
-
-`frip update` brings repositories to the store's latest unit versions:
+### `frip provision`
 
 ```bash
-cd ~/work/api && frip update     # this instance only (or --here)
-cd ~/work && frip update         # every instance under the root (or --all)
-frip update --yes                # create the branches without asking
-frip update --pr                 # open pull requests on GitHub instead
+cd ~/work/worker && frip provision      # the settings, on a new branch
+frip provision --pr                     # in a pull request
+frip provision --renew                  # new tokens, when the old ones end
 ```
 
-For each component's `managed` unit that is behind, frip merges every file
-of the unit (`mk/go.mk` and `mk/go/...`, or the files of
-[GitHub settings](#github-settings)) from the version you have to the
-latest one, over your committed files, so your own edits survive. Helper
-files the new version adds or removes are added or removed; your Makefile,
-other `.mk` files and helper files no version has are left alone. A unit
-applies whole or not at all: a conflict is reported, with its lines, and
-that unit stays at its version. `seeded` and `local` units are skipped.
+It gives the repository you are in its [GitHub settings](#github-settings), which need more
+than files: a workspace in HCP Terraform, and two variables and two secrets on GitHub. That
+section says what it does, step by step. It lists everything first and asks once. What is
+there already is left alone, so you can run it again at any time.
 
-After that, frip works out the block of [`tooling/dependabot`](#dependabot) again, and lists it when
-it is not the same. It merges nothing there: an edit inside the block goes.
+The files go on a new branch such as `frip/provision-2026-12-25-1`, or with `--pr` in a pull
+request. That one always stays open, for you to read its Terraform plan. Once it is merged,
+`frip update` keeps the files current.
 
-The result, with the bumped `synced` versions in `.fripouille.yml`, is one
-commit on a new branch `frip/update-<date>-<n>` from your head commit, made
-by `frip`. Your checked-out branch, index and files are not touched,
-uncommitted edits are left as they are (the plan names the files that have
-them), and nothing is pushed. With `root_subpath`, a worktree for the branch
-is added next to the instance folder (`p/frip-update-...` beside `p/main`).
-
-On a terminal frip shows each instance's diff and asks before creating its
-branch. Without one to ask on (a script, or standard input or standard error
-redirected), it prints the plan only, unless you pass `--yes`.
-
-See [Resolve an update conflict](#resolve-an-update-conflict) for what to do
-about a conflict.
-
-#### Pull requests
-
-`frip update --pr` opens a pull request for each repository that is behind, and
-GitHub merges it once its checks pass. It needs [`gh`](https://cli.github.com),
-signed in with `gh auth login`.
-
-- **It starts from GitHub, not from your copy.** frip fetches the default branch and
-  updates that, so it does not matter which branch you are on or how old your `main`
-  is. Your branches and files stay as they are, and there is no local branch to
-  clean up.
-- **It asks once**, after showing every diff. `--yes` skips the question.
-- **One pull request at a time.** A repository where one from `frip update`,
-  `frip setup`, `frip adopt` or `frip discover` is still open is skipped, and frip prints its address.
-
-A pull request stays open for you, with the reason, when:
-
-- the default branch requires no checks, or GitHub refuses to merge it by itself.
-  That needs "Allow auto-merge", which the shared [GitHub settings](#github-settings)
-  turn on
-- it changes the GitHub settings and its Terraform plan shows changes, failed, could
-  not be read, or has not finished. Such a repository says `waits for its Terraform
-  plan` at first. Once all are open, frip waits up to five minutes for the plans, and
-  prints what became of each, with the plan's address. Read the plan, then merge
-- a check fails, or your rules ask for something else, such as a review. GitHub
-  shows that, as frip does not wait for the checks
-
-A repository without a GitHub `origin` is skipped with a warning. If one fails, the
-others carry on, and the exit status is not zero.
-
-`frip status` reads the files on your machine, so it still says `behind` until you
-pull the merged changes: [`frip status --pull`](#copies-behind-github) does it for all of them.
+Without a terminal it only prints the list, unless you pass `--yes`. The GitHub token is the
+exception: only you can make it, so that step needs a terminal.
 
 ### `frip forget`
 
@@ -1427,8 +1413,8 @@ not_required: [site.yaml] # the weekly update's pull request starts no checks
   ([#17](https://github.com/gotofritz/fripouille/issues/17)).
 - `not_needed` lists, by component, the units and the required targets
   (`make/help`, `make/lint`, `make/qa`, `make/test`, `make/install`) it does
-  without on purpose, and under `.` the [documents](#documents), such as `docs/screenshot`. You write it, or, for units, untick the repository in the list of
-  [`frip setup github --pr`](#choosing-the-repositories). `frip status` then stops reporting them as missing,
+  without on purpose, and under `.` the [documents](#documents), such as `docs/screenshot`. You write it, or untick the unit in
+  [the list of `frip update`](#choosing-what-is-added). `frip status` then stops reporting them as missing,
   and `--verbose` lists them under `not_needed`. Delete the entry when you
   change your mind. If the component has one after all, `frip status` warns
   and reports it as usual.
@@ -1515,16 +1501,16 @@ one of those workflows later runs Terraform, which then requires it.
   `terraform providers lock -platform=darwin_arm64 -platform=linux_amd64`.
 
 To give a repository its settings, sign in once with `gh auth login` and
-`terraform login`, and run `frip setup github` in the repository:
+`terraform login`, and run [`frip provision`](#frip-provision) in the repository:
 
 ```text
-$ cd ~/work/worker && frip setup github
+$ cd ~/work/worker && frip provision
 me/worker: this will
   create the HCP Terraform workspace worker-workspace in me
   set the variables TF_CLOUD_ORGANIZATION and TF_WORKSPACE
   create an HCP Terraform token and save it as the secret TF_API_TOKEN
   ask you for a GitHub token and save it as the secret TF_GITHUB_TOKEN
-  add github/settings version 1 on the new branch frip/setup-github
+  add github/settings version 1 on a new branch
     with a first infra/imports.tf and infra/main.tf
 Go ahead? [y/N]
 ```
@@ -1541,7 +1527,7 @@ Go ahead? [y/N]
 - `--org` and `--workspace` choose other names in HCP Terraform. frip refuses a
   workspace that holds another repository's state.
 - **Both tokens last 360 days**, just under the longest GitHub allows.
-  `frip setup github --renew` replaces them, and says where to delete the old ones.
+  `frip provision --renew` replaces them, and says where to delete the old ones.
 
 Then push the branch and open a pull request, or let `--pr` do both. The merge applies
 the settings, and
@@ -1581,18 +1567,18 @@ To share one, merge it in the repository where it is right, and adopt it there:
 cd ~/work/api && frip adopt github pr-title --pr
 ```
 
-Then open the pull requests, in the root:
+Then open the pull requests, in the root, for the repositories that lack it and those that
+have an older version:
 
 ```bash
-frip setup github pr-title --pr    # for those you choose among the ones that lack it
-frip update --pr                   # for those that have an older version
+frip update github pr-title --pr
 ```
 
 - **A repository's own copy is replaced.** When the file is there and not recorded,
-  `frip setup` puts the shared one in its place. It names the file first, and the
+  `frip update` puts the shared one in its place. It names the file first, and the
   pull request stays open for you.
-- **To keep your own, or do without**, untick the repository
-  [in the list](#choosing-the-repositories), or write the unit under `not_needed` in
+- **To keep your own, or do without**, untick it
+  [in the list](#choosing-what-is-added), or write the unit under `not_needed` in
   [the instance file](#the-instance-file) yourself.
 - **A unit is the whole file.** Put a repository's own jobs in a workflow of their own,
   and name no repository in a shared one.
@@ -1665,7 +1651,7 @@ include of the language, so you get the same answer on your machine:
 - **Nothing to audit is a failure too**: no project in the language, or a lockfile
   the tool cannot read. A repository whose project has no lockfile lists the unit
   under `not_needed`.
-- **An older audit stays.** `frip setup` replaces only the files of the unit, so
+- **An older audit stays.** `frip update` replaces only the files of the unit, so
   delete a workflow or a job of your own that does the same.
 - The Go and TypeScript ones need `jq`.
 
@@ -1704,7 +1690,7 @@ The workflow is called `Release` in each, and leaves the repository's own files 
   the GitHub environment `store-publishing`. Add yourself there as a required
   reviewer, and GitHub asks you before each. Without the secrets a release has only
   the zips, and its run shows a warning. frip does not check them.
-- **An older release workflow stays.** `frip setup` replaces only the files of the
+- **An older release workflow stays.** `frip update` replaces only the files of the
   unit, so delete your own `release.yml` or release job.
 
 #### Jobs without a runner
@@ -1763,7 +1749,7 @@ CLAUDE.md                      one line, @AGENTS.md
 
 - **The repository's own text wins** where it differs from a shared rule.
 - **frip never edits an `AGENTS.md`, a `CLAUDE.md` or a `.claude/settings.json` that is
-  there.** `frip setup agents` writes the first ones, and otherwise gives you the lines
+  there.** `frip update` writes the first ones, and otherwise gives you the lines
   to add. `frip status` looks only for those lines: it does not read what else the files
   say.
 - **To do without a unit**, write it under `not_needed` in
@@ -1839,7 +1825,7 @@ in the repository:
 | `tooling/pre-commit` | a block in `.pre-commit-config.yaml` | every repository | the other lines of the file |
 | `tooling/dependabot` | a block in `.github/dependabot.yml`, which [frip works out](#dependabot) | every repository with something to update | the other entries of the file |
 
-When a file of your own is missing, `frip setup tooling` writes a first one that uses the
+When it adds a unit and a file of your own is missing, `frip update` writes a first one that uses the
 shared files. One that is there it leaves alone, and says what to add.
 
 **ruff** reads one file, which can start from another:
@@ -1860,13 +1846,13 @@ ignore = ["D107"]           # adds to the shared exceptions
 - **The two files lie side by side.** ruff reads the patterns of a shared file, such as
   `tests/**`, from that file's folder.
 - **ruff ignores `[tool.ruff]` in `pyproject.toml` once there is a `.ruff.toml`.** So
-  `frip setup` writes a first `.ruff.toml` only when there is no such table.
+  `frip update` writes a first `.ruff.toml` only when there is no such table.
 - **The shared file has the rules for every framework**, such as Django's. In a repository
   that does not use it they find nothing.
 - **It leaves out `target-version`**: ruff takes it from `requires-python`.
 
 **pytest, coverage and ty** are not shared: most of their settings are about one project.
-`frip setup tooling` only gives a Python component a first version, together with
+`frip update` only gives a Python component a first version, together with
 `tooling/ruff`, and never looks at it again:
 
 | File | First version | Needs |
@@ -1933,7 +1919,7 @@ output/
 - **The lines between the markers are frip's, and all others are yours.** `frip update` changes
   the block only, and `frip adopt` takes the block only. An edit inside it makes the unit
   `modified`, and so does `pre-commit autoupdate`.
-- **`frip setup tooling` puts the block in**, at the top of `.gitignore` and first under
+- **`frip update` puts the block in**, at the top of `.gitignore` and first under
   `repos:`, or makes the file. It changes none of your lines, and names those that the block
   repeats: take them out on the branch.
 - **Your lines win.** `!.env` below the block makes git see `.env` again. To keep hooks off a
@@ -1983,18 +1969,17 @@ updates:
 - **It is not recorded in `.fripouille.yml`, and has no versions.** `frip status` says it is `behind`
   when frip would write something else, such as after a new component. `frip update` writes it
   again.
-- **`frip setup` keeps it right too.** When the files that any `frip setup` adds change the
-  block, such as another shared workflow, the block goes in the same commit or pull request.
-  A setup with nothing to add leaves the block to `frip update`.
+- **Limited to a strand or a unit**, such as `frip update github`, it writes a block that is
+  there again only when it changes other files. `frip provision` does that too.
 - **Your own entries win.** For other settings, such as another prefix, write the entry outside the
   block, with the same `package-ecosystem` and `directory`. The next `frip update` takes frip's
   out, because Dependabot refuses two for the same folder. An own entry with `directories`
   stands for all folders of its ecosystem.
-- **`frip setup tooling` changes no entry that is there.** When it adds the block, it names those that
+- **`frip update` changes no entry that is there.** When it adds the block, it names those that
   frip would write itself. Delete the ones that do not need to be different, and run
   `frip update`.
   When the file has an entry for everything already, there is no block: delete
-  one first, then run `frip setup tooling`.
+  one first, then run `frip update`.
 - **A file called `dependabot.yaml` is left alone.** Rename it to `.yml` to have the block.
 - **To do without it**, put `tooling/dependabot` under `not_needed`.
 
@@ -2015,7 +2000,7 @@ What people need to use a repository, or to send a change to it. Two files are s
 | `docs/license` | `LICENSE` | a repository with no licence file, whatever its name |
 
 frip never replaces a licence, because that changes the terms others got the code under. To
-choose another one, add it before you run `frip setup docs`.
+choose another one, add it before you run `frip update`.
 
 The others are each repository's own:
 
@@ -2032,7 +2017,7 @@ A repository has code when it has a component in a language other than Terraform
 - **The README is short**: one paragraph on what the app does, a screenshot, and links to
   `CONTRIBUTING.md`, the licence, the guides and the changelog. frip checks the links and the
   image, not the text.
-- **`frip setup docs` starts** the README and the guides that are not there. Each has the line
+- **`frip update` starts** the README and the guides that are not there. Each has the line
   `<!-- frip: still to be written. … -->`: delete it once you have written the document. Until
   then `frip status` names it. A README that is there stays as it is, and frip prints the
   links to add.

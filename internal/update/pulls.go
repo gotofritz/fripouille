@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/gotofritz/fripouille/internal/add"
+	"github.com/gotofritz/fripouille/internal/instance"
 	"github.com/gotofritz/fripouille/internal/pulls"
 	"github.com/gotofritz/fripouille/internal/strand"
 )
@@ -37,15 +39,24 @@ func settingsWorkflow(key string) string {
 
 // Open opens the pull request of ip, a plan made with opts.Pulls.
 func Open(ctx context.Context, opts Options, ip InstancePlan) (pulls.Pull, error) {
-	return pulls.Open(ctx, *opts.Pulls, pulls.Change{
-		Start: pulls.Start{Repo: ip.Repo, Base: ip.Base, Head: ip.Head},
-		Name:  ip.Name, Dir: ip.Dir, Files: ip.Files, Branch: pulls.UpdatePrefix,
-		Title: commitMessage(ip), Body: description(ip), Workflow: ip.Workflow,
-	})
+	return pulls.Open(ctx, *opts.Pulls, change(ip))
 }
 
+// change is the one commit of ip.
+func change(ip InstancePlan) pulls.Change {
+	return pulls.Change{
+		Start: pulls.Start{Repo: ip.Repo, Base: ip.Base, Head: ip.Head},
+		Name:  ip.Name, Dir: ip.Dir, Files: ip.Files, Branch: pulls.UpdatePrefix,
+		Title: subject(ip), Body: description(ip), Workflow: ip.Workflow, LeaveOpen: ip.LeaveOpen(),
+	}
+}
+
+// LeaveOpen is why ip's pull request is for the user to merge, "" when it may
+// merge by itself.
+func (ip InstancePlan) LeaveOpen() string { return ip.Added.LeaveOpen() }
+
 func description(ip InstancePlan) string {
-	var updated, left strings.Builder
+	var does, left strings.Builder
 	for _, u := range ip.Units {
 		line := fmt.Sprintf("- `%s` %d to %d", u.Key, u.From, u.To)
 		if u.Computed {
@@ -57,13 +68,24 @@ func description(ip InstancePlan) string {
 		if len(u.Conflicts) > 0 {
 			left.WriteString(line + "\n")
 		} else {
-			updated.WriteString(line + "\n")
+			does.WriteString(line + "\n")
 		}
 	}
-	body := "Updates from frip:\n\n" + updated.String()
+	for _, l := range ip.Added.Lines() {
+		does.WriteString("- " + l + "\n")
+	}
+	if len(ip.Without) > 0 {
+		names := make([]string, 0, len(ip.Without))
+		for _, w := range ip.Without {
+			names = append(names, w.Key+inComponent(w.Component))
+		}
+		fmt.Fprintf(&does, "- records %s as not needed in `%s`, so frip stops offering it: delete the entry to change your mind\n", add.And(names), instance.FileName)
+	}
+	body := "From `frip update`:\n\n" + does.String()
 	if left.Len() > 0 {
 		body += "\nLeft out, because they conflict with changes made here:\n\n" + left.String()
 	}
+	body += ip.Added.Left()
 	if ip.Workflow != "" {
 		body += "\nMerging this applies the repository's settings on GitHub. If the Terraform plan shows changes, read it before you merge.\n"
 	}
