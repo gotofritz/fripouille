@@ -1,4 +1,4 @@
-package setup_test
+package add_test
 
 import (
 	"context"
@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gotofritz/fripouille/internal/setup"
+	"github.com/gotofritz/fripouille/internal/update"
 )
 
 const (
@@ -37,24 +37,23 @@ func TestMake_blocks(t *testing.T) {
 	opts := e.options(t, "tooling", dir)
 	opts.Component = "."
 	p := plan(t, opts)
-	wants(t, describe(p), "add tooling/gitignore version 1, tooling/pre-commit version 1 and tooling/dependabot on the new branch frip/setup-tooling",
+	wants(t, describe(p), "add tooling/gitignore version 1, tooling/pre-commit version 1 and tooling/dependabot on the new branch",
 		"with a first .pre-commit-config.yaml and .github/dependabot.yml", "putting a block in .gitignore", ".gitignore has these outside the block too", ".env")
 	if got := describe(p); strings.Contains(got, "replacing") || strings.Contains(got, "ruff") {
 		t.Errorf("plan = %s", got)
 	}
 	apply(t, p)
-	const branch = "frip/setup-tooling:"
-	if got := git(t, dir, "show", branch+".gitignore"); got != ignoreBlock+"\n"+own {
+	if got := git(t, dir, "show", branch+":.gitignore"); got != ignoreBlock+"\n"+own {
 		t.Errorf(".gitignore = %q", got)
 	}
-	if got := git(t, dir, "show", branch+".pre-commit-config.yaml"); got != "repos:\n"+hooksBlock {
+	if got := git(t, dir, "show", branch+":.pre-commit-config.yaml"); got != "repos:\n"+hooksBlock {
 		t.Errorf(".pre-commit-config.yaml = %q", got)
 	}
-	wants(t, git(t, dir, "show", branch+yml), "tooling/gitignore: {version: 1, path: .gitignore}", "tooling/pre-commit: {version: 1, path: .pre-commit-config.yaml}")
+	wants(t, git(t, dir, "show", branch+":"+yml), "tooling/gitignore: {version: 1, path: .gitignore}", "tooling/pre-commit: {version: 1, path: .pre-commit-config.yaml}")
 
 	git(t, dir, "checkout", "-q", "--", ".gitignore")
-	git(t, dir, "merge", "-q", "--ff-only", "frip/setup-tooling")
-	if p := plan(t, opts); len(p.Steps)+len(p.Leave)+len(p.Notes) != 0 {
+	git(t, dir, "merge", "-q", "--ff-only", branch)
+	if p := plan(t, opts); describe(p) != "" {
 		t.Errorf("again: %s", describe(p))
 	}
 }
@@ -85,7 +84,7 @@ func TestMake_noPlaceForBlock(t *testing.T) {
 	opts := e.options(t, "tooling", dir)
 	opts.Unit = "pre-commit"
 	p := plan(t, opts)
-	if len(p.Steps) != 0 {
+	if len(p.Files) != 0 {
 		t.Errorf("steps = %s", describe(p))
 	}
 	wants(t, describe(p), "no place for the block in .pre-commit-config.yaml", hooksBlock)
@@ -105,13 +104,13 @@ func TestMake_blockThere(t *testing.T) {
 			p := plan(t, opts)
 			wants(t, describe(p), tt.want)
 			if name == "broken" {
-				if len(p.Steps) != 0 {
+				if len(p.Files) != 0 {
 					t.Errorf("steps = %s", describe(p))
 				}
 				return
 			}
 			apply(t, p)
-			if got := git(t, dir, "show", "frip/setup-tooling:.gitignore"); got != "a\n"+ignoreBlock {
+			if got := git(t, dir, "show", branch+":.gitignore"); got != "a\n"+ignoreBlock {
 				t.Errorf(".gitignore = %q", got)
 			}
 		})
@@ -124,9 +123,9 @@ func TestMake_repositoryUnitFromComponent(t *testing.T) {
 	dir := e.repo(t, "a", twoComponents())
 	opts := e.options(t, "tooling", filepath.Join(dir, "tools"))
 	opts.Unit = "gitignore"
-	wants(t, describe(plan(t, opts)), "add tooling/gitignore version 1 on the new branch frip/setup-tooling")
+	wants(t, describe(plan(t, opts)), "add tooling/gitignore version 1 on the new branch")
 	opts.Component = "tools"
-	if _, err := setup.Make(context.Background(), opts); err == nil || !strings.Contains(err.Error(), "whole repository") {
+	if _, err := update.Make(context.Background(), opts); err == nil || !strings.Contains(err.Error(), "whole repository") {
 		t.Errorf("with a component: %v", err)
 	}
 }
@@ -141,9 +140,9 @@ func TestMakeAll_tooling(t *testing.T) {
 	files[yml] += "not_needed:\n  .: [tooling/pre-commit]\n"
 	o.repo(t, "nested", files)
 	plans := all(t, o.options(t, "tooling", o.root))
-	wants(t, describe(plans["me/docs"]), "add tooling/gitignore version 1 and tooling/pre-commit version 1 in a pull request")
+	wants(t, describe(plans["me/docs"]), "add tooling/gitignore version 1 and tooling/pre-commit version 1 on the new branch")
 	wants(t, describe(plans["me/py"]), "tooling/gitignore version 1, tooling/pre-commit version 1 and tooling/ruff version 1")
-	if got := describe(plans["me/nested"]); !strings.Contains(got, "add tooling/gitignore version 1 and tooling/dependabot, and tooling/ruff version 1 in tools in a pull request") {
+	if got := describe(plans["me/nested"]); !strings.Contains(got, "add tooling/gitignore version 1 and tooling/dependabot, and tooling/ruff version 1 in tools on the new branch") {
 		t.Errorf("nested: %s", got)
 	}
 }

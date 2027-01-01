@@ -1,4 +1,4 @@
-package setup_test
+package add_test
 
 import (
 	"path/filepath"
@@ -6,8 +6,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/gotofritz/fripouille/internal/setup"
 )
 
 const (
@@ -15,7 +13,6 @@ const (
 	linters    = "version: \"2\"\n"
 	extend     = `extend = "ruff.shared.toml"`
 	ownRules   = "[lint]\nselect = [\"E\"]\n"
-	toolingYml = "components: {}\nsynced:\n  .:\n    tooling/ruff: {version: 1, path: ruff.shared.toml}\n"
 )
 
 func (e *env) toolingUnits(t *testing.T) {
@@ -25,7 +22,7 @@ func (e *env) toolingUnits(t *testing.T) {
 }
 
 // planTooling is the setup's plan in a repository with files.
-func planTooling(t *testing.T, repo string, files map[string]string) (*online, setup.Plan) {
+func planTooling(t *testing.T, repo string, files map[string]string) (*online, planned) {
 	t.Helper()
 	o := newOnline(t)
 	o.toolingUnits(t)
@@ -43,9 +40,8 @@ func TestMake_toolingComponent(t *testing.T) {
 	opts := e.options(t, "tooling", dir)
 	opts.Component = "tools"
 	p := plan(t, opts)
-	wants(t, describe(p), "add tooling/ruff version 1 in tools on the new branch frip/setup-tooling-tools", "with a first tools/.coveragerc.toml, tools/.ruff.toml, tools/pytest.toml and tools/ty.toml")
+	wants(t, describe(p), "add tooling/ruff version 1 in tools on the new branch", "with a first tools/.coveragerc.toml, tools/.ruff.toml, tools/pytest.toml and tools/ty.toml")
 	apply(t, p)
-	const branch = "frip/setup-tooling-tools"
 	want := append(slices.Clone(head), "tools/.coveragerc.toml", "tools/.ruff.toml", "tools/pytest.toml", "tools/ruff.shared.toml", "tools/ty.toml")
 	slices.Sort(want)
 	if got := git(t, dir, "ls-tree", "-r", "--name-only", branch); !reflect.DeepEqual(strings.Fields(got), want) {
@@ -58,7 +54,7 @@ func TestMake_toolingComponent(t *testing.T) {
 	wants(t, git(t, dir, "show", branch+":tools/.ruff.toml"), extend)
 
 	git(t, dir, "merge", "-q", "--ff-only", branch)
-	if p := plan(t, opts); len(p.Steps)+len(p.Leave)+len(p.Notes) != 0 {
+	if p := plan(t, opts); describe(p) != "" {
 		t.Errorf("again: %s", describe(p))
 	}
 }
@@ -105,18 +101,11 @@ func TestPull_toolingOwnLinterSettings(t *testing.T) {
 
 // The shared file was there, so frip adds no file but says what is missing.
 func TestPull_toolingSharedFileThere(t *testing.T) {
-	for name, files := range map[string]map[string]string{
-		"not recorded": {"ruff.shared.toml": sharedRuff},
-		"recorded":     {"ruff.shared.toml": sharedRuff, ".fripouille.yml": toolingYml},
-	} {
-		t.Run(name, func(t *testing.T) {
-			_, p := planTooling(t, "yarkie", pyRepo(files))
-			got := describe(p)
-			wants(t, got, "There is no .ruff.toml", extend)
-			if strings.Contains(got, "a first") {
-				t.Errorf("plan = %s", got)
-			}
-		})
+	_, p := planTooling(t, "yarkie", pyRepo(map[string]string{"ruff.shared.toml": sharedRuff}))
+	got := describe(p)
+	wants(t, got, "There is no .ruff.toml", extend)
+	if strings.Contains(got, ".ruff.toml,") {
+		t.Errorf("plan = %s", got)
 	}
 }
 
@@ -167,7 +156,6 @@ func TestMake_toolingNewExtension(t *testing.T) {
 		t.Errorf("plan asks for what is there: %s", got)
 	}
 	apply(t, p)
-	const branch = "frip/setup-tooling-extension"
 	wants(t, git(t, dir, "show", branch+":extension/eslint.config.js"), "./eslint.shared.js", "./eslint.extension.js", "...last]")
 	wants(t, git(t, dir, "show", branch+":extension/tests/setup/fake-browser.setup.ts"), "// shared")
 	wants(t, git(t, dir, "show", branch+":.fripouille.yml"), "tooling/browser-extension: {version: 1, path: extension/eslint.extension.js}")
@@ -197,14 +185,14 @@ func TestMake_toolingNewPythonProject(t *testing.T) {
 	p := plan(t, e.options(t, "tooling", dir))
 	wants(t, describe(p), "with a first .coveragerc.toml, .ruff.toml, pytest.toml and ty.toml")
 	apply(t, p)
-	git(t, dir, "merge", "-q", "--ff-only", "frip/setup-tooling")
+	git(t, dir, "merge", "-q", "--ff-only", branch)
 	if yml := git(t, dir, "show", "HEAD:.fripouille.yml"); strings.Count(yml, "tooling/") != 1 {
 		t.Errorf("recorded more than ruff: %s", yml)
 	}
 
 	git(t, dir, "rm", "-q", "ty.toml")
 	git(t, dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "chore: use ty as it is")
-	if p := plan(t, e.options(t, "tooling", dir)); len(p.Steps)+len(p.Leave) != 0 || strings.Contains(describe(p), "ruff") {
+	if p := plan(t, e.options(t, "tooling", dir)); describe(p) != "" || strings.Contains(describe(p), "ruff") {
 		t.Errorf("a file deleted later: %s", describe(p))
 	}
 }

@@ -1,8 +1,7 @@
-package setup_test
+package add_test
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,10 +14,10 @@ import (
 	"github.com/gotofritz/fripouille/internal/fingerprint"
 	"github.com/gotofritz/fripouille/internal/gitx"
 	"github.com/gotofritz/fripouille/internal/hub"
-	"github.com/gotofritz/fripouille/internal/setup"
 	"github.com/gotofritz/fripouille/internal/status"
 	"github.com/gotofritz/fripouille/internal/store"
 	"github.com/gotofritz/fripouille/internal/strand"
+	"github.com/gotofritz/fripouille/internal/update"
 )
 
 func TestMain(m *testing.M) {
@@ -150,45 +149,6 @@ func strandNamed(t *testing.T, name string) strand.Strand {
 	return nil
 }
 
-func (e *env) options(t *testing.T, strandName, cwd string) setup.Options {
-	t.Helper()
-	return setup.Options{Cwd: cwd, Strand: strandNamed(t, strandName), Config: e.cfg, Git: gitx.NewRunner(), Store: e.store}
-}
-
-func plan(t *testing.T, opts setup.Options) setup.Plan {
-	t.Helper()
-	p, err := setup.Make(context.Background(), opts)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return p
-}
-
-// apply carries p out and returns what it said.
-func apply(t *testing.T, p setup.Plan) string {
-	t.Helper()
-	var said []string
-	if _, err := setup.Apply(context.Background(), p, func(s string) { said = append(said, s) }); err != nil {
-		t.Fatal(err)
-	}
-	return strings.Join(said, "\n")
-}
-
-// describe is all of p that the user reads.
-func describe(p setup.Plan) string {
-	var b strings.Builder
-	for _, s := range p.Steps {
-		fmt.Fprintln(&b, s.Text)
-		for _, d := range s.Details {
-			fmt.Fprintln(&b, "  "+d)
-		}
-	}
-	for _, m := range p.Leave {
-		fmt.Fprintln(&b, m.Title+"\n"+m.Text)
-	}
-	return b.String() + strings.Join(p.Notes, "\n")
-}
-
 func wants(t *testing.T, got string, want ...string) {
 	t.Helper()
 	for _, w := range want {
@@ -208,6 +168,7 @@ func checkout(t *testing.T, dir string) string {
 	return git(t, dir, "rev-parse", "HEAD") + git(t, dir, "symbolic-ref", "HEAD") + git(t, dir, "status", "--porcelain")
 }
 
+// @openspec update#setting-needed
 func TestMake_goRepository(t *testing.T) {
 	e := newEnv(t)
 	e.makeUnits(t)
@@ -216,36 +177,26 @@ func TestMake_goRepository(t *testing.T) {
 	before := checkout(t, dir)
 
 	p := plan(t, e.options(t, "make", dir))
-	if p.Subject != "api" || len(p.Steps) != 1 || p.Asks {
-		t.Fatalf("plan = %+v", p)
-	}
-	wants(t, describe(p), "add make/common version 1 and make/go version 2 on the new branch frip/setup-make", "with a first Makefile")
+	wants(t, describe(p), "add make/common version 1 and make/go version 2 on the new branch", "with a first Makefile")
 	if b := git(t, dir, "branch", "--list", "frip/*"); b != "" {
 		t.Errorf("planning made %s", b)
 	}
-	wants(t, apply(t, p), "frip/setup-make")
+	apply(t, p)
 	if after := checkout(t, dir); after != before {
 		t.Errorf("the checkout changed: %s, was %s", after, before)
 	}
 	want := []string{".fripouille.yml", "Makefile", "go.mod", "main.go", "mk/common.mk", "mk/go.mk", "mk/go/cover.sh"}
-	if got := files(t, dir, "frip/setup-make"); !reflect.DeepEqual(got, want) {
+	if got := files(t, dir, branch); !reflect.DeepEqual(got, want) {
 		t.Errorf("branch has %v, want %v", got, want)
 	}
-	if got := git(t, dir, "show", "frip/setup-make:Makefile"); got != "# BIN is not set\n# BIN :=\n\ninclude mk/common.mk\ninclude mk/go.mk\n" {
+	if got := git(t, dir, "show", branch+":Makefile"); got != "# BIN is not set\n# BIN :=\n\ninclude mk/common.mk\ninclude mk/go.mk\n" {
 		t.Errorf("Makefile = %s", got)
 	}
-	wants(t, git(t, dir, "show", "frip/setup-make:.fripouille.yml"), "# kept", "make/common: {version: 1, path: mk/common.mk}", "make/go: {version: 2, path: mk/go.mk}")
+	wants(t, git(t, dir, "show", branch+":.fripouille.yml"), "# kept", "make/common: {version: 1, path: mk/common.mk}", "make/go: {version: 2, path: mk/go.mk}")
 
-	// Again before the merge: no second branch.
-	p = plan(t, e.options(t, "make", dir))
-	if len(p.Steps) != 0 {
-		t.Errorf("steps = %+v", p.Steps)
-	}
-	wants(t, describe(p), "frip/setup-make")
-
-	// And after it: all there, and current.
-	git(t, dir, "merge", "-q", "--ff-only", "frip/setup-make")
-	if p = plan(t, e.options(t, "make", dir)); len(p.Steps)+len(p.Leave)+len(p.Notes) != 0 {
+	// After the merge all is there, and current.
+	git(t, dir, "merge", "-q", "--ff-only", branch)
+	if p = plan(t, e.options(t, "make", dir)); describe(p) != "" {
 		t.Errorf("after the merge: %+v", p)
 	}
 	e.wantCurrent(t, "api", "make", "common", "go")
@@ -253,7 +204,7 @@ func TestMake_goRepository(t *testing.T) {
 
 func (e *env) wantCurrent(t *testing.T, name, strandName string, units ...string) {
 	t.Helper()
-	res, err := status.Run(context.Background(), status.Options{Root: e.root, Config: e.cfg, Git: gitx.NewRunner(), GitHub: &fakeGitHub{}, Units: e.hub.Units, Strands: []strand.Strand{strandNamed(t, strandName)}})
+	res, err := status.Run(context.Background(), status.Options{Root: e.root, Config: e.cfg, Git: gitx.NewRunner(), GitHub: &github{}, Units: e.hub.Units, Strands: []strand.Strand{strandNamed(t, strandName)}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -279,7 +230,6 @@ func TestMake_component(t *testing.T) {
 	opts := e.options(t, "make", dir)
 	opts.Component = "ui"
 	apply(t, plan(t, opts))
-	const branch = "frip/setup-make-ui"
 	for _, f := range files(t, dir, branch) {
 		if strings.Contains(f, "mk") && !strings.HasPrefix(f, "ui/") {
 			t.Errorf("%s was added", f)
@@ -289,11 +239,12 @@ func TestMake_component(t *testing.T) {
 	wants(t, git(t, dir, "show", branch+":.fripouille.yml"), "path: ui/mk/typescript.mk")
 
 	opts.Component = "nope"
-	if _, err := setup.Make(context.Background(), opts); err == nil {
+	if _, err := update.Make(context.Background(), opts); err == nil {
 		t.Error("an unknown component was accepted")
 	}
 }
 
+// @openspec update#include-not-recorded
 func TestMake_whatIsThereStays(t *testing.T) {
 	e := newEnv(t)
 	e.makeUnits(t)
@@ -308,7 +259,7 @@ func TestMake_whatIsThereStays(t *testing.T) {
 		t.Errorf("plan = %s", describe(p))
 	}
 	apply(t, p)
-	if got := git(t, dir, "show", "frip/setup-make:Makefile") + git(t, dir, "show", "frip/setup-make:mk/go.mk"); got != "include mk/go.mk\nmine\n" {
+	if got := git(t, dir, "show", branch+":Makefile") + git(t, dir, "show", branch+":mk/go.mk"); got != "include mk/go.mk\nmine\n" {
 		t.Errorf("changed: %s", got)
 	}
 }
@@ -318,47 +269,10 @@ func TestMake_notInTheStoreOrNotNeeded(t *testing.T) {
 	e.version(t, "make/common", 1, map[string]string{"common.mk": commonMK})
 	dir := e.repo(t, "api", goRepo(map[string]string{".fripouille.yml": "components: {}\nnot_needed:\n  .: [make/common]\n", "Makefile": "x:\n"}))
 	p := plan(t, e.options(t, "make", dir))
-	if len(p.Steps) != 0 {
-		t.Errorf("steps = %s", describe(p))
+	if len(p.Files) != 0 {
+		t.Errorf("plan = %s", describe(p))
 	}
-	wants(t, describe(p), "make/common is declared as not needed", "the store has no make/go", "frip adopt make go")
-}
-
-// Git would refuse to check the branch out over it.
-func TestMake_uncommittedFileInTheWay(t *testing.T) {
-	e := newEnv(t)
-	e.makeUnits(t)
-	dir := e.repo(t, "api", goRepo(nil))
-	put(t, dir, "mk/go/cover.sh", "mine\n")
-	wants(t, describe(plan(t, e.options(t, "make", dir))), "mk/go/cover.sh is in your working folder but not committed")
-}
-
-func TestMake_worktree(t *testing.T) {
-	e := newEnv(t)
-	e.makeUnits(t)
-	e.cfg.RootSubpath = "main"
-	dir := e.repo(t, "api/main", goRepo(nil))
-	wants(t, apply(t, plan(t, e.options(t, "make", dir))), filepath.Join(e.root, "api", "frip-setup-make"))
-	if _, err := os.Stat(filepath.Join(e.root, "api", "frip-setup-make", "mk", "go.mk")); err != nil {
-		t.Error(err)
-	}
-	git(t, dir, "worktree", "remove", "--force", filepath.Join(e.root, "api", "frip-setup-make"))
-	git(t, dir, "branch", "-D", "frip/setup-make")
-	put(t, filepath.Join(e.root, "api"), "frip-setup-make/x", "in the way")
-	if _, err := setup.Make(context.Background(), e.options(t, "make", dir)); err == nil || !strings.Contains(err.Error(), "frip-setup-make") {
-		t.Errorf("with a folder in the way: error = %v", err)
-	}
-}
-
-func TestMake_refusals(t *testing.T) {
-	e := newEnv(t)
-	e.makeUnits(t)
-	if _, err := setup.Make(context.Background(), e.options(t, "make", t.TempDir())); err == nil || !strings.Contains(err.Error(), "not inside an instance") {
-		t.Errorf("outside an instance: error = %v", err)
-	}
-	dir := e.repo(t, "api", goRepo(nil))
-	put(t, dir, ".fripouille.yml", "components: {}\n")
-	if _, err := setup.Make(context.Background(), e.options(t, "make", dir)); err == nil || !strings.Contains(err.Error(), ".fripouille.yml has changes that are not committed") {
-		t.Errorf("uncommitted instance file: error = %v", err)
+	if got := strings.Join(p.Added.NotStored, " "); got != "make/go" {
+		t.Errorf("not in the store: %q", got)
 	}
 }

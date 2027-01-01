@@ -16,11 +16,11 @@ import (
 
 // What the names of the branches start with.
 const (
-	UpdatePrefix   = "frip/update-"
-	SetupPrefix    = "frip/setup-"
-	AdoptPrefix    = "frip/adopt-"
-	DiscoverPrefix = "frip/discover-"
-	ForgetPrefix   = "frip/forget-"
+	UpdatePrefix    = "frip/update-"
+	ProvisionPrefix = "frip/provision-"
+	AdoptPrefix     = "frip/adopt-"
+	DiscoverPrefix  = "frip/discover-"
+	ForgetPrefix    = "frip/forget-"
 )
 
 // Merge looks at the Terraform plans every planPoll, for planPatience in all.
@@ -136,7 +136,7 @@ func Find(ctx context.Context, opts Options, dir string) (Start, error) {
 	}
 	// The origin may still have the name from before a rename.
 	s := Start{Repo: repo.FullName, Base: repo.DefaultBranch}
-	open, err := opts.GitHub.OpenPulls(ctx, s.Repo, UpdatePrefix, SetupPrefix, AdoptPrefix, DiscoverPrefix, ForgetPrefix)
+	open, err := opts.GitHub.OpenPulls(ctx, s.Repo, UpdatePrefix, ProvisionPrefix, AdoptPrefix, DiscoverPrefix, ForgetPrefix)
 	if err != nil {
 		return s, err
 	}

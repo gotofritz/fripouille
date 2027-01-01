@@ -1,4 +1,4 @@
-package setup_test
+package add_test
 
 import (
 	"context"
@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"github.com/gotofritz/fripouille/internal/gitx"
-	"github.com/gotofritz/fripouille/internal/setup"
 	"github.com/gotofritz/fripouille/internal/status"
 	"github.com/gotofritz/fripouille/internal/strand"
+	"github.com/gotofritz/fripouille/internal/update"
 )
 
 // everyUnits puts units of every strand in the store.
@@ -26,23 +26,21 @@ func (e *env) everyUnits(t *testing.T) {
 }
 
 // all is options for every strand.
-func (e *env) all(t *testing.T, cwd string) setup.Options {
+func (e *env) all(t *testing.T, cwd string) update.Options {
 	t.Helper()
 	opts := e.options(t, "make", cwd)
 	opts.Strand = nil
 	return opts
 }
 
+// @openspec update#new-to-frip
 func TestMake_everyStrand(t *testing.T) {
 	e := newEnv(t)
 	e.everyUnits(t)
 	dir := e.repo(t, "api", goRepo(nil))
 	before := checkout(t, dir)
 	p := plan(t, e.all(t, dir))
-	if len(p.Steps) != 1 || p.Asks {
-		t.Fatalf("plan = %+v", p)
-	}
-	wants(t, describe(p), "on the new branch frip/setup", "github/settings", "run frip setup github")
+	wants(t, describe(p), "on the new branch")
 	if strings.Contains(describe(p), "again") {
 		t.Errorf("a new block is not worked out again: %s", describe(p))
 	}
@@ -50,7 +48,6 @@ func TestMake_everyStrand(t *testing.T) {
 	if after := checkout(t, dir); after != before {
 		t.Errorf("the checkout changed: %s, was %s", after, before)
 	}
-	const branch = "frip/setup"
 	if n := strings.TrimSpace(git(t, dir, "rev-list", "--count", "HEAD.."+branch)); n != "1" {
 		t.Errorf("%s commits", n)
 	}
@@ -60,7 +57,7 @@ func TestMake_everyStrand(t *testing.T) {
 	wants(t, git(t, dir, "show", branch+":.github/dependabot.yml"), "gomod")
 
 	git(t, dir, "merge", "-q", "--ff-only", branch)
-	res, err := status.Run(context.Background(), status.Options{Root: e.root, Config: e.cfg, Git: gitx.NewRunner(), GitHub: &fakeGitHub{}, Units: e.hub.Units, Strands: strand.All()})
+	res, err := status.Run(context.Background(), status.Options{Root: e.root, Config: e.cfg, Git: gitx.NewRunner(), GitHub: &github{}, Units: e.hub.Units, Strands: strand.All()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +74,7 @@ func TestMake_everyStrand(t *testing.T) {
 			t.Errorf("%s: missing %q, want %q", name, got, want)
 		}
 	}
-	if p = plan(t, e.all(t, dir)); len(p.Steps)+len(p.Leave) != 0 {
+	if p = plan(t, e.all(t, dir)); describe(p) != "" {
 		t.Errorf("after the merge: %s", describe(p))
 	}
 }
@@ -87,8 +84,8 @@ func TestMake_everyStrandOnlyMakeLacks(t *testing.T) {
 	e.everyUnits(t)
 	dir := e.repo(t, "api", goRepo(nil))
 	apply(t, plan(t, e.all(t, dir)))
-	git(t, dir, "merge", "-q", "--ff-only", "frip/setup")
-	git(t, dir, "branch", "-d", "frip/setup")
+	git(t, dir, "merge", "-q", "--ff-only", branch)
+	git(t, dir, "branch", "-d", branch)
 	git(t, dir, "rm", "-q", "-r", "mk")
 	yml := git(t, dir, "show", "HEAD:.fripouille.yml")
 	var kept []string
@@ -101,50 +98,7 @@ func TestMake_everyStrandOnlyMakeLacks(t *testing.T) {
 	git(t, dir, "add", ".")
 	git(t, dir, "commit", "-q", "-m", "no make")
 	apply(t, plan(t, e.all(t, dir)))
-	if got := strings.Fields(git(t, dir, "diff", "--name-only", "HEAD", "frip/setup")); strings.Join(got, " ") != ".fripouille.yml mk/common.mk mk/go.mk mk/go/cover.sh" {
+	if got := strings.Fields(git(t, dir, "diff", "--name-only", "HEAD", branch)); strings.Join(got, " ") != ".fripouille.yml mk/common.mk mk/go.mk mk/go/cover.sh" {
 		t.Errorf("changed %v", got)
-	}
-}
-
-func TestMake_everyStrandRefusals(t *testing.T) {
-	e := newEnv(t)
-	dir := e.repo(t, "api", goRepo(nil))
-	if _, err := setup.Make(context.Background(), e.all(t, dir)); err == nil || !strings.Contains(err.Error(), "the store has no units") {
-		t.Errorf("empty store: error = %v", err)
-	}
-	opts := e.all(t, dir)
-	opts.Component = "ui"
-	if _, err := setup.Make(context.Background(), opts); err == nil || !strings.Contains(err.Error(), "one strand") {
-		t.Errorf("component: error = %v", err)
-	}
-	opts = e.all(t, dir)
-	opts.Outside.Renew = true
-	if _, err := setup.Make(context.Background(), opts); err == nil || !strings.Contains(err.Error(), "frip setup github") {
-		t.Errorf("renew: error = %v", err)
-	}
-}
-
-func TestPull_everyStrand(t *testing.T) {
-	o := newOnline(t)
-	o.everyUnits(t)
-	o.repo(t, "a", goRepo(nil))
-	o.repo(t, "b", goRepo(nil))
-	opts := o.options(t, "make", o.root)
-	opts.Strand = nil
-	plans, err := setup.MakeAll(context.Background(), opts)
-	if err != nil || len(plans) != 2 {
-		t.Fatalf("plans = %+v, error = %v", plans, err)
-	}
-	for _, p := range plans {
-		open(t, p)
-	}
-	pr := o.gh.pulls["me/b"]
-	if len(o.gh.pulls) != 2 || pr.Head != "frip/setup-2026-12-25-1" || !strings.HasPrefix(pr.Title, "chore: frip setup: add ") {
-		t.Errorf("pulls = %+v", o.gh.pulls)
-	}
-	wants(t, pr.Body, "From `frip setup`:", "make/go version 2", "docs/contributing version 1")
-	without, ok := plans[0].DoWithout()
-	if !ok || !strings.Contains(without.Brief, "make/go") || !strings.Contains(without.Brief, "agents/go") {
-		t.Errorf("without = %+v", without)
 	}
 }

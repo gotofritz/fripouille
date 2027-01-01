@@ -1,4 +1,4 @@
-package setup_test
+package add_test
 
 import (
 	"maps"
@@ -36,7 +36,7 @@ func TestPull_firstAgentsFile(t *testing.T) {
 	o := newOnline(t)
 	o.agentsUnits(t)
 	p := plan(t, o.options(t, "agents", o.repo(t, "yarkie", pyRepo(nil))))
-	wants(t, describe(p), "with a first .claude/settings.json, AGENTS.md and CLAUDE.md", "it stays open")
+	wants(t, describe(p), "with a first .claude/settings.json, AGENTS.md and CLAUDE.md", ".claude/settings.json")
 	if pull := open(t, p); pull.LeaveOpen == "" {
 		t.Error("the pull request merges by itself")
 	}
@@ -83,7 +83,6 @@ func TestMake_agentsOldSkill(t *testing.T) {
 		t.Errorf("plan = %s", describe(p))
 	}
 	apply(t, p)
-	const branch = "frip/setup-agents"
 	want := []string{
 		".agents/rules/tdd.md", ".agents/skills/tdd/SKILL.md", ".claude/hooks/check-tdd.sh", ".claude/settings.json", ".claude/skills/mine/SKILL.md", ".claude/skills/tdd",
 		".fripouille.yml", "AGENTS.md", "CLAUDE.md", "pyproject.toml", "x.py",
@@ -93,7 +92,7 @@ func TestMake_agentsOldSkill(t *testing.T) {
 	}
 	git(t, dir, "switch", "-q", branch)
 	e.wantCurrent(t, "api", "agents", "tdd")
-	if p := plan(t, opts); len(p.Steps)+len(p.Leave) != 0 {
+	if p := plan(t, opts); describe(p) != "" {
 		t.Errorf("again: %s", describe(p))
 	}
 }
@@ -114,7 +113,7 @@ func TestPull_tooManyToName(t *testing.T) {
 	p := plan(t, o.options(t, "agents", o.repo(t, "timbuktu", goRepo(nil))))
 	open(t, p)
 	pr := o.gh.pulls["me/timbuktu"]
-	if pr.Title != "chore: frip setup agents: add 7 units" {
+	if pr.Title != "chore: frip update: add 7 units" {
 		t.Errorf("title = %q", pr.Title)
 	}
 	for _, u := range units {
@@ -126,13 +125,10 @@ func TestDoWithout_tooManyToName(t *testing.T) {
 	o := newOnline(t)
 	units := o.sevenUnits(t)
 	o.repo(t, "timbuktu", goRepo(nil))
-	w, ok := all(t, o.options(t, "agents", o.root))["me/timbuktu"].DoWithout()
-	if !ok {
-		t.Fatal("nothing to do without")
-	}
+	w := all(t, o.options(t, "agents", o.root))["me/timbuktu"].without(t)
 	open(t, w)
 	pr := o.gh.pulls["me/timbuktu"]
-	if pr.Title != "chore: frip setup agents: do without 7 units" {
+	if pr.Title != "chore: frip update: do without 7 units" {
 		t.Errorf("title = %q", pr.Title)
 	}
 	wants(t, pr.Body, units...)

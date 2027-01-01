@@ -1,11 +1,9 @@
-package setup_test
+package add_test
 
 import (
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/gotofritz/fripouille/internal/setup"
 )
 
 const (
@@ -20,7 +18,7 @@ func (e *env) docsUnits(t *testing.T) {
 }
 
 // planDocs is the setup's plan in a repository with files.
-func planDocs(t *testing.T, repo string, files map[string]string) (*online, setup.Plan) {
+func planDocs(t *testing.T, repo string, files map[string]string) (*online, planned) {
 	t.Helper()
 	o := newOnline(t)
 	o.docsUnits(t)
@@ -33,11 +31,10 @@ func TestMake_docsOfANewProject(t *testing.T) {
 	dir := e.repo(t, "api", goRepo(nil))
 	p := plan(t, e.options(t, "docs", dir))
 	wants(t, describe(p), "add docs/contributing version 1 and docs/license version 1", "with a first README.md, docs/developer-guide.md and docs/user-guide.md")
-	if len(p.Leave) != 0 {
-		t.Errorf("left to the user: %+v", p.Leave)
+	if len(p.Added.Leave) != 0 {
+		t.Errorf("left to the user: %+v", p.Added.Leave)
 	}
 	apply(t, p)
-	const branch = "frip/setup-docs"
 	for _, f := range []string{"CONTRIBUTING.md", "LICENSE", "README.md", "docs/developer-guide.md", "docs/user-guide.md"} {
 		if !slices.Contains(files(t, dir, branch), f) {
 			t.Errorf("the branch has no %s", f)
@@ -46,7 +43,7 @@ func TestMake_docsOfANewProject(t *testing.T) {
 	wants(t, git(t, dir, "show", branch+":README.md"), "# api\n", "(CONTRIBUTING.md)", "(LICENSE)", "(docs/developer-guide.md)", "(docs/user-guide.md)", "(../../releases)")
 	git(t, dir, "merge", "-q", "--ff-only", branch)
 	e.wantCurrent(t, "api", "docs", "contributing", "license")
-	if p := plan(t, e.options(t, "docs", dir)); len(p.Steps)+len(p.Leave)+len(p.Notes) != 0 {
+	if p := plan(t, e.options(t, "docs", dir)); describe(p) != "" {
 		t.Errorf("again: %s", describe(p))
 	}
 }
@@ -91,7 +88,7 @@ func TestMake_docsLicenseByName(t *testing.T) {
 	e.docsUnits(t)
 	opts := e.options(t, "docs", e.repo(t, "blog", goRepo(map[string]string{"LICENSE": "theirs\n"})))
 	opts.Unit = "license"
-	wants(t, strings.Join(plan(t, opts).Notes, "\n"), "LICENSE", "never replaces a licence")
+	wants(t, strings.Join(plan(t, opts).Added.Notes, "\n"), "LICENSE", "never replaces a licence")
 }
 
 func TestPull_docsOwnContributing(t *testing.T) {
@@ -121,7 +118,7 @@ func TestMake_docsNotNeeded(t *testing.T) {
 	repo[".fripouille.yml"] = "components: {}\nnot_needed:\n  .: [docs/user-guide, docs/screenshot]\n"
 	dir := e.repo(t, "template", repo)
 	apply(t, plan(t, e.options(t, "docs", dir)))
-	if slices.Contains(files(t, dir, "frip/setup-docs"), "docs/user-guide.md") {
+	if slices.Contains(files(t, dir, branch), "docs/user-guide.md") {
 		t.Error("the user guide was started")
 	}
 }

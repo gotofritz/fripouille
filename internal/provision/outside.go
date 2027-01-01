@@ -1,14 +1,16 @@
-package setup
+package provision
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/gotofritz/fripouille/internal/add"
 	"github.com/gotofritz/fripouille/internal/hcp"
 	"github.com/gotofritz/fripouille/internal/instance"
 	"github.com/gotofritz/fripouille/internal/strand"
@@ -80,9 +82,9 @@ func readSettings(ctx context.Context, gh GitHub, repo string) (*strand.Settings
 	case err != nil:
 		return nil, err
 	case !r.Public:
-		return nil, refuse("%s is private, and these settings need a public repository: on GitHub's free plan a private one has no rulesets. To do without them, put github/settings under not_needed in %s", repo, instance.FileName)
+		return nil, fmt.Errorf("%s is private, and these settings need a public repository: on GitHub's free plan a private one has no rulesets. To do without them, put github/settings under not_needed in %s", repo, instance.FileName)
 	case !r.Admin:
-		return nil, refuse("the account gh uses is not an admin of %s", repo)
+		return nil, fmt.Errorf("the account gh uses is not an admin of %s", repo)
 	}
 	_, name, _ := strings.Cut(repo, "/")
 	s := &strand.Settings{
@@ -118,13 +120,13 @@ func pickOrg(ctx context.Context, client HCP, out Outside, set string) (string, 
 	case len(orgs) == 0:
 		return "", fmt.Errorf("you are in no organization in HCP Terraform: create one at %s", hcp.Address)
 	case org != "" && !slices.Contains(orgs, org):
-		return "", refuse("you are not in the HCP Terraform organization %s, only in %s", org, and(orgs))
+		return "", fmt.Errorf("you are not in the HCP Terraform organization %s, only in %s", org, add.And(orgs))
 	case org != "":
 		return org, nil
 	case len(orgs) == 1:
 		return orgs[0], nil
 	case out.Pick == nil:
-		return "", refusal{fmt.Errorf("you are in several HCP Terraform organizations, %s: choose one with --org", and(orgs)), true}
+		return "", fmt.Errorf("you are in several HCP Terraform organizations, %s: choose one with --org", add.And(orgs))
 	}
 	return out.Pick("Which HCP Terraform organization?", orgs)
 }
@@ -162,7 +164,7 @@ func planWorkspace(ctx context.Context, client HCP, org, name string, named bool
 			},
 		})
 	case !named && ws.Resources > 0:
-		return refusal{fmt.Errorf("the workspace %s in %s holds the state of something else (%d resources): choose another with --workspace, or set the variable %s if it is this repository's", name, org, ws.Resources, varWorkspace), true}
+		return fmt.Errorf("the workspace %s in %s holds the state of something else (%d resources): choose another with --workspace, or set the variable %s if it is this repository's", name, org, ws.Resources, varWorkspace)
 	case ws.Mode != hcp.ModeLocal:
 		p.Steps = append(p.Steps, Step{
 			Text: fmt.Sprintf("change the HCP Terraform workspace %s in %s from %s to Local mode", name, org, ws.Mode),
@@ -176,7 +178,7 @@ func planWorkspace(ctx context.Context, client HCP, org, name string, named bool
 
 func planVariables(w GitHubWriter, repo string, want, have map[string]string, p *Plan) {
 	var names []string
-	for _, n := range sortedKeys(want) {
+	for _, n := range slices.Sorted(maps.Keys(want)) {
 		if have[n] == "" {
 			names = append(names, n)
 		}
@@ -189,14 +191,14 @@ func planVariables(w GitHubWriter, repo string, want, have map[string]string, p 
 		noun = "variables "
 	}
 	p.Steps = append(p.Steps, Step{
-		Text: "set the " + noun + and(names),
+		Text: "set the " + noun + add.And(names),
 		do: func(ctx context.Context, _ func(string)) (string, error) {
 			for _, n := range names {
 				if err := w.SetVariable(ctx, repo, n, want[n]); err != nil {
 					return "", fmt.Errorf("%s: %w", n, err)
 				}
 			}
-			return "set the " + noun + and(names), nil
+			return "set the " + noun + add.And(names), nil
 		},
 	})
 }

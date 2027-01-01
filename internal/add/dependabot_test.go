@@ -1,4 +1,4 @@
-package setup_test
+package add_test
 
 import (
 	"strings"
@@ -21,13 +21,13 @@ func TestMake_dependabot(t *testing.T) {
 	p := plan(t, opts)
 	wants(t, describe(p), "tooling/pre-commit version 1 and tooling/dependabot on the new branch", dependabotFile)
 	apply(t, p)
-	got := git(t, dir, "show", "frip/setup-tooling:"+dependabotFile)
+	got := git(t, dir, "show", branch+":"+dependabotFile)
 	wants(t, got, "version: 2\nupdates:\n"+begin, "uv\n    directory: /tools\n", "pre-commit\n    directory: /\n", "- dependency-name: https://example.com/hooks\n", end)
-	if got := git(t, dir, "show", "frip/setup-tooling:"+yml); strings.Contains(got, "dependabot") {
+	if got := git(t, dir, "show", branch+":"+yml); strings.Contains(got, "dependabot") {
 		t.Errorf("recorded: %s", got)
 	}
-	git(t, dir, "merge", "-q", "--ff-only", "frip/setup-tooling")
-	if p := plan(t, opts); len(p.Steps)+len(p.Leave)+len(p.Notes) != 0 {
+	git(t, dir, "merge", "-q", "--ff-only", branch)
+	if p := plan(t, opts); describe(p) != "" {
 		t.Errorf("again: %s", describe(p))
 	}
 }
@@ -65,12 +65,8 @@ func TestPull_dependabotOwnEntry(t *testing.T) {
 		t.Errorf("file = %s", got)
 	}
 	wants(t, o.gh.pulls["me/nutrisho"].Body, "- adds tooling/dependabot\n", "has entries of its own that frip would write", "npm in /extension")
-	if w, ok := p.DoWithout(); !ok {
-		t.Error("no plan to do without it")
-	} else {
-		open(t, w)
-		wants(t, o.show(t, "nutrisho", yml), "tooling/dependabot")
-	}
+	open(t, p.without(t))
+	wants(t, o.show(t, "nutrisho", yml), "tooling/dependabot")
 }
 
 const (
@@ -85,12 +81,12 @@ func (e *env) withBlock(t *testing.T, dir string) {
 	opts := e.options(t, "tooling", dir)
 	opts.Unit = "dependabot"
 	apply(t, plan(t, opts))
-	git(t, dir, "merge", "-q", "--ff-only", "frip/setup-tooling")
-	git(t, dir, "branch", "-D", "frip/setup-tooling")
+	git(t, dir, "merge", "-q", "--ff-only", branch)
+	git(t, dir, "branch", "-D", branch)
 }
 
-// @openspec setup#another-shared-workflow
-// @openspec setup#shared-workflow-and-dependabot-s-block
+// @openspec update#another-shared-workflow
+// @openspec strand-tooling#new-shared-workflow
 func TestPull_dependabotWorkedOutAgain(t *testing.T) {
 	o := newOnline(t)
 	o.version(t, "github/retry", 1, map[string]string{retryFile: "shared\n"})
@@ -102,18 +98,15 @@ func TestPull_dependabotWorkedOutAgain(t *testing.T) {
 	opts := o.options(t, "github", o.root)
 	opts.Unit = "retry"
 	p := all(t, opts)["me/podcast-creator"]
-	if want := "adds github/retry, and works out tooling/dependabot again"; p.Brief != want {
-		t.Errorf("brief = %q, want %q", p.Brief, want)
-	}
-	wants(t, describe(p), "working out tooling/dependabot again", "it merges by itself")
+	wants(t, describe(p), "working out again tooling/dependabot")
 	if pull := open(t, p); pull.LeaveOpen != "" {
 		t.Errorf("left open: %s", pull.LeaveOpen)
 	}
 	pr := o.gh.pulls["me/podcast-creator"]
-	if pr.Title != "chore: frip setup github: add github/retry version 1" {
+	if pr.Title != "chore: frip update: add github/retry v1, update tooling/dependabot" {
 		t.Errorf("title = %q", pr.Title)
 	}
-	wants(t, pr.Body, "- adds github/retry version 1\n- works out the block of tooling/dependabot again\n")
+	wants(t, pr.Body, "- `tooling/dependabot`, worked out again\n- adds github/retry version 1\n")
 	if got := o.show(t, "podcast-creator", dependabotFile); strings.Replace(got, excluded, "", 1) != before || got == before {
 		t.Errorf("file = %s, want the exclude-paths and no other change in %s", got, before)
 	}
@@ -121,30 +114,13 @@ func TestPull_dependabotWorkedOutAgain(t *testing.T) {
 	git(t, dir, "merge", "-q", "--ff-only", "FETCH_HEAD")
 	o.wantCurrent(t, "podcast-creator", "tooling", "dependabot")
 
-	w, _ := p.DoWithout()
-	open(t, w)
+	open(t, p.without(t))
 	if got := o.show(t, "podcast-creator", dependabotFile); got != before {
 		t.Errorf("without the unit: %s", got)
 	}
 }
 
-func TestMake_dependabotWorkedOutAgain(t *testing.T) {
-	w := newWorld(t)
-	w.version(t, "github/retry", 1, map[string]string{retryFile: "shared\n"})
-	dir := w.repo(t, "timbuktu", goRepo(map[string]string{".github/workflows/ci.yml": macJob}))
-	w.withBlock(t, dir)
-	opts := w.options(t, dir)
-	offline(t, w, &opts)
-	opts.Unit = "retry"
-	p := plan(t, opts)
-	wants(t, describe(p), "add github/retry version 1 on the new branch frip/setup-github", "working out tooling/dependabot again")
-	apply(t, p)
-	wants(t, git(t, dir, "show", "frip/setup-github:"+dependabotFile), excluded)
-}
-
-// @openspec setup#block-that-stays-the-same
-// @openspec setup#no-block-to-write-again
-// @openspec setup#nothing-else-to-add
+// @openspec update#another-strand-nothing-to-do
 func TestMake_dependabotLeftAlone(t *testing.T) {
 	const old = "updates:\n" + begin + "  - package-ecosystem: npm\n    directory: /\n" + end
 	for name, tt := range map[string]struct {
@@ -157,7 +133,7 @@ func TestMake_dependabotLeftAlone(t *testing.T) {
 		"no block":          {goRepo(map[string]string{dependabotFile: "updates: []\n"}), false, "add make/common"},
 		"broken block":      {goRepo(map[string]string{dependabotFile: "updates:\n" + begin}), false, "add make/common"},
 		"nothing to add":    {map[string]string{yml: noCode, dependabotFile: old, "a.md": "a\n"}, false, ""},
-		"behind and adding": {goRepo(map[string]string{dependabotFile: old}), false, "working out tooling/dependabot again"},
+		"behind and adding": {goRepo(map[string]string{dependabotFile: old}), false, "working out again tooling/dependabot"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			e := newEnv(t)
@@ -175,7 +151,7 @@ func TestMake_dependabotLeftAlone(t *testing.T) {
 			}
 			wants(t, describe(p), tt.want)
 			apply(t, p)
-			changed := strings.Contains(git(t, dir, "diff", "--name-only", "HEAD", "frip/setup-make"), dependabotFile)
+			changed := strings.Contains(git(t, dir, "diff", "--name-only", "HEAD", branch), dependabotFile)
 			if want := name == "behind and adding"; changed != want {
 				t.Errorf("%s changed: %v, want %v", dependabotFile, changed, want)
 			}

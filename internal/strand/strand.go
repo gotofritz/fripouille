@@ -263,6 +263,8 @@ type Documenter interface {
 	// FirstDocuments are a first version of each file that p should have and
 	// lacks, by path. title is the repository's name.
 	FirstDocuments(title string, p Place) map[string]string
+	// DocumentIn is the name of the document that is in file.
+	DocumentIn(file string) string
 }
 
 // KeepsOwn reports whether a repository's own file, one that is not recorded,
