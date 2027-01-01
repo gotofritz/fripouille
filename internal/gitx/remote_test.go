@@ -2,6 +2,7 @@ package gitx_test
 
 import (
 	"context"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
@@ -107,6 +108,34 @@ func TestRunner_atRevision(t *testing.T) {
 	}
 	if _, err := r.Committed(ctx, clone, "d/a"); err == nil {
 		t.Error("Committed() found a file that HEAD does not have")
+	}
+}
+
+// A plan reads the same files of a commit many times, and each git call is slow.
+func TestRunner_FileAt_once(t *testing.T) {
+	ctx, r, dir := context.Background(), gitx.NewRunner(), t.TempDir()
+	gitDo(t, dir, "init", "-q")
+	if err := os.WriteFile(filepath.Join(dir, "a"), []byte("1"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gitDo(t, dir, "add", "a")
+	gitDo(t, dir, "commit", "-q", "-m", "one")
+	rev := gitDo(t, dir, "rev-parse", "HEAD")
+	for _, rev := range []string{rev, "HEAD"} {
+		got, err := r.FileAt(ctx, dir, rev, "a")
+		if err != nil {
+			t.Fatal(err)
+		}
+		got[0] = 'x'
+	}
+	if err := os.Rename(filepath.Join(dir, ".git"), filepath.Join(dir, "gone")); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := r.FileAt(ctx, dir, rev, "a"); err != nil || string(got) != "1" {
+		t.Errorf("FileAt() of a commit = %q, %v; want what was read before", got, err)
+	}
+	if _, err := r.FileAt(ctx, dir, "HEAD", "a"); err == nil {
+		t.Error("FileAt() remembers HEAD, which can move")
 	}
 }
 
