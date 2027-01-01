@@ -1,5 +1,5 @@
 // Package stack finds a project's components and detects, from file names
-// alone, each component's languages, tools and function. It works on a list
+// alone, each component's languages, tools and tags. It works on a list
 // of paths and never touches the filesystem.
 package stack
 
@@ -8,9 +8,6 @@ import (
 	"sort"
 	"strings"
 )
-
-// Unknown is the function of a component whose file names tell nothing.
-const Unknown = "unknown"
 
 // Options configures Find.
 type Options struct {
@@ -25,9 +22,9 @@ type Component struct {
 	Path      string
 	Languages []string
 	Tools     []string
-	Function  string
+	Tags      []string
 	// Evidence lists the paths, relative to the project root, that gave
-	// the languages, tools and function.
+	// the languages, tools and tags.
 	Evidence []string
 }
 
@@ -72,14 +69,13 @@ func toolRules() []rule {
 	}
 }
 
-// functionRules are tried in order; the first match wins.
-func functionRules() []rule {
+// tagRules are sorted by tag.
+func tagRules() []rule {
 	return []rule{
-		{"browser-extension", []string{"wxt.config.*"}},
-		{"django-app", []string{"manage.py"}},
 		{"app", []string{"*.xcodeproj", "*.xcworkspace"}},
-		{"spa", []string{"vite.config.*"}},
+		{"browser-extension", []string{"wxt.config.*"}},
 		{"cli", []string{"main.go", "cmd/*/main.go"}},
+		{"django", []string{"manage.py"}},
 	}
 }
 
@@ -94,20 +90,10 @@ func Languages() []string {
 	return out
 }
 
-// Functions returns the known function names, sorted. Each call returns a
-// new slice.
-func Functions() []string {
-	return []string{"app", "browser-extension", "cli", "django-app", "fastapi-app", "github-settings", "library", "rest-server", "spa", Unknown}
-}
-
-// IsFunction reports whether name is a known function.
-func IsFunction(name string) bool {
-	for _, f := range Functions() {
-		if f == name {
-			return true
-		}
-	}
-	return false
+// Tags returns the known tags, sorted: those that a unit is for, whether or not
+// a rule detects them. Each call returns a new slice.
+func Tags() []string {
+	return []string{"app", "browser-extension", "cli", "django", "fastapi", "htmx", "starlette"}
 }
 
 // Find returns the components among files (slash-separated paths relative
@@ -216,7 +202,7 @@ func relativeTo(dir string, entries []string) []string {
 }
 
 func detect(dir string, rel []string) Component {
-	c := Component{Path: dir, Languages: []string{}, Tools: []string{}, Function: Unknown}
+	c := Component{Path: dir}
 	evidence := map[string]bool{}
 	tag := func(rules []rule) []string {
 		tags := []string{}
@@ -239,15 +225,7 @@ func detect(dir string, rel []string) Component {
 		}
 	}
 	c.Tools = tag(toolRules())
-	for _, r := range functionRules() {
-		if hits := matches(r.globs, rel); len(hits) > 0 {
-			c.Function = r.tag
-			for _, h := range hits {
-				evidence[h] = true
-			}
-			break
-		}
-	}
+	c.Tags = tag(tagRules())
 	c.Evidence = []string{}
 	for e := range evidence {
 		c.Evidence = append(c.Evidence, path.Join(dir, e))

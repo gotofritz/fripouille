@@ -113,18 +113,18 @@ func TestGithub_units(t *testing.T) {
 }
 
 func TestGithub_expected(t *testing.T) {
-	for _, tt := range []struct{ languages, functions, want []string }{
+	for _, tt := range []struct{ languages, tags, want []string }{
 		{nil, nil, []string{"pr-template", "pr-title", "settings"}},
-		{[]string{"swift", "terraform"}, []string{"library"}, []string{"ci-swift", "pr-template", "pr-title", "settings"}},
-		{[]string{"swift"}, []string{"app", "unknown"}, []string{"ci-swift", "pr-template", "pr-title", "release-swift", "settings"}},
+		{[]string{"swift", "terraform"}, nil, []string{"ci-swift", "pr-template", "pr-title", "settings"}},
+		{[]string{"swift"}, []string{"app"}, []string{"ci-swift", "pr-template", "pr-title", "release-swift", "settings"}},
 		{[]string{"python"}, nil, []string{"audit-python", "ci-python", "pr-template", "pr-title", "release-python", "settings"}},
 		{[]string{"go"}, []string{"app"}, []string{"audit-go", "ci-go", "pr-template", "pr-title", "release-go", "settings"}},
 		{[]string{"javascript"}, nil, []string{"audit-javascript", "ci-javascript", "pr-template", "pr-title", "settings"}},
 		{[]string{"typescript"}, []string{"browser-extension"}, []string{"audit-javascript", "ci-javascript", "pr-template", "pr-title", "release-extension", "settings"}},
 		{[]string{"python", "typescript"}, nil, []string{"audit-javascript", "audit-python", "ci-javascript", "ci-python", "pr-template", "pr-title", "release-python", "settings"}},
 	} {
-		if got := githubUnits(t).Expected(strand.Place{Languages: tt.languages, Functions: tt.functions}); !reflect.DeepEqual(got, tt.want) {
-			t.Errorf("Expected(%v, %v) = %v, want %v", tt.languages, tt.functions, got, tt.want)
+		if got := githubUnits(t).Expected(strand.Place{Languages: tt.languages, Tags: tt.tags}); !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("Expected(%v, %v) = %v, want %v", tt.languages, tt.tags, got, tt.want)
 		}
 	}
 	mac := strand.Place{Languages: []string{"swift"}, MacOSJob: true}

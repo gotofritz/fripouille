@@ -27,14 +27,45 @@ func TestLoad_missingFile(t *testing.T) {
 }
 
 func TestLoad_components(t *testing.T) {
-	dir := project(t, "components:\n  tools: { function: cli }\n  ./ui/: { function: spa }\n  .: { function: library }\n")
+	dir := project(t, "components:\n  tools: { tags: [cli, htmx] }\n  ./ui/: { tags: [] }\n  .: {}\n  infra:\n")
 	f, warnings := instance.Load(dir)
 	if len(warnings) != 0 {
 		t.Fatalf("warnings = %v", warnings)
 	}
-	want := map[string]string{"tools": "cli", "ui": "spa", ".": "library"}
+	want := map[string][]string{"tools": {"cli", "htmx"}, "ui": {}, ".": nil, "infra": nil}
 	if !f.Exists || !reflect.DeepEqual(f.Components, want) {
 		t.Errorf("Load() = %+v, want components %v", f, want)
+	}
+}
+
+func TestLoad_functions(t *testing.T) {
+	f, warnings := instance.Load(project(t, `components:
+  cli: { function: cli }
+  app: { function: app }
+  ext: { function: browser-extension }
+  django: { function: django-app }
+  fastapi: { function: fastapi-app }
+  spa: { function: spa }
+  infra: { function: unknown }
+  both: { function: cli, tags: [htmx] }
+  new: { tags: [cli] }
+synced:
+  cli: { make/go: { version: 3, path: mk/go.mk } }
+not_needed:
+  app: [make/test]
+`))
+	want := map[string][]string{
+		"cli": {"cli"}, "app": {"app"}, "ext": {"browser-extension"}, "django": {"django"}, "fastapi": {"fastapi"},
+		"spa": nil, "infra": nil, "both": {"htmx"}, "new": {"cli"},
+	}
+	if !reflect.DeepEqual(f.Components, want) {
+		t.Errorf("components = %#v, want %#v", f.Components, want)
+	}
+	if f.Synced["cli"]["make/go"].Version != 3 || len(f.NotNeeded["app"]) != 1 {
+		t.Errorf("synced = %v, not needed = %v: want both read", f.Synced, f.NotNeeded)
+	}
+	if len(warnings) != 1 || !strings.Contains(warnings[0], "tags") || !strings.Contains(warnings[0], "function") {
+		t.Errorf("warnings = %q, want one saying that tags replaces function", warnings)
 	}
 }
 
@@ -49,14 +80,14 @@ func TestLoad_problems(t *testing.T) {
 	tests := []struct {
 		name    string
 		content string
-		want    map[string]string
+		want    map[string][]string
 		wantIn  []string
 	}{
-		{name: "broken yaml", content: "components: [\n", want: map[string]string{}, wantIn: []string{instance.FileName}},
-		{name: "unknown key", content: "componets: {}\n", want: map[string]string{}, wantIn: []string{"componets"}},
-		{name: "unknown component key", content: "components:\n  ui: { fucntion: spa }\n", want: map[string]string{}, wantIn: []string{"fucntion"}},
-		{name: "path leaving the project", content: "components:\n  ../other: { function: cli }\n", want: map[string]string{}, wantIn: []string{"../other"}},
-		{name: "absolute path", content: "components:\n  /etc: { function: cli }\n", want: map[string]string{}, wantIn: []string{"/etc"}},
+		{name: "broken yaml", content: "components: [\n", want: map[string][]string{}, wantIn: []string{instance.FileName}},
+		{name: "unknown key", content: "componets: {}\n", want: map[string][]string{}, wantIn: []string{"componets"}},
+		{name: "unknown component key", content: "components:\n  ui: { tasg: [cli] }\n", want: map[string][]string{}, wantIn: []string{"tasg"}},
+		{name: "path leaving the project", content: "components:\n  ../other: { tags: [cli] }\n", want: map[string][]string{}, wantIn: []string{"../other"}},
+		{name: "absolute path", content: "components:\n  /etc: { tags: [cli] }\n", want: map[string][]string{}, wantIn: []string{"/etc"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -89,7 +120,7 @@ func TestLoad_unreadable(t *testing.T) {
 
 func TestWrite_roundTrip(t *testing.T) {
 	dir := t.TempDir()
-	if err := instance.Write(dir, map[string]string{"ui": "spa", "tools": "unknown"}); err != nil {
+	if err := instance.Write(dir, map[string][]string{"ui": {"cli", "htmx"}, "tools": {}}); err != nil {
 		t.Fatalf("Write() error = %v", err)
 	}
 	data, err := os.ReadFile(filepath.Join(dir, instance.FileName))
@@ -99,8 +130,11 @@ func TestWrite_roundTrip(t *testing.T) {
 	if !strings.HasPrefix(string(data), "# ") {
 		t.Errorf("file has no explanatory comment:\n%s", data)
 	}
+	if want := "components:\n  tools: {}\n  ui: { tags: [cli, htmx] }\n"; !strings.HasSuffix(string(data), want) {
+		t.Errorf("file =\n%s\nwant it to end in\n%s", data, want)
+	}
 	f, warnings := instance.Load(dir)
-	want := map[string]string{"ui": "spa", "tools": "unknown"}
+	want := map[string][]string{"ui": {"cli", "htmx"}, "tools": nil}
 	if len(warnings) != 0 || !reflect.DeepEqual(f.Components, want) {
 		t.Errorf("Load() after Write() = %+v, %v", f, warnings)
 	}
@@ -144,7 +178,7 @@ func TestLoad_syncedProblems(t *testing.T) {
 
 func TestSetSynced(t *testing.T) {
 	dir := t.TempDir()
-	if err := instance.Write(dir, map[string]string{".": "cli"}); err != nil {
+	if err := instance.Write(dir, map[string][]string{".": {"cli"}}); err != nil {
 		t.Fatal(err)
 	}
 	for _, v := range []int{1, 2} {
@@ -165,7 +199,7 @@ func TestSetSynced(t *testing.T) {
 	if got := f.Synced["ui"]["make/typescript/spa/lint"]; got.Mode != instance.Seeded {
 		t.Errorf("synced ui = %+v", got)
 	}
-	if f.Components["."] != "cli" {
+	if !reflect.DeepEqual(f.Components["."], []string{"cli"}) {
 		t.Errorf("components lost: %v", f.Components)
 	}
 	data, _ := os.ReadFile(filepath.Join(dir, instance.FileName))
@@ -182,7 +216,7 @@ func TestSetSynced(t *testing.T) {
 }
 
 func TestParseAndWithSynced(t *testing.T) {
-	data := []byte("# keep me\ncomponents:\n  .: { function: cli }\nsynced:\n  .:\n    make/go: { version: 3, path: mk/go.mk }\n")
+	data := []byte("# keep me\ncomponents:\n  .: { tags: [cli] }\nsynced:\n  .:\n    make/go: { version: 3, path: mk/go.mk }\n")
 	f, warnings := instance.Parse(data)
 	if len(warnings) != 0 || f.Synced["."]["make/go"].Version != 3 || !f.Exists {
 		t.Fatalf("Parse() = %+v, %v", f, warnings)
@@ -192,7 +226,7 @@ func TestParseAndWithSynced(t *testing.T) {
 		t.Fatal(err)
 	}
 	f, _ = instance.Parse(out)
-	if f.Synced["."]["make/go"].Version != 4 || f.Components["."] != "cli" || !strings.HasPrefix(string(out), "# keep me") {
+	if f.Synced["."]["make/go"].Version != 4 || !reflect.DeepEqual(f.Components["."], []string{"cli"}) || !strings.HasPrefix(string(out), "# keep me") {
 		t.Errorf("WithSynced() =\n%s", out)
 	}
 	if _, err := instance.WithSynced([]byte("[\n"), ".", "k", instance.Synced{}); err == nil {
@@ -205,7 +239,7 @@ func TestParseAndWithSynced(t *testing.T) {
 
 func TestFind(t *testing.T) {
 	dir := t.TempDir()
-	if err := instance.Write(dir, map[string]string{".": "cli"}); err != nil {
+	if err := instance.Write(dir, map[string][]string{".": {"cli"}}); err != nil {
 		t.Fatal(err)
 	}
 	deep := filepath.Join(dir, "a", "b")

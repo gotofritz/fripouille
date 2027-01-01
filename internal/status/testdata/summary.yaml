@@ -13,7 +13,7 @@ by_instance:
     components:
       .:
         languages: [go]
-        function: cli
+        tags: [cli]
         strands: [make]
     issues:
       - 'docs .: missing documents developer-guide, readme, user-guide'
@@ -25,7 +25,7 @@ by_instance:
     components:
       .:
         languages: [go]
-        function: cli
+        tags: [cli]
         strands: [make]
     issues:
       - 'docs .: missing documents developer-guide, readme, user-guide'

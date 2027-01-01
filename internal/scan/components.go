@@ -148,7 +148,7 @@ func components(found []stack.Component, inst instance.File, name string) (map[s
 	for _, c := range found {
 		out[c.Path] = report.Component{
 			Exists: true, Languages: c.Languages, Tools: c.Tools,
-			Function: c.Function, FunctionDetected: c.Function, Evidence: c.Evidence,
+			Tags: c.Tags, TagsDetected: c.Tags, Evidence: c.Evidence,
 		}
 	}
 	paths := make([]string, 0, len(inst.Components))
@@ -157,20 +157,24 @@ func components(found []stack.Component, inst instance.File, name string) (map[s
 	}
 	sort.Strings(paths)
 	for _, p := range paths {
-		fn := inst.Components[p]
-		if !stack.IsFunction(fn) {
-			warnings = append(warnings, fmt.Sprintf("%s: %s: component %s: unknown function %q (known: %s)",
-				name, instance.FileName, p, fn, strings.Join(stack.Functions(), ", ")))
-			continue
-		}
-		if fn == stack.Unknown {
-			continue
-		}
 		c, ok := out[p]
 		if !ok {
-			c = report.Component{FunctionDetected: stack.Unknown}
+			c = report.Component{Tags: []string{}, TagsDetected: []string{}}
 		}
-		c.Function, c.FunctionDeclared = fn, fn
+		if inst.Components[p] != nil {
+			c.TagsDeclared = []string{}
+			for _, tag := range inst.Components[p] {
+				if !slices.Contains(stack.Tags(), tag) {
+					warnings = append(warnings, fmt.Sprintf("%s: %s: component %s: unknown tag %q (known: %s)",
+						name, instance.FileName, p, tag, strings.Join(stack.Tags(), ", ")))
+					continue
+				}
+				c.TagsDeclared = append(c.TagsDeclared, tag)
+			}
+			slices.Sort(c.TagsDeclared)
+			c.TagsDeclared = slices.Compact(c.TagsDeclared)
+			c.Tags = c.TagsDeclared
+		}
 		out[p] = c
 	}
 	return out, warnings

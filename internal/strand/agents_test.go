@@ -116,15 +116,14 @@ func TestAgents_expected(t *testing.T) {
 		more  []string
 	}{
 		{strand.Place{}, nil},
-		{strand.Place{Languages: []string{"go"}, Functions: []string{"cli"}}, []string{"cli", "go"}},
-		{strand.Place{Languages: []string{"python", "typescript"}, Functions: []string{"unknown", "web"}}, []string{"python", "typescript"}},
-		{strand.Place{Languages: []string{"python"}, Functions: []string{"django-app"}}, []string{"django", "python"}},
-		{strand.Place{Languages: []string{"python"}, Functions: []string{"fastapi-app"}}, []string{"fastapi", "python"}},
-		{strand.Place{Languages: []string{"typescript"}, Functions: []string{"browser-extension"}}, []string{"browser-extension", "typescript"}},
-		{strand.Place{Languages: []string{"typescript"}, Functions: []string{"spa"}}, []string{"typescript"}},
-		{strand.Place{Languages: []string{"python"}, Functions: []string{"rest-server"}}, []string{"python"}},
+		{strand.Place{Languages: []string{"go"}, Tags: []string{"cli"}}, []string{"cli", "go"}},
+		{strand.Place{Languages: []string{"python", "typescript"}}, []string{"python", "typescript"}},
+		{strand.Place{Languages: []string{"python"}, Tags: []string{"django", "htmx"}}, []string{"django", "htmx", "python"}},
+		{strand.Place{Languages: []string{"python"}, Tags: []string{"fastapi"}}, []string{"fastapi", "python"}},
+		{strand.Place{Languages: []string{"python"}, Tags: []string{"cli", "htmx", "starlette"}}, []string{"cli", "htmx", "python", "starlette"}},
+		{strand.Place{Languages: []string{"typescript"}, Tags: []string{"browser-extension"}}, []string{"browser-extension", "typescript"}},
 		{strand.Place{Languages: []string{"rust"}}, []string{"rust"}},
-		{strand.Place{Languages: []string{"swift"}, Functions: []string{"app"}}, []string{"swift"}},
+		{strand.Place{Languages: []string{"swift"}, Tags: []string{"app"}}, []string{"swift"}},
 	} {
 		want := append(slices.Clone(everywhere), tt.more...)
 		slices.Sort(want)
@@ -132,7 +131,7 @@ func TestAgents_expected(t *testing.T) {
 			t.Errorf("Expected(%+v) = %v, want %v", tt.place, got, want)
 		}
 	}
-	want := []string{"browser-extension", "cli", "common", "deai", "django", "fastapi", "go", "openspec", "ponytail", "python", "rust", "swift", "tdd", "troglodyte", "typescript"}
+	want := []string{"browser-extension", "cli", "common", "deai", "django", "fastapi", "go", "htmx", "openspec", "ponytail", "python", "rust", "starlette", "swift", "tdd", "troglodyte", "typescript"}
 	if got := uz.UnitNames(known); !reflect.DeepEqual(got, want) {
 		t.Errorf("UnitNames() = %v, want %v", got, want)
 	}

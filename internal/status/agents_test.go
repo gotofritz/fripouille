@@ -23,16 +23,17 @@ func TestRun_agents(t *testing.T) {
 		".agents/rules/tdd.md": []byte("x\n"), ".agents/rules/go.md": []byte("x\n"),
 		"go.mod": []byte("module x\n"), ".agents/rules/python.md": []byte("x\n"), // python for other repositories only
 	})
-	repoWith(t, filepath.Join(root, "timbuktu"), "components:\n  .: { function: cli }\n", map[string][]byte{"go.mod": []byte("module x\n"), "main.go": []byte("package main\n")})
-	repoWith(t, filepath.Join(root, "miyagi"), "components:\n  .: { function: unknown }\n", map[string][]byte{"pyproject.toml": []byte("[project]\n")})
+	repoWith(t, filepath.Join(root, "timbuktu"), "components:\n  .: { tags: [cli] }\n", map[string][]byte{"go.mod": []byte("module x\n"), "main.go": []byte("package main\n")})
+	repoWith(t, filepath.Join(root, "yarkie"), "components:\n  .: {}\n", map[string][]byte{"pyproject.toml": []byte("[project]\n")})
+	repoWith(t, filepath.Join(root, "miyagi"), "components:\n  .: { tags: [cli, starlette, htmx] }\n", map[string][]byte{"pyproject.toml": []byte("[project]\n")})
 	repoWith(t, filepath.Join(root, "crm-jobs"), "components: {}\n", map[string][]byte{"pyproject.toml": []byte("[project]\n"), "manage.py": []byte("x\n")})
 
-	repoWith(t, filepath.Join(root, "music-tools"), "components:\n  .: { function: fastapi-app }\n", map[string][]byte{"pyproject.toml": []byte("[project]\n")})
+	repoWith(t, filepath.Join(root, "music-tools"), "components:\n  .: { tags: [fastapi, starlette, htmx] }\n", map[string][]byte{"pyproject.toml": []byte("[project]\n")})
 	repoWith(t, filepath.Join(root, "anklipper"), "components: {}\n", map[string][]byte{"package.json": []byte("{}"), "tsconfig.json": []byte("{}"), "wxt.config.ts": []byte("x\n")})
 	repoWith(t, filepath.Join(root, "site"), "components: {}\n", map[string][]byte{"package.json": []byte("{}"), "tsconfig.json": []byte("{}"), "vite.config.ts": []byte("x\n")})
 
 	units := map[string]hub.Unit{}
-	for _, name := range []string{"common", "go", "python", "cli", "django", "fastapi", "browser-extension", "typescript", "tdd"} {
+	for _, name := range []string{"common", "go", "python", "cli", "django", "fastapi", "starlette", "htmx", "browser-extension", "typescript", "tdd"} {
 		units["agents/"+name] = hub.Unit{Versions: map[int]hub.Version{1: {Fingerprint: "x"}}}
 	}
 	res := run(t, status.Options{Root: root, Units: units, Strands: strandsNamed("agents")})
@@ -52,9 +53,10 @@ func TestRun_agents(t *testing.T) {
 		"wired":       {"common", "go"},
 		"unwired":     nil,
 		"timbuktu":    {"cli", "common", "go", "tdd"},
-		"miyagi":      {"common", "python", "tdd"},
+		"yarkie":      {"common", "python", "tdd"},
+		"miyagi":      {"cli", "common", "htmx", "python", "starlette", "tdd"},
 		"crm-jobs":    {"common", "django", "python", "tdd"},
-		"music-tools": {"common", "fastapi", "python", "tdd"},
+		"music-tools": {"common", "fastapi", "htmx", "python", "starlette", "tdd"},
 		"anklipper":   {"browser-extension", "common", "tdd", "typescript"},
 		"site":        {"common", "tdd", "typescript"},
 	} {
