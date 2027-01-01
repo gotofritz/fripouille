@@ -29,6 +29,8 @@ func newCopiesEnv(t *testing.T, names ...string) (env, map[string]string) {
 		}
 		latest[name] = commitOf(t, dir, "HEAD")
 		gitIn(t, github, "clone", "-q", "--bare", dir, "me/"+name+".git")
+		// Or a push starts a gc there that outlives the test.
+		gitIn(t, github, "-C", "me/"+name+".git", "config", "receive.autogc", "false")
 		if name != "current" {
 			gitIn(t, dir, "reset", "-q", "--hard", "HEAD~")
 		}

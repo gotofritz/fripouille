@@ -345,6 +345,8 @@ func (e env) onGitHub(t *testing.T, g *github) (forget.Options, string) {
 	t.Setenv("GIT_SSH_VARIANT", "simple")
 	bare := filepath.Join(remote, "me", "docs.git")
 	git(t, e.root, "init", "-q", "--bare", bare)
+	// Or a push starts a gc there that outlives the test.
+	git(t, e.root, "-C", bare, "config", "receive.autogc", "false")
 	git(t, e.docs, "remote", "add", "origin", "git@github.com:me/docs.git")
 	git(t, e.docs, "push", "-q", "origin", "HEAD:main")
 	opts := e.options("docs")

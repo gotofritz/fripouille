@@ -43,6 +43,8 @@ func TestRun(t *testing.T) {
 	root := t.TempDir()
 	origin, seed := filepath.Join(root, "origin.git"), filepath.Join(root, "seed")
 	git(t, root, "init", "-q", "--bare", origin)
+	// Or a push starts a gc there that outlives the test.
+	git(t, root, "-C", origin, "config", "receive.autogc", "false")
 	git(t, root, "clone", "-q", origin, seed)
 	write(t, filepath.Join(seed, "README.md"), "one")
 	git(t, seed, "add", ".")

@@ -95,6 +95,8 @@ func newPullsEnv(t *testing.T) updateEnv {
 	gitT(t, b, "remote", "remove", "origin")
 	for name, dir := range map[string]string{"a": e.inst, "b": b} {
 		gitT(t, root, "init", "-q", "--bare", "me/"+name+".git")
+		// Or a push starts a gc there that outlives the test.
+		gitT(t, root, "-C", "me/"+name+".git", "config", "receive.autogc", "false")
 		gitT(t, dir, "remote", "add", "origin", "git@github.com:me/"+name+".git")
 		gitT(t, dir, "push", "-q", "origin", "HEAD:main")
 	}

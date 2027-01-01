@@ -124,6 +124,8 @@ func clone(t *testing.T) (dir, bare string) {
 	t.Setenv("GIT_SSH", ssh)
 	t.Setenv("GIT_SSH_VARIANT", "simple")
 	git(t, root, "init", "-q", "--bare", bare)
+	// Or a push starts a gc there that outlives the test.
+	git(t, root, "-C", bare, "config", "receive.autogc", "false")
 	git(t, root, "init", "-q", dir)
 	git(t, dir, "commit", "-q", "--allow-empty", "-m", "init")
 	git(t, dir, "remote", "add", "origin", "git@github.com:me/old.git")
