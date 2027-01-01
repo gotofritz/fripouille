@@ -2,7 +2,7 @@
 
 ## Context
 
-`frip setup` plans one strand, for a repository that is there, from the languages it finds in the files. In an empty repository that declares `.: {function: cli}`, it offers no `make` unit and no unit of a language. So the shared files come after the first code, when an agent could have used them.
+`frip setup` plans one strand, for a repository that is there, from the languages it finds in the files. In an empty repository that declares `.: {tags: [cli]}`, it offers no `make` unit and no unit of a language. So the shared files come after the first code, when an agent could have used them.
 
 ## Goals / Non-Goals
 
@@ -22,9 +22,9 @@ frip calls no model. It prepares the repository, and the user starts the agent.
 
 The other order works already: write the code, then `frip discover` and `frip setup`. With the units first, the agent finds the rules in `AGENTS.md`, its hooks run, and `make qa` tells it when it is done.
 
-### The kind is an argument, and the units are not
+### The language and tags are arguments, and the units are not
 
-A list of units on the command line (`frip new make/go agents/cli ...`) was the other idea. A Go command line gets about 20, and which ones belong to it is what frip knows. The kind has the same form as the groups in `frip status`, and the list with checkboxes, or `--without`, takes units out.
+A list of units on the command line (`frip new make/go agents/cli ...`) was the other idea. A Go command line gets about 20, and which ones belong to it is what frip knows. The language and the tags are the words that frip already uses, and the list with checkboxes, or `--without`, takes units out.
 
 What is left out goes under `not_needed`. Otherwise `frip status` would report it as missing on the first day.
 
@@ -45,7 +45,7 @@ This was tried with frip as it is, with a manifest of a few lines for Go, Python
 
 It is kept this small so that there is next to nothing to maintain. What goes stale is a version number, and the one that changes often, Go's, comes from the user's other repositories. frip runs no `uv init` or `go mod init`, as it runs nothing but `git` and `gh`.
 
-A manifest does not show what a repository is for, so the function is declared.
+A manifest does not show what an app will be, so the tags are declared. Without any, `.fripouille.yml` has `.: {}`, and frip goes by the files once there are some.
 
 ### `frip setup` for every strand
 
