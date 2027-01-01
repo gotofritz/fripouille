@@ -31,7 +31,7 @@ Not part of this:
 - Starters or templates with code. They were planned in #17 and are dropped: they are not real apps, so they only get better when someone remembers to bring improvements back. An app in use is the better example, and it is looked after anyway. The "patterns" planned there are dropped too.
 - A skill for starting an app from another one. The text in the guide comes first. If it turns out to need more, that becomes a skill.
 - Creating the repository on GitHub, and `github/settings`, which needs one (#113). `frip new` prints the commands.
-- Rules for logging, configuration and how each kind of app behaves (#114). They are units like the others, so `frip new` brings them once they exist.
+- Libraries for logging and configuration, and rules for how each kind of app behaves (#114). The rules are units like the others, so `frip new` brings them once they exist.
 
 ## Capabilities
 
