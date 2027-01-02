@@ -22,6 +22,7 @@ it works, how to do the usual tasks, and what each command does.
   - [Resolve an update conflict](#resolve-an-update-conflict)
   - [Start a new repository](#start-a-new-repository)
   - [Ask questions with yq](#ask-questions-with-yq)
+  - [Rename a repository](#rename-a-repository)
   - [Leave a repository out](#leave-a-repository-out)
   - [Stop managing a repository](#stop-managing-a-repository)
   - [Back up the store, or use it on another machine](#back-up-the-store-or-use-it-on-another-machine)
@@ -653,6 +654,71 @@ frip status --verbose | yq '.by_instance | map_values(.strands[].components[].un
 
 Run these from the root. Inside a repository, `frip status` covers only that
 one. If you prefer `jq`, add `--format json`.
+
+### Rename a repository
+
+frip has no command for this. Say `old` becomes `new`:
+
+1. **Rename it on GitHub first**, under Settings, General. Its secrets, variables, pull
+   requests and HCP Terraform workspace stay as they are. Leave the variable `TF_WORKSPACE`
+   alone, even if it has the old name: that workspace holds the state.
+
+2. **If it has [`github/settings`](#github-settings), change `name` in `infra/main.tf`**, in a
+   pull request, before anything else in `infra/`:
+
+   ```hcl
+   module "old" {
+     source = "./modules/repository"
+
+     name = "new"
+   ```
+
+   Before the rename on GitHub, its plan fails and says that `new` is not public. If
+   another change to the settings is applied before this one, Terraform gives the repository
+   its old name back.
+
+   The label in `module "old"` can stay. To change it too, delete `infra/imports.tf`, which
+   uses it, and add this to `main.tf`. Without it, Terraform plans to destroy the repository's
+   settings and make new ones:
+
+   ```hcl
+   moved {
+     from = module.old
+     to   = module.new
+   }
+   ```
+
+   Read the plan before you merge: it must say `0 to add` and `0 to destroy`.
+
+3. **Look for the old name in the repository**, such as in the README's badges and links:
+   `git grep -n old`. Look in your other repositories too. GitHub redirects links and git,
+   but not the address of a GitHub Pages site, or a `uses:` line that names an action in the
+   repository.
+
+4. **Point your copy at the new address**, and let frip record it:
+
+   ```bash
+   cd ~/work/old
+   git remote set-url origin git@github.com:you/new.git
+   frip discover > /dev/null
+   ```
+
+5. **Rename the folder, if you like.** frip calls a repository by its folder, so until then
+   it is still `old` in `frip status` and `frip update`. Afterwards, `frip discover` records
+   `new`, and `frip forget` removes the entry whose folder is gone:
+
+   ```bash
+   cd ~/work && mv old new
+   frip discover > /dev/null
+   frip forget old
+   ```
+
+   Versions adopted from it keep `from: old` in [`hub.yml`](#the-hub). That matters only if
+   the repository has the [Dependabot block](#dependabot), which goes by that name to tell which
+   shared files started there. Then change each `from: old` to `from: new`, and commit that in
+   the store.
+
+Don't give another repository the old name: GitHub's redirects stop when you do.
 
 ### Leave a repository out
 
@@ -1373,7 +1439,7 @@ in the hub's `ignored` list.
 
 `hub.yml`, at the top of the store, is frip's own record: the root, the
 repositories it knows, the pull requests they wait for, the ignored list and the versions. You can edit `root`
-and `ignored` by hand:
+and `ignored` by hand, and a version's `from` after [a rename](#rename-a-repository):
 
 ```yaml
 # ~/.local/share/fripouille/hub.yml
