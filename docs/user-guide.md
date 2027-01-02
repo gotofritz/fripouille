@@ -659,12 +659,13 @@ one. If you prefer `jq`, add `--format json`.
 
 frip has no command for this. Say `old` becomes `new`:
 
-1. **Rename it on GitHub first**, under Settings, General. Its secrets, variables, pull
-   requests and HCP Terraform workspace stay as they are. Leave the variable `TF_WORKSPACE`
-   alone, even if it has the old name: that workspace holds the state.
+1. **Rename it on GitHub.** Its secrets, variables, pull requests and HCP Terraform workspace
+   stay as they are. Leave the variable `TF_WORKSPACE` alone, even if it has the old name: that
+   workspace holds the state.
 
-2. **If it has [`github/settings`](#github-settings), change `name` in `infra/main.tf`**, in a
-   pull request, before anything else in `infra/`:
+   Without [`github/settings`](#github-settings), do it on GitHub, under Settings, General.
+   With it, change `name` in `infra/main.tf` in a pull request, and the merge renames the
+   repository:
 
    ```hcl
    module "old" {
@@ -673,9 +674,11 @@ frip has no command for this. Say `old` becomes `new`:
      name = "new"
    ```
 
-   Before the rename on GitHub, its plan fails and says that `new` is not public. If
-   another change to the settings is applied before this one, Terraform gives the repository
-   its old name back.
+   This needs version 5 of `github/settings` or later: before that, the plan fails and says
+   that `new` is not public. Run `frip update github settings --pr` first.
+
+   If you have renamed it on GitHub already, merge the same change before any other in
+   `infra/`. Otherwise Terraform can give the repository its old name back.
 
    The label in `module "old"` can stay. To change it too, delete `infra/imports.tf`, which
    uses it, and add this to `main.tf`. Without it, Terraform plans to destroy the repository's
@@ -690,12 +693,12 @@ frip has no command for this. Say `old` becomes `new`:
 
    Read the plan before you merge: it must say `0 to add` and `0 to destroy`.
 
-3. **Look for the old name in the repository**, such as in the README's badges and links:
+2. **Look for the old name in the repository**, such as in the README's badges and links:
    `git grep -n old`. Look in your other repositories too. GitHub redirects links and git,
    but not the address of a GitHub Pages site, or a `uses:` line that names an action in the
    repository.
 
-4. **Point your copy at the new address**, and let frip record it:
+3. **Point your copy at the new address**, and let frip record it:
 
    ```bash
    cd ~/work/old
@@ -703,7 +706,7 @@ frip has no command for this. Say `old` becomes `new`:
    frip discover > /dev/null
    ```
 
-5. **Rename the folder, if you like.** frip calls a repository by its folder, so until then
+4. **Rename the folder, if you like.** frip calls a repository by its folder, so until then
    it is still `old` in `frip status` and `frip update`. Afterwards, `frip discover` records
    `new`, and `frip forget` removes the entry whose folder is gone:
 
